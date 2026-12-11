@@ -323,12 +323,15 @@ def test_negation_in_other_clause_is_ignored():
     ("1,234,567", "2.000.000", "Purchasing"),
     ("€12,50", 100, "Purchasing"),
     ("$1,200", 1000, "Budget review"),
+    ("1,200", 1000, "Budget review"),  # no "." anywhere: comma = thousands (#19)
+    ("€1,200", 1000, "Budget review"),
+    ("€1,200", 1200, "Purchasing"),
 ])
 def test_unambiguous_money(total, budget, queue):
     assert pur(total=total, budget=budget).action.params["queue"] == queue
 
 
-@pytest.mark.parametrize("total", ["1.200", "1,200", "€1,200", "1,2,3", "12..5", "-50", float("nan")])
+@pytest.mark.parametrize("total", ["1.200", "€1.200", "1,2,3", "12..5", "-50", float("nan")])
 def test_ambiguous_or_bad_money_abstains(total):
     p = pur(total=total)
     assert p.action is None and p.question
@@ -385,3 +388,67 @@ def test_holidays_2026_2027():
     assert next_business_day(date(2026, 12, 24)) == date(2026, 12, 29)  # skips 25, 26/27 weekend, 28 substitute
     assert next_business_day(date(2026, 12, 31)) == date(2027, 1, 4)  # 1 Jan, weekend
     assert next_business_day(date(2027, 12, 24)) == date(2027, 12, 29)
+
+
+# ---------------------------------------------------------------- #18/#19: not revealed vs unreadable
+
+def test_comma_thousands_parse_as_whole_amounts():
+    _parse_money = D._parse_money
+    assert _parse_money("1,200") == 1200 and _parse_money("€1,200") == 1200 and _parse_money("12,5") == 12.5
+    assert _parse_money("1.200") is None and _parse_money("€1.200") is None
+
+
+def _pur_fields(**drop_or_set):
+    f = {"id": "P-900", "item": "Widgets", "total": 100, "budget": 500, "preferred": "Acme",
+         "vendors": [{"name": "Acme", "status": "Active"}]}
+    for k, v in drop_or_set.items():
+        if v is _DROP:
+            f.pop(k)
+        else:
+            f[k] = v
+    return RD.propose(CaseFacts(PURCHASE, "P-900", f, TODAY), TrackerState(PURCHASE))
+
+
+_DROP = object()
+
+
+def test_budget_not_revealed_waits_without_a_question():
+    p = _pur_fields(budget=_DROP)
+    assert p.action is None and p.question is None
+    assert p.rationale == "Waiting: the budget isn't on screen yet"
+    assert "None" not in p.rationale + "".join(p.evidence)
+
+
+def test_budget_and_vendors_not_revealed_wait_together():
+    p = _pur_fields(budget=_DROP, vendors=_DROP)
+    assert p.action is None and p.question is None
+    assert p.rationale == "Waiting: the budget and the vendor list aren't on screen yet"
+
+
+def test_inactive_vendor_still_waits_for_the_budget():
+    p = _pur_fields(budget=_DROP, vendors=[{"name": "Acme", "status": "Inactive"}])
+    assert p.action is None and p.question is None and p.rationale.startswith("Waiting:")
+
+
+@pytest.mark.parametrize("budget,phrase", [(None, "the budget (blank)"), ("", "the budget (blank)"),
+                                           ("1.200", "the budget ('1.200' could be 1.2 or 1200)"),
+                                           ("lots", "the budget ('lots' isn't a clear amount)")])
+def test_visible_but_unreadable_budget_asks_in_plain_words(budget, phrase):
+    p = _pur_fields(budget=budget)
+    assert p.action is None and p.question and phrase in p.question
+    assert "None" not in p.question
+
+
+def test_waiting_abstain_is_silent_at_a_decision():
+    from marble_cognition.models import Activity, Mode, Phase
+    from marble_cognition.policy import QuietPolicy, is_waiting
+
+    p = _pur_fields(budget=_DROP)
+    assert is_waiting(p) and not is_waiting(_pur_fields(budget=None))
+    st = TrackerState(PURCHASE, phase=Phase.AT_DECISION, node_id="vendor", case_id="P-900")
+    n = QuietPolicy().decide(st, Activity(now_ms=10_000, ms_since_keystroke=None, ms_since_pointer=5000,
+                                          focused_editable=False), p)
+    assert n.mode is Mode.SILENT and n.reason == "Waiting: the budget isn't on screen yet"
+    n = QuietPolicy().decide(st, Activity(now_ms=10_000, ms_since_keystroke=None, ms_since_pointer=5000,
+                                          focused_editable=False), _pur_fields(budget=None))
+    assert n.mode is Mode.ASK

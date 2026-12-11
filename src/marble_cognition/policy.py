@@ -10,6 +10,8 @@ Implements the policy v1 table in docs/DESIGN.md. Rows are checked top to bottom
        >= HINT_CONFIDENCE and the person has been idle >= HINT_IDLE_MS (they seem stuck on an obvious step).
     5. AT_DECISION: SILENT until idle >= IDLE_BEFORE_OFFER_MS. Then OFFER if the proposal has an action and
        confidence >= effective threshold; ASK if it abstains or is below threshold. No proposal yet -> SILENT.
+       A "waiting" abstain (no question, rationale starting "Waiting:") -> SILENT: the facts aren't revealed yet and
+       the next obvious click shows them, so a question would be noise.
 
 Trust adaptation: the effective offer threshold is
     offer_confidence + TRUST_MAX_BUMP * dismissals_total / (dismissals_total + accepts_total + TRUST_PRIOR)
@@ -56,6 +58,12 @@ def _secs(ms: int) -> str:
 
 def _pct(x: float) -> str:
     return f"{round(x * 100)}%"
+
+
+def is_waiting(proposal: Proposal | None) -> bool:
+    """An abstain that means "the facts aren't on screen yet" (decider.waiting_proposal), not "I'm unsure"."""
+    return (proposal is not None and proposal.action is None and not proposal.question
+            and proposal.rationale.startswith("Waiting:"))
 
 
 def _silent(reason: str) -> Nudge:
@@ -148,6 +156,8 @@ class QuietPolicy:
                 return _silent(f"Waiting: you moved {_secs(idle)} ago, holding off until you pause")
             if proposal is None:
                 return _silent("Quiet: at a decision point, still working out a suggestion")
+            if is_waiting(proposal):
+                return _silent(proposal.rationale.strip())
             asked = proposal if proposal.question else replace(proposal, question=DEFAULT_QUESTION)
             if proposal.action is None:
                 why = proposal.rationale.strip().rstrip(".") or "no rule covers this case"

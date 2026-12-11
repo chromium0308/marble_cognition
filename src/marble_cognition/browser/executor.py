@@ -1,4 +1,4 @@
-"""Carry out an accepted Action in the same UI the person uses, then verify it on screen."""
+"""Carry out an accepted Action in the same UI the person uses, then verify it on screen. Undo it where the desk can."""
 from __future__ import annotations
 
 import time
@@ -94,3 +94,68 @@ def _purchase(page, action: Action, case_id: str) -> Result:
     if got != expected:
         return Result(False, f"expected receipt '{expected}', saw '{got}'")
     return Result(True, f"receipt {got}")
+
+
+# --- undo ------------------------------------------------------------------------------------------------------------
+PURCHASE_NO_UNDO = "Routing can't be undone here: ask Purchasing"
+WRITES = {"draft_reminder", "schedule_follow_up", "route"}
+
+
+def snapshot(page, desk: Desk) -> dict[str, str]:
+    """What an undo would restore: invoice status + the draft/date fields; purchase receipt."""
+    if desk == "purchase":
+        return {"receipt": " ".join((page.locator("#receipt").text_content() or "").split())}
+    return page.evaluate("""() => ({
+        status: (document.getElementById('status').textContent || '').replace(/\\s+/g, ' ').trim().replace(/^Status: /, ''),
+        body: document.getElementById('body').value, date: document.getElementById('date').value})""")
+
+
+def can_undo(desk: Desk, action: Action) -> bool:
+    return desk == "invoice" and action.kind in ("draft_reminder", "schedule_follow_up")
+
+
+def undo(page, desk: Desk, action: Action, case_id: str, prior: dict[str, str]) -> Result:
+    """Put the case back the way it was before `action`, using only the desk's own controls.
+
+    Invoice: a prior saved result is restored by saving it again (same text, same field). A prior "Open" can't be
+    restored (the desk has no control for it), so the case is reopened and the field we filled is cleared, and the
+    message says the status still reads what we saved. Purchase: routing disables every button, so nothing is done.
+    """
+    if not can_undo(desk, action):
+        return Result(False, PURCHASE_NO_UNDO if desk == "purchase" else f"can't undo {action.label}")
+    facts = extract_facts(page, desk)
+    if facts is None or facts.case_id != case_id:
+        return Result(False, f"{case_id} is no longer on screen; nothing was changed")
+    status = prior.get("status") or "Open"
+    try:
+        with marked(page):
+            if status == "Reminder drafted" and prior.get("body", "").strip():
+                _open(page, "draft")
+                page.locator("#body").fill(prior["body"])
+                page.locator("#saveDraft").click()
+            elif status.startswith("Follow-up on ") and prior.get("date"):
+                _open(page, "follow")
+                page.locator("#date").fill(prior["date"])
+                page.locator("#saveDate").click()
+            else:
+                return _reopen_and_clear(page, action, case_id)
+            got = _wait_text(page.locator("#status"), f"Status: {status}")
+    except Exception as e:
+        return Result(False, f"could not undo {action.label}: {type(e).__name__}: {str(e).splitlines()[0]}")
+    if got != f"Status: {status}":
+        return Result(False, f"expected 'Status: {status}' on screen, saw '{got}'")
+    return Result(True, f"restored '{status}'")
+
+
+def _reopen_and_clear(page, action: Action, case_id: str) -> Result:
+    queue = page.locator("#queue button")
+    target = next((t for t in queue.all_text_contents() if " ".join(t.split()).startswith(f"{case_id} · ")), None)
+    if target is None:
+        return Result(False, f"{case_id} isn't in the queue; nothing was changed")
+    page.locator("#queue").get_by_role("button", name=" ".join(target.split()), exact=True).click()
+    details, field, what = ("draft", "#body", "draft") if action.kind == "draft_reminder" else ("follow", "#date", "date")
+    _open(page, details)
+    page.locator(field).fill("")
+    page.locator(f"#{details} > summary").click()  # close it again, as a freshly opened case looks
+    now = " ".join((page.locator("#status").text_content() or "").split()).removeprefix("Status: ")
+    return Result(True, f"cleared the {what}; this desk can't set a case back to Open, so it still reads '{now}'")

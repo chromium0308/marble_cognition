@@ -26,6 +26,8 @@ class _LabelTable:
     case_pattern: re.Pattern[str] | None  # group 1 = case id; a match opens a new case
     case_node: str | None  # node a case-open event lands on (None: opening a case is not a workflow node)
     reset_labels: frozenset[str] = frozenset()  # normalised targets that clear the desk (full reset, no case)
+    toggles: frozenset[str] = frozenset()  # normalised targets that open/close a branch's form (<details> summary)
+    form_of: dict[str, str] | None = None  # normalised target inside a form (field, save button) -> its toggle
 
 
 _LABELS: dict[str, _LabelTable] = {
@@ -43,6 +45,9 @@ _LABELS: dict[str, _LabelTable] = {
         case_pattern=re.compile(rf"^(INV-\d+){_CASE_SEP}\S.*$", re.IGNORECASE),
         case_node="a",
         reset_labels=frozenset({"reset practice desk"}),
+        toggles=frozenset({"prepare reminder", "schedule follow-up"}),
+        form_of={"reminder draft": "prepare reminder", "save draft": "prepare reminder",
+                 "follow-up date": "schedule follow-up", "save follow-up": "schedule follow-up"},
     ),
     PURCHASE: _LabelTable(
         aliases={
@@ -107,8 +112,20 @@ def is_terminal(workflow_id: str, event: UIEvent) -> bool:
     return table is not None and _norm(event.target) in table.terminal and event.type in ("click", "observe")
 
 
+# After a case is DONE, touching its form again (focusing a field, opening a <details>) is ACTING only while it lasts.
+# It settles back to DONE when the form closes, or after this long with no further events (see WorkflowTracker.settle).
+POST_DONE_QUIET_MS = 4000  # looked, didn't edit
+POST_DONE_EDITED_QUIET_MS = 12000  # edited the saved work but left it unsaved: a longer pause before we call it done
+
+
 class WorkflowTracker:
-    """Implements the ``Tracker`` protocol for one workflow."""
+    """Implements the ``Tracker`` protocol for one workflow.
+
+    Revisiting a finished case: once DONE, an event on a branch's form (focus, open the form, type) makes the phase
+    ACTING again, because the person may be revising what they saved. That is temporary: closing the form (its toggle
+    clicked again, tracked per form; a save leaves its form open) or ``settle(now_ms)`` after a quiet period returns
+    the case to DONE, so the next-case offer can come back. Saving again is a terminal event as usual.
+    """
 
     def __init__(self, workflow: Workflow) -> None:
         self.workflow = workflow
@@ -118,6 +135,9 @@ class WorkflowTracker:
         self._entry = workflow.entry()
         self._state = TrackerState(workflow_id=workflow.id)
         self._decided = False  # a decision node has been completed in the current case
+        self._open_forms: set[str] = set()  # toggles (normalised) whose form is open, as far as events tell
+        self._revisit: bool = False  # ACTING on a case that was already DONE
+        self._revisit_edited: bool = False
 
     @property
     def state(self) -> TrackerState:
@@ -126,6 +146,34 @@ class WorkflowTracker:
     def reset(self, case_id: str | None = None) -> None:
         self._state = TrackerState(workflow_id=self.workflow.id, case_id=case_id)
         self._decided = False
+        self._open_forms = set()  # opening a case (or resetting the desk) closes its forms
+        self._revisit = self._revisit_edited = False
+
+    def settle(self, now_ms: int) -> TrackerState:
+        """Return a revisited finished case to DONE after a quiet period. Call on every tick (live clock, same epoch
+        as event t_ms). A no-op unless the case was DONE and the person only touched its form again."""
+        s = self._state
+        if self._revisit and s.phase is Phase.ACTING and s.last_event_ms is not None:
+            quiet = POST_DONE_EDITED_QUIET_MS if self._revisit_edited else POST_DONE_QUIET_MS
+            if now_ms - s.last_event_ms >= quiet:
+                self._end_revisit()
+        return self._snapshot()
+
+    def _end_revisit(self) -> None:
+        self._state.phase = Phase.DONE
+        self._revisit = self._revisit_edited = False
+
+    def _track_forms(self, key: str, event: UIEvent, terminal: bool) -> bool:
+        """Update which forms are open. True if this event closed a form."""
+        table = _LABELS[self.workflow.id]
+        if key in table.toggles and event.type == "click":
+            if key in self._open_forms:
+                self._open_forms.discard(key)
+                return True
+            self._open_forms.add(key)
+        elif table.form_of and key in table.form_of and (terminal or event.type in ("focus", "type", "select")):
+            self._open_forms.add(table.form_of[key])  # a field or save button in use: its form is open
+        return False
 
     def observe(self, event: UIEvent) -> TrackerState:
         wid = self.workflow.id
@@ -146,6 +194,9 @@ class WorkflowTracker:
         if event.type in ("type", "select"):
             s.last_keystroke_ms = event.t_ms
 
+        terminal = is_terminal(wid, event)
+        closed = self._track_forms(_norm(event.target), event, terminal) if wid in _LABELS else False
+
         if node is None:
             return self._snapshot()
 
@@ -153,10 +204,21 @@ class WorkflowTracker:
         if not s.history or s.history[-1] != node:
             s.history.append(node)
 
-        if is_terminal(wid, event):
+        revisiting = s.phase is Phase.DONE or self._revisit
+        if terminal:
             if node in self._branches:
                 s.chosen_branch = node
             s.phase = Phase.DONE
+            self._revisit = self._revisit_edited = False
+        elif revisiting and node in self._branches:
+            if event.type in ("type", "select"):
+                self._revisit_edited = True
+            if closed and not self._open_forms:
+                self._end_revisit()  # they closed the form again: still done
+            elif event.type in ("click", "focus", "type", "select"):
+                s.chosen_branch = node
+                s.phase = Phase.ACTING
+                self._revisit = True
         elif node in self._decision:
             self._decided = True
             s.phase = Phase.AT_DECISION

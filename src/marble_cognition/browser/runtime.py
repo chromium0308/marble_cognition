@@ -1,7 +1,9 @@
 """Per-page runtime: events -> tracker, facts -> decider, activity -> policy, nudge -> overlay, accept -> executor."""
 from __future__ import annotations
 
+import threading
 import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable
 
@@ -9,7 +11,7 @@ from ..models import (Action, Activity, CaseFacts, Decider, Mode, Nudge, Phase, 
                       TrackerState, UIEvent)
 from .answers import answer_to_action
 from .desks import OUT, WORKFLOW, Desk, extract_facts, facts_from_dom, read_page, saved_result
-from .executor import Result, execute
+from .executor import PURCHASE_NO_UNDO, WRITES, Result, can_undo, execute, snapshot, undo
 from .overlay import install, normalise_event, render
 
 TICK_MS = 250
@@ -17,6 +19,40 @@ STATUS_MS = 6000
 ANSWER_CONFIDENCE = 0.95  # the person said it, but we may have misread them
 NEXT_CASE_CONFIDENCE = 0.9
 _TERMINAL = {"draft_reminder": "Save draft", "schedule_follow_up": "Save follow-up"}
+UNDO_MS = 5000  # DESIGN.md: the undo hint stays on screen for 5 s
+UNDO_HINT = "Ctrl+Z to undo (5 s)"
+DECIDER_WAIT_S = 0.05  # a fast decider (the rules) answers within the same tick
+DECIDER_TIMEOUT_S = 3.0  # a slow one (LLM second opinion) gets this long; then the rules answer instead
+_CACHE_SIZE = 64
+_RESET = "reset practice desk"
+
+
+class _Job:
+    """One decider call on a daemon thread, so a slow or hung backend never stalls the ticker (or process exit)."""
+
+    def __init__(self, fn: Callable[..., Proposal], *args: Any):
+        self.result: Proposal | None = None
+        self.error: BaseException | None = None
+        self.started = time.monotonic()
+        self.done = threading.Event()
+        threading.Thread(target=self._run, args=(fn, args), daemon=True, name="marble-decider").start()
+
+    def _run(self, fn, args) -> None:
+        try:
+            self.result = fn(*args)
+        except BaseException as e:  # reported on the ticker thread
+            self.error = e
+        finally:
+            self.done.set()
+
+
+def _rules_for(decider: Decider) -> Decider:
+    """The deterministic fallback: the decider's own rules if it wraps some, else RuleDecider."""
+    rules = getattr(decider, "rules", None)
+    if rules is not None and callable(getattr(rules, "propose", None)):
+        return rules
+    from ..decider import RuleDecider
+    return RuleDecider()
 
 
 def default_parts(desk: Desk) -> tuple[Tracker, Decider, Policy]:
@@ -78,6 +114,11 @@ class DeskRuntime:
         self._done: set[str] = set()  # action labels already carried out on this case
         self._proposal: Proposal | None = None
         self._proposal_key: Any = None
+        self._cache: OrderedDict[Any, Proposal | None] = OrderedDict()  # (facts, state) key -> proposal
+        self._job: _Job | None = None
+        self._job_key: Any = None
+        self._undo: tuple[Action, str, dict, int] | None = None  # action, case, state before it, deadline ms
+        self._ignore_saved: tuple[str, str] | None = None  # (case, status) left behind by a partial undo
         self._status: tuple[str, bool, int] | None = None  # text, ok, until_ms
         self._view: dict | None = None
 
@@ -136,8 +177,11 @@ class DeskRuntime:
             self.dismiss()
         elif kind == "answer":
             self.answer(str(msg.get("text", "")))
+        elif kind == "undo":
+            self.undo()
         elif kind == "hello":
             self._view = None  # fresh page (reload): repaint
+            self._forget_desk()  # a reload starts the desk over
         elif kind == "why":
             self.log(f"[why] {'shown' if msg.get('open') else 'hidden'}: {self.nudge.reason if self.nudge else ''}")
 
@@ -147,8 +191,15 @@ class DeskRuntime:
             self.last_key_ms = ev.t_ms
         if ev.type == "click":
             self.last_pointer_ms = ev.t_ms
+            if " ".join(ev.target.split()).casefold() == _RESET:
+                self._forget_desk()
         self.tracker.observe(ev)
         self._sync_case()
+
+    def _forget_desk(self) -> None:
+        """The desk was reset: every case is open again, so nothing we saw saved still is."""
+        self.completed.clear()
+        self._undo = self._ignore_saved = None
 
     def _sync_case(self) -> None:
         case = self.tracker.state.case_id
@@ -164,10 +215,15 @@ class DeskRuntime:
             return
         self._sync_case()
         now = _now_ms()
+        settle = getattr(self.tracker, "settle", None)
+        if callable(settle):
+            settle(now)  # a finished case the person only glanced at again returns to DONE
         raw = read_page(self.page)
         self.facts = facts = facts_from_dom(self.desk, raw)
         state = self.tracker.state
         saved = saved_result(facts)
+        if saved and facts is not None and self._ignore_saved == (facts.case_id, saved):
+            saved = None  # undone as far as the desk allows: the case is open again for us
         if facts is not None and saved:
             self.completed[facts.case_id] = saved
         case_done = state.phase is Phase.DONE or saved is not None
@@ -199,6 +255,10 @@ class DeskRuntime:
         self.nudge = nudge
         if self._status and now > self._status[2]:
             self._status = None
+        if self._undo and now > self._undo[3]:
+            self._undo = None
+            if self._status and UNDO_HINT in self._status[0]:
+                self._status = None  # never advertise an undo that no longer works
         self._push(nudge)
 
     def _answer_nudge(self, state: TrackerState, a: Activity) -> Nudge:
@@ -215,17 +275,45 @@ class DeskRuntime:
         return o
 
     def _propose(self, facts: CaseFacts | None, state) -> Proposal | None:
+        """The decider's proposal for these facts + state, computed off the ticker and cached.
+
+        A new key starts a background call and waits DECIDER_WAIT_S for it (the rules finish well inside that). If it
+        isn't back, the case gets no proposal yet (the policy stays quiet) and later ticks pick it up; after
+        DECIDER_TIMEOUT_S the rules answer instead, so a slow LLM can delay a suggestion but never stall the page.
+        """
         if facts is None:
             return None
-        key = (facts.case_id, repr(sorted(facts.fields.items())), state.phase, state.node_id)
-        if key != self._proposal_key:
-            self._proposal_key = key
+        key = (facts.case_id, repr(sorted(facts.fields.items())), facts.today, state.phase, state.node_id)
+        self._proposal_key = key
+        if key in self._cache:
+            self._cache.move_to_end(key)
+            self._proposal = self._cache[key]
+            return self._proposal
+        if self._job is None or self._job_key != key:
+            self._job, self._job_key = _Job(self.decider.propose, facts, state), key  # an older job is abandoned
+            self._job.done.wait(DECIDER_WAIT_S)
+        job = self._job
+        if job.done.is_set():
+            proposal = job.result
+            if job.error is not None:  # a decider failure must never break the page
+                self.log(f"[decider] {type(job.error).__name__}: {job.error}")
+                proposal = None
+        elif time.monotonic() - job.started > DECIDER_TIMEOUT_S:
+            self.log(f"[decider] no answer in {DECIDER_TIMEOUT_S:.0f} s; using the rules for {facts.case_id}")
             try:
-                self._proposal = self.decider.propose(facts, state)
-            except Exception as e:  # a decider failure must never break the page
-                self.log(f"[decider] {type(e).__name__}: {e}")
-                self._proposal = None
-        return self._proposal
+                proposal = _rules_for(self.decider).propose(facts, state)
+            except Exception as e:
+                self.log(f"[decider] rules: {type(e).__name__}: {e}")
+                proposal = None
+        else:
+            self._proposal = None
+            return None  # still thinking: nothing to say yet
+        self._job = self._job_key = None
+        self._cache[key] = proposal
+        while len(self._cache) > _CACHE_SIZE:
+            self._cache.popitem(last=False)
+        self._proposal = proposal
+        return proposal
 
     def _next_case(self, raw: dict, facts: CaseFacts | None) -> Proposal | None:
         """'Next: INV-118 · Alder Studio' for the next open invoice in the queue, or None."""
@@ -254,13 +342,14 @@ class DeskRuntime:
             "reason": nudge.reason,
             "status": self._status[0] if self._status else "",
             "ok": self._status[1] if self._status else True,
+            "undo": self._undo is not None,
         }
         if view != self._view:
             self._view = view
             render(self.page, view)
 
-    def _flash(self, text: str, ok: bool = True) -> None:
-        self._status = (text, ok, _now_ms() + STATUS_MS)
+    def _flash(self, text: str, ok: bool = True, ms: int = STATUS_MS) -> None:
+        self._status = (text, ok, _now_ms() + ms)
 
     # --- the person's responses ------------------------------------------------------------------------------------
     @property
@@ -279,6 +368,12 @@ class DeskRuntime:
     def execute(self, action: Action, case_id: str) -> Result:
         self._flash(f"Working: {action.label}…")
         self._push(self.nudge or Nudge(Mode.SILENT, "working"))
+        prior = None
+        if action.kind in WRITES:
+            try:
+                prior = snapshot(self.page, self.desk)
+            except Exception as e:
+                self.log(f"[undo] couldn't read the state before {action.label}: {e}")
         result = execute(self.page, self.desk, action, case_id)
         self.results.append((action, result))
         self.log(f"[exec] {case_id}: {action.label} -> {'OK' if result.ok else 'FAILED'}: {result.message}")
@@ -288,8 +383,13 @@ class DeskRuntime:
             self.tracker.observe(UIEvent(t_ms=_now_ms(), type="click", target=action.params["target"]))
             self._sync_case()
         elif result.ok:
-            self._flash(f"Done · verified: {result.message}")
             self._done.add(action.label)
+            self._ignore_saved = None
+            self._undo = (action, case_id, prior or {}, _now_ms() + UNDO_MS)  # Ctrl+Z works for UNDO_MS
+            if can_undo(self.desk, action) and prior is not None:
+                self._flash(f"Done · verified: {result.message} · {UNDO_HINT}", ms=UNDO_MS)
+            else:  # be honest: the purchase desk locks every button once routed, so there is nothing to undo with
+                self._flash(f"Done · verified: {result.message} · {PURCHASE_NO_UNDO}", ms=UNDO_MS)
             self._override = None
             # Tell the tracker the case's terminal step happened (an observation, not the person's click).
             target = _TERMINAL.get(action.kind) or action.params.get("queue", "Read receipt")
@@ -297,6 +397,38 @@ class DeskRuntime:
             self._screenshot(f"{self.desk}-{case_id}-done.png")
         else:
             self._flash(f"Not done: {result.message}", ok=False)
+        self.tick()
+        return result
+
+    def undo(self) -> Result | None:
+        """Ctrl+Z within UNDO_MS of an executed action: restore what was there before, where the desk allows it."""
+        u = self._undo
+        if u is None or _now_ms() > u[3]:
+            self._undo = None
+            return None
+        action, case_id, prior, _ = u
+        self._undo = None
+        self._flash(f"Undoing: {action.label}…")
+        self._push(self.nudge or Nudge(Mode.SILENT, "undoing"))
+        result = undo(self.page, self.desk, action, case_id, prior)
+        self.log(f"[undo] {case_id}: {action.label} -> {'OK' if result.ok else 'FAILED'}: {result.message}")
+        if result.ok:
+            self._done.discard(action.label)
+            self._dismissed.add(action.label)  # they just took it back: don't offer it straight away again
+            self.completed.pop(case_id, None)
+            if (prior.get("status") or "Open") == "Open":
+                # Reopened with its field cleared; the desk still shows our status, but the case is open again.
+                facts = extract_facts(self.page, self.desk)
+                left = saved_result(facts)
+                self._ignore_saved = (case_id, left) if left else None
+                target = next((" ".join(t.split()) for t in (read_page(self.page).get("queue") or [])
+                               if " ".join(t.split()).startswith(f"{case_id} · ")), None)
+                if target:
+                    self.tracker.observe(UIEvent(t_ms=_now_ms(), type="click", target=target))
+                    self._sync_case()
+            self._flash(f"Undone: {result.message}")
+        else:
+            self._flash(f"Not undone: {result.message}", ok=False)
         self.tick()
         return result
 

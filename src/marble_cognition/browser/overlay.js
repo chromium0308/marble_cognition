@@ -43,7 +43,7 @@
   let exec = 0; // > 0 while the executor acts: its clicks are not the person's
   let host = null, root = null;
   const ui = {};
-  let view = { mode: "silent", label: "", verb: "accept", question: "", reason: "", status: "", ok: true };
+  let view = { mode: "silent", label: "", verb: "accept", question: "", reason: "", status: "", ok: true, undo: false };
   let why = false, pending = null;
   const act = { last_key_ms: null, last_pointer_ms: null, editable: false };
 
@@ -84,6 +84,12 @@
   on("keydown", (e) => {
     const plain = !e.altKey && !e.ctrlKey && !e.metaKey;
     const editable = isEditable(document.activeElement);
+    // Ctrl/Cmd+Z right after the agent acted: undo that action. In a text field it stays the field's own undo.
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "z" || e.key === "Z") && !editable && view.undo) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      send({ kind: "undo" });
+      return;
+    }
     if (e.key === "Tab" && plain && !e.shiftKey && !editable && view.mode === "offer" && visible()) {
       e.preventDefault(); e.stopImmediatePropagation();
       send({ kind: "accept" });
