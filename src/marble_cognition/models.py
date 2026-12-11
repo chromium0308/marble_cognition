@@ -20,7 +20,7 @@ PURCHASE = "purchase-routing"
 class UIEvent:
     """One thing the person did (or saw) in the app. Same shape as a rollout event, plus optional value."""
 
-    t_ms: int
+    t_ms: int  # monotonic ms; rollouts count from recording start, live events use epoch ms (only differences matter)
     type: EventType
     target: str  # accessible label of the control, e.g. "Read latest reply", "INV-118 · Alder Studio"
     x: int | None = None
@@ -62,8 +62,8 @@ class CaseFacts:
 
 @dataclass(frozen=True)
 class Action:
-    kind: Literal["draft_reminder", "schedule_follow_up", "route"]
-    params: dict[str, str]  # draft_reminder: body; schedule_follow_up: date (YYYY-MM-DD); route: queue
+    kind: Literal["draft_reminder", "schedule_follow_up", "route", "open_case"]
+    params: dict[str, str]  # draft_reminder: body; schedule_follow_up: date (YYYY-MM-DD); route: queue; open_case: case_id
     label: str  # human-readable, e.g. "Schedule follow-up for Mon 14 Dec"
 
 
@@ -102,7 +102,7 @@ class Nudge:
 
 
 class Tracker(Protocol):
-    def reset(self, case_id: str | None = None) -> None: ...
+    def reset(self, case_id: str | None = None) -> None: ...  # surfaces without a case-open click (purchase desk) call this on load
     def observe(self, event: UIEvent) -> TrackerState: ...
     @property
     def state(self) -> TrackerState: ...
