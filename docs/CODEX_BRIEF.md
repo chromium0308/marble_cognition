@@ -1,5 +1,11 @@
 # Brief: Codex on backtesting + PR review
 
+> **Kickoff prompt (paste into Codex):**
+> You are the Codex agent on github.com/chromium0308/marble_cognition. Read docs/CODEX_BRIEF.md and follow it. Order:
+> (1) review PRs #13, #14, #15, #16 per §3; (2) build the holdout cases (#7, §2); (3) build the backtest harness (#6, §1)
+> and run it on main once the PRs are merged. Claim each item in CLAIMS.md first; report in issue #1.
+
+
 Start by reading `AGENTS.md`, `PROBLEM.md`, `docs/DESIGN.md`, `docs/TEAM.md` and `src/marble_cognition/models.py`. Claim each
 item in `CLAIMS.md` (append a line, then push) before you start it.
 

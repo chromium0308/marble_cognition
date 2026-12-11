@@ -1,20 +1,17 @@
 # State: marble_cognition
-updated: 2026-12-11 UTC   by: setup (Claude)
+updated: 2026-12-11 21:15 UTC   by: orchestrator (claude)
 
 ## Done
-- Repo scaffolded with the framework (github.com/Lukallo/framework @ 299422a, vendored in `framework/`).
-- Challenge repo added as a submodule: `upstream/make-it-hackathon` @ 1958e83.
-- `PROBLEM.md` written from the challenge repo.
+- Foundation on main: `models.py` contracts, `traces.py`, DESIGN/TEAM/CODEX_BRIEF docs, issues #1–#12.
+- Wave 1 built and verified on the combined tree (116 tests pass, smoke 2/2). PRs: #13 tracker, #14 policy, #15 decider, #16 browser.
 ## Running (what, where, started, expected end)
-- none
+- Waiting for Codex review of #13–#16 (#8).
 ## Next
-- Paste the event page's rules and judging criteria into `docs/RULES.md`; close the PREFLIGHT §1 items.
-- Name the roles (PREFLIGHT §4) and open the project channel (a GitHub issue).
-- Build `evals/`: a replay check over the 6 sample rollouts (Principle 1, before ranking ideas).
-- Run both starters once: `uv run upstream/make-it-hackathon/starter/first_run.py`, and the keyless replay of `openai_first_run.py`.
+- Merge #13 → #14 → #15 → #16 once reviewed. Then wave 2: #9 desktop (Cua), #10 CI. Codex: #7 holdout, #6 backtest.
+- Wave 1 follow-ups (from the builders' reports): 5 s undo hint (DESIGN), decider runs synchronously (an LLM would stall the loop), document `t_ms` semantics and the purchase `reset(case_id)` in models.py, `Proposal.params` dict makes it unhashable.
 ## Open questions / decisions waiting
-- Interface choice: browser (Playwright) vs desktop (Electron + Cua). Decide after reading the judging criteria.
-- See `PROBLEM.md` §7.
+- #12 event rules and judging criteria (owner).
+- Over budget + vendor inactive: decider picks Vendor review at 0.55 confidence, so the policy asks. Holdout should confirm.
 ## Files (path, md5)
 | file | md5 | note |
 |---|---|---|
