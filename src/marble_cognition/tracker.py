@@ -25,6 +25,7 @@ class _LabelTable:
     terminal: frozenset[str]  # normalised targets whose click/observe ends the case
     case_pattern: re.Pattern[str] | None  # group 1 = case id; a match opens a new case
     case_node: str | None  # node a case-open event lands on (None: opening a case is not a workflow node)
+    reset_labels: frozenset[str] = frozenset()  # normalised targets that clear the desk (full reset, no case)
 
 
 _LABELS: dict[str, _LabelTable] = {
@@ -41,6 +42,7 @@ _LABELS: dict[str, _LabelTable] = {
         terminal=frozenset({"save draft", "save follow-up"}),
         case_pattern=re.compile(rf"^(INV-\d+){_CASE_SEP}\S.*$", re.IGNORECASE),
         case_node="a",
+        reset_labels=frozenset({"reset practice desk"}),
     ),
     PURCHASE: _LabelTable(
         aliases={
@@ -80,6 +82,12 @@ def case_id_for(workflow_id: str, event: UIEvent) -> str | None:
     return m.group(1).upper() if m else None
 
 
+def is_desk_reset(workflow_id: str, event: UIEvent) -> bool:
+    """True if this event clears the whole desk (e.g. "Reset practice desk")."""
+    table = _LABELS.get(workflow_id)
+    return table is not None and event.type == "click" and _norm(event.target) in table.reset_labels
+
+
 def node_for(workflow_id: str, event: UIEvent) -> str | None:
     """Workflow node this event belongs to, from its target label and type only. None if unknown."""
     table = _LABELS.get(workflow_id)
@@ -109,6 +117,7 @@ class WorkflowTracker:
         self._branches = {n for d in self._decision for n in workflow.successors(d)}
         self._entry = workflow.entry()
         self._state = TrackerState(workflow_id=workflow.id)
+        self._decided = False  # a decision node has been completed in the current case
 
     @property
     def state(self) -> TrackerState:
@@ -116,17 +125,21 @@ class WorkflowTracker:
 
     def reset(self, case_id: str | None = None) -> None:
         self._state = TrackerState(workflow_id=self.workflow.id, case_id=case_id)
+        self._decided = False
 
     def observe(self, event: UIEvent) -> TrackerState:
         wid = self.workflow.id
         node = node_for(wid, event)
         case_id = case_id_for(wid, event)
 
-        if case_id is not None:
+        if is_desk_reset(wid, event):
+            self.reset()
+        elif case_id is not None:
             self.reset(case_id)
         elif node == self._entry and self._state.phase is Phase.DONE:
-            # Starting the workflow again after finishing a case (purchase desk has no case-open click).
-            self.reset()
+            # Starting the workflow again after finishing (purchase desk has no case-open click). Without a
+            # case-open event this is the same case continuing, so keep its id; a new case arrives via reset(id).
+            self.reset(self._state.case_id)
 
         s = self._state
         s.last_event_ms = event.t_ms
@@ -145,6 +158,7 @@ class WorkflowTracker:
                 s.chosen_branch = node
             s.phase = Phase.DONE
         elif node in self._decision:
+            self._decided = True
             s.phase = Phase.AT_DECISION
         elif node in self._branches:
             if event.type == "observe":
@@ -154,7 +168,14 @@ class WorkflowTracker:
             else:
                 s.chosen_branch = node
                 s.phase = Phase.ACTING
-        elif s.phase is not Phase.DONE:
+        elif s.phase is Phase.DONE:
+            pass
+        elif s.chosen_branch is not None and s.phase is Phase.ACTING:
+            pass  # glancing back at an earlier step while carrying out a branch
+        elif self._decided:
+            # Revisiting an earlier linear step (e.g. Check budget after Inspect vendors) is still deciding.
+            s.phase = Phase.AT_DECISION
+        else:
             s.phase = Phase.IN_TASK
         return self._snapshot()
 

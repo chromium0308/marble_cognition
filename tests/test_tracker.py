@@ -166,3 +166,86 @@ def test_observe_returns_snapshot():
     first = t.observe(ev("INV-1 · A"))
     t.observe(ev("Read latest reply"))
     assert first.history == ["a"] and first.phase is Phase.IN_TASK
+
+
+# --- review fix round ---------------------------------------------------------------------------------------
+
+
+def test_purchase_out_of_order_stays_at_decision():
+    wf, _ = DATA[PURCHASE]
+    t = WorkflowTracker(wf)
+    assert t.observe(ev("Inspect vendors", t=1)).phase is Phase.AT_DECISION
+    st = t.observe(ev("Check budget", t=2))
+    assert (st.phase, st.node_id, st.chosen_branch, st.history) == (
+        Phase.AT_DECISION, "budget", None, ["vendor", "budget"],
+    )
+    st = t.observe(ev("Vendor review", t=3))
+    assert (st.phase, st.chosen_branch) == (Phase.DONE, "route")
+
+
+def test_reply_read_twice_stays_at_decision():
+    wf, _ = DATA[INVOICE]
+    t = WorkflowTracker(wf)
+    t.observe(ev("INV-1 · A", t=1))
+    assert t.observe(ev("Read latest reply", t=2)).phase is Phase.AT_DECISION
+    st = t.observe(ev("Read latest reply", t=3))
+    assert (st.phase, st.history, st.chosen_branch) == (Phase.AT_DECISION, ["a", "b"], None)
+
+
+def test_invoice_linear_node_after_decision_does_not_drop_phase():
+    wf, _ = DATA[INVOICE]
+    t = WorkflowTracker(wf)
+    t.observe(ev("INV-1 · A"))
+    t.observe(ev("Read latest reply"))
+    # A linear node seen again without a case-open click (e.g. via node label) keeps AT_DECISION.
+    st = t.observe(ev("Open overdue account"))
+    assert st.phase is Phase.AT_DECISION
+
+
+def test_purchase_restart_after_done_keeps_case_id():
+    wf, rs = DATA[PURCHASE]
+    t = WorkflowTracker(wf)
+    t.reset("P-101")
+    for e in rs[0].events:
+        t.observe(_blind(e))
+    assert (t.state.phase, t.state.case_id) == (Phase.DONE, "P-101")
+    st = t.observe(ev("Check budget", t=9000))
+    assert (st.case_id, st.phase, st.history) == ("P-101", Phase.IN_TASK, ["budget"])
+
+
+def test_reset_practice_desk_is_full_reset():
+    wf, _ = DATA[INVOICE]
+    t = WorkflowTracker(wf)
+    for label in ["INV-1 · A", "Read latest reply", "Prepare reminder"]:
+        t.observe(ev(label, t=1))
+    assert node_for(INVOICE, ev("Reset practice desk")) is None
+    st = t.observe(ev("Reset practice desk", t=5))
+    assert (st.case_id, st.phase, st.node_id, st.chosen_branch, st.history, st.last_event_ms) == (
+        None, Phase.IDLE, None, None, [], 5,
+    )
+
+
+def test_switch_case_midway_resets_to_new_case():
+    wf, _ = DATA[INVOICE]
+    t = WorkflowTracker(wf)
+    for label in ["INV-118 · Alder Studio", "Read latest reply", "Prepare reminder"]:
+        t.observe(ev(label, t=1))
+    t.observe(ev("Reminder draft", type="type", t=2, value="Hi"))
+    assert (t.state.phase, t.state.chosen_branch) == (Phase.ACTING, "c")
+    st = t.observe(ev("INV-204 · Fern Workshop", t=3))
+    assert (st.case_id, st.phase, st.node_id, st.chosen_branch, st.history, st.last_keystroke_ms) == (
+        "INV-204", Phase.IN_TASK, "a", None, ["a"], None,
+    )
+    assert t.observe(ev("Read latest reply", t=4)).phase is Phase.AT_DECISION
+
+
+def test_switch_branch_from_reminder_to_follow_up():
+    wf, _ = DATA[INVOICE]
+    t = WorkflowTracker(wf)
+    for label in ["INV-1 · A", "Read latest reply", "Prepare reminder"]:
+        t.observe(ev(label))
+    assert (t.state.phase, t.state.chosen_branch) == (Phase.ACTING, "c")
+    st = t.observe(ev("Schedule follow-up"))
+    assert (st.phase, st.chosen_branch, st.history) == (Phase.ACTING, "d", ["a", "b", "c", "d"])
+    st = t.observe(ev("Save follow-up"))
+    assert (st.phase, st.chosen_branch) == (Phase.DONE, "d")
