@@ -1,0 +1,168 @@
+import dataclasses
+
+import pytest
+
+from marble_cognition.models import INVOICE, PURCHASE, Phase, Tracker, UIEvent
+from marble_cognition.traces import load_all
+from marble_cognition.tracker import WorkflowTracker, case_id_for, node_for
+
+DATA = load_all()
+ROLLOUTS = [(wid, r) for wid, (_, rs) in DATA.items() for r in rs]
+EXPECTED_BRANCH = {"demo-01": "c", "demo-02": "d", "P-101": "route", "P-102": "route", "P-103": "route", "P-104": "route"}
+
+
+def _dedup(seq):
+    out = []
+    for x in seq:
+        if not out or out[-1] != x:
+            out.append(x)
+    return out
+
+
+def _blind(e: UIEvent) -> UIEvent:
+    """Strip ground truth so the tracker can't cheat."""
+    return dataclasses.replace(e, node_id=None)
+
+
+def ev(target, type="click", t=0, value=None):
+    return UIEvent(t_ms=t, type=type, target=target, value=value)
+
+
+def test_six_rollouts_present():
+    assert len(ROLLOUTS) == 6
+
+
+def test_satisfies_protocol():
+    wf, _ = DATA[INVOICE]
+    t: Tracker = WorkflowTracker(wf)
+    assert t.state.phase is Phase.IDLE
+
+
+@pytest.mark.parametrize("wid,rollout", ROLLOUTS, ids=[r.id for _, r in ROLLOUTS])
+def test_node_for_matches_ground_truth(wid, rollout):
+    for e in rollout.events:
+        assert node_for(wid, _blind(e)) == e.node_id, e.target
+
+
+@pytest.mark.parametrize("wid,rollout", ROLLOUTS, ids=[r.id for _, r in ROLLOUTS])
+def test_replay_rollout(wid, rollout):
+    wf, _ = DATA[wid]
+    tracker = WorkflowTracker(wf)
+    assert tracker.state.phase is Phase.IDLE
+    decision = wf.decision_nodes()
+    for e in rollout.events:
+        st = tracker.observe(_blind(e))
+        assert st.last_event_ms == e.t_ms
+        if e.node_id in decision:
+            assert st.phase is Phase.AT_DECISION, e.target
+    st = tracker.state
+    assert st.history == _dedup([e.node_id for e in rollout.events])
+    assert st.chosen_branch == EXPECTED_BRANCH[rollout.id] == rollout.branch_taken(wf)
+    assert st.phase is Phase.DONE
+
+
+def test_invoice_phase_sequence_demo_01():
+    wf, rs = DATA[INVOICE]
+    r = next(r for r in rs if r.id == "demo-01")
+    t = WorkflowTracker(wf)
+    phases = [t.observe(_blind(e)).phase for e in r.events]
+    assert phases == [Phase.IN_TASK, Phase.AT_DECISION, Phase.ACTING, Phase.ACTING, Phase.ACTING, Phase.DONE]
+    assert t.state.case_id == "INV-118"
+    assert t.state.last_keystroke_ms == 5763
+
+
+def test_invoice_phase_sequence_demo_02():
+    wf, rs = DATA[INVOICE]
+    r = next(r for r in rs if r.id == "demo-02")
+    t = WorkflowTracker(wf)
+    phases = [t.observe(_blind(e)).phase for e in r.events]
+    assert phases == [Phase.IN_TASK, Phase.AT_DECISION, Phase.ACTING, Phase.ACTING, Phase.DONE]
+    assert t.state.case_id == "INV-204"
+    assert t.state.last_keystroke_ms == 4894  # select counts as a keystroke
+
+
+def test_purchase_phase_sequence():
+    wf, rs = DATA[PURCHASE]
+    t = WorkflowTracker(wf)
+    phases = [t.observe(_blind(e)) for e in rs[0].events]
+    assert [s.phase for s in phases] == [
+        Phase.IN_TASK, Phase.AT_DECISION, Phase.AT_DECISION, Phase.DONE, Phase.DONE,
+    ]
+    # Operator confirming is still deciding: no branch chosen until the queue click.
+    assert phases[2].chosen_branch is None
+    assert phases[3].chosen_branch == "route"
+
+
+def test_unseen_invoice_case_label():
+    wf, _ = DATA[INVOICE]
+    t = WorkflowTracker(wf)
+    assert node_for(INVOICE, ev("INV-999 · Birch Ltd")) == "a"
+    assert case_id_for(INVOICE, ev("INV-999 · Birch Ltd")) == "INV-999"
+    st = t.observe(ev("INV-999 · Birch Ltd", t=10))
+    assert (st.phase, st.node_id, st.case_id, st.history) == (Phase.IN_TASK, "a", "INV-999", ["a"])
+
+
+def test_unknown_target_leaves_node_unchanged():
+    wf, _ = DATA[INVOICE]
+    t = WorkflowTracker(wf)
+    t.observe(ev("INV-1 · X", t=1))
+    t.observe(ev("Read latest reply", t=2))
+    st = t.observe(ev("Some banner", t=3))
+    assert node_for(INVOICE, ev("Some banner")) is None
+    assert (st.node_id, st.phase, st.history, st.last_event_ms) == ("b", Phase.AT_DECISION, ["a", "b"], 3)
+
+
+def test_new_case_resets_state():
+    wf, _ = DATA[INVOICE]
+    t = WorkflowTracker(wf)
+    for label in ["INV-1 · A", "Read latest reply", "Schedule follow-up", "Save follow-up"]:
+        t.observe(ev(label, t=1))
+    assert t.state.phase is Phase.DONE and t.state.chosen_branch == "d"
+    st = t.observe(ev("INV-2 · B", t=2))
+    assert (st.case_id, st.phase, st.chosen_branch, st.history, st.last_keystroke_ms) == (
+        "INV-2", Phase.IN_TASK, None, ["a"], None,
+    )
+
+
+def test_label_matching_is_whitespace_and_case_insensitive():
+    assert node_for(INVOICE, ev("  read   LATEST reply ")) == "b"
+    assert node_for(PURCHASE, ev("VENDOR REVIEW")) == "route"
+
+
+def test_workflow_node_labels_are_data_driven():
+    wf, _ = DATA[INVOICE]
+    WorkflowTracker(wf)  # registers node labels
+    assert node_for(INVOICE, ev("Prepare reminder draft")) == "c"
+    assert node_for(INVOICE, ev("Read latest customer reply")) == "b"
+
+
+def test_purchase_second_case_restarts_after_done():
+    wf, rs = DATA[PURCHASE]
+    t = WorkflowTracker(wf)
+    for e in rs[0].events:
+        t.observe(_blind(e))
+    st = t.observe(ev("Check budget", t=9000))
+    assert (st.phase, st.history, st.chosen_branch) == (Phase.IN_TASK, ["budget"], None)
+
+
+def test_purchase_case_label_sets_case_id():
+    wf, _ = DATA[PURCHASE]
+    t = WorkflowTracker(wf)
+    st = t.observe(ev("P-777 · Standing desks"))
+    assert (st.case_id, st.phase, st.node_id) == ("P-777", Phase.IDLE, None)
+
+
+def test_reset():
+    wf, _ = DATA[INVOICE]
+    t = WorkflowTracker(wf)
+    t.observe(ev("INV-1 · A"))
+    t.reset("INV-5")
+    assert (t.state.case_id, t.state.phase, t.state.history) == ("INV-5", Phase.IDLE, [])
+
+
+def test_observe_returns_snapshot():
+    wf, _ = DATA[INVOICE]
+    t = WorkflowTracker(wf)
+    first = t.observe(ev("INV-1 · A"))
+    t.observe(ev("Read latest reply"))
+    assert first.history == ["a"] and first.phase is Phase.IN_TASK

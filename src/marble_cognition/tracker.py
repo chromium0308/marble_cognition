@@ -1,0 +1,162 @@
+"""Workflow tracker: turns a stream of UI events into "where is the person in the workflow".
+
+Events are mapped to workflow nodes from their ``target`` label and ``type`` only. ``event.node_id`` is ground
+truth from the rollouts and is never read here, so the tracker works the same on live events.
+
+The label table is kept in one place (``_LABELS``). It is data-driven where it can be: every node's own label
+from ``workflow.json`` maps to that node, and a small alias table adds the button texts the desks actually show.
+Case-opening buttons are matched by pattern (``INV-118 · Alder Studio``) so unseen cases work too.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, replace
+
+from .models import INVOICE, PURCHASE, Phase, TrackerState, UIEvent
+from .traces import Workflow
+
+# Separators the desks put between a case id and its name ("INV-118 · Alder Studio").
+_CASE_SEP = r"\s*[·•|:—–-]\s*"
+
+
+@dataclass(frozen=True)
+class _LabelTable:
+    aliases: dict[str, str]  # normalised target -> node id
+    terminal: frozenset[str]  # normalised targets whose click/observe ends the case
+    case_pattern: re.Pattern[str] | None  # group 1 = case id; a match opens a new case
+    case_node: str | None  # node a case-open event lands on (None: opening a case is not a workflow node)
+
+
+_LABELS: dict[str, _LabelTable] = {
+    INVOICE: _LabelTable(
+        aliases={
+            "read latest reply": "b",
+            "prepare reminder": "c",
+            "reminder draft": "c",
+            "save draft": "c",
+            "schedule follow-up": "d",
+            "follow-up date": "d",
+            "save follow-up": "d",
+        },
+        terminal=frozenset({"save draft", "save follow-up"}),
+        case_pattern=re.compile(rf"^(INV-\d+){_CASE_SEP}\S.*$", re.IGNORECASE),
+        case_node="a",
+    ),
+    PURCHASE: _LabelTable(
+        aliases={
+            "check budget": "budget",
+            "inspect vendors": "vendor",
+            "purchasing": "route",
+            "vendor review": "route",
+            "budget review": "route",
+            "operator confirms route": "route",
+            "read receipt": "verify",
+        },
+        terminal=frozenset({"purchasing", "vendor review", "budget review", "read receipt"}),
+        case_pattern=re.compile(rf"^(P-\d+){_CASE_SEP}\S.*$", re.IGNORECASE),
+        case_node=None,
+    ),
+}
+
+# Node labels from the workflow maps, registered on first use of a Workflow (data-driven half of the table).
+_NODE_LABELS: dict[str, dict[str, str]] = {}
+
+
+def _norm(label: str) -> str:
+    return " ".join(label.split()).casefold()
+
+
+def register_workflow(workflow: Workflow) -> None:
+    """Let each node's own label (from workflow.json) map to that node, alongside the alias table."""
+    _NODE_LABELS[workflow.id] = {_norm(label): node for node, label in workflow.nodes.items()}
+
+
+def case_id_for(workflow_id: str, event: UIEvent) -> str | None:
+    """Case id if this event opens a case (e.g. a queue button "INV-999 · Birch Ltd"), else None."""
+    table = _LABELS.get(workflow_id)
+    if table is None or table.case_pattern is None or event.type not in ("click", "select"):
+        return None
+    m = table.case_pattern.match(" ".join(event.target.split()))
+    return m.group(1).upper() if m else None
+
+
+def node_for(workflow_id: str, event: UIEvent) -> str | None:
+    """Workflow node this event belongs to, from its target label and type only. None if unknown."""
+    table = _LABELS.get(workflow_id)
+    if table is None:
+        return None
+    if case_id_for(workflow_id, event) is not None:
+        return table.case_node
+    key = _norm(event.target)
+    if key in table.aliases:
+        return table.aliases[key]
+    return _NODE_LABELS.get(workflow_id, {}).get(key)
+
+
+def is_terminal(workflow_id: str, event: UIEvent) -> bool:
+    """True if this event is the case's terminal action (saved / routed / receipt seen)."""
+    table = _LABELS.get(workflow_id)
+    return table is not None and _norm(event.target) in table.terminal and event.type in ("click", "observe")
+
+
+class WorkflowTracker:
+    """Implements the ``Tracker`` protocol for one workflow."""
+
+    def __init__(self, workflow: Workflow) -> None:
+        self.workflow = workflow
+        register_workflow(workflow)
+        self._decision = workflow.decision_nodes()
+        self._branches = {n for d in self._decision for n in workflow.successors(d)}
+        self._entry = workflow.entry()
+        self._state = TrackerState(workflow_id=workflow.id)
+
+    @property
+    def state(self) -> TrackerState:
+        return self._state
+
+    def reset(self, case_id: str | None = None) -> None:
+        self._state = TrackerState(workflow_id=self.workflow.id, case_id=case_id)
+
+    def observe(self, event: UIEvent) -> TrackerState:
+        wid = self.workflow.id
+        node = node_for(wid, event)
+        case_id = case_id_for(wid, event)
+
+        if case_id is not None:
+            self.reset(case_id)
+        elif node == self._entry and self._state.phase is Phase.DONE:
+            # Starting the workflow again after finishing a case (purchase desk has no case-open click).
+            self.reset()
+
+        s = self._state
+        s.last_event_ms = event.t_ms
+        if event.type in ("type", "select"):
+            s.last_keystroke_ms = event.t_ms
+
+        if node is None:
+            return self._snapshot()
+
+        s.node_id = node
+        if not s.history or s.history[-1] != node:
+            s.history.append(node)
+
+        if is_terminal(wid, event):
+            if node in self._branches:
+                s.chosen_branch = node
+            s.phase = Phase.DONE
+        elif node in self._decision:
+            s.phase = Phase.AT_DECISION
+        elif node in self._branches:
+            if event.type == "observe":
+                # Seeing the branch (e.g. "Operator confirms route") is still deciding, not choosing.
+                if s.phase is not Phase.ACTING:
+                    s.phase = Phase.AT_DECISION
+            else:
+                s.chosen_branch = node
+                s.phase = Phase.ACTING
+        elif s.phase is not Phase.DONE:
+            s.phase = Phase.IN_TASK
+        return self._snapshot()
+
+    def _snapshot(self) -> TrackerState:
+        return replace(self._state, history=list(self._state.history))
