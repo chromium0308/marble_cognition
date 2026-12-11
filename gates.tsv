@@ -1,1 +1,2 @@
 id	date	change	control	metric	delta	interval_or_P	noise_cost	verdict	builder	reader
+replay-6	2026-12-12	default pause	zero pause	first offer latency	+1100 ms	fixed six fixtures	0 typing interruptions in either arm	pass; independent review pending	codex	pending

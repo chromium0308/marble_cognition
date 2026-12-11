@@ -15,3 +15,8 @@ updated: 2026-12-11 21:15 UTC   by: orchestrator (claude)
 ## Files (path, md5)
 | file | md5 | note |
 |---|---|---|
+
+## Sample replay update
+- Fact: PR #22 adds the six-trace scorer. Default and no-pause control both matched all six branches and parameters with zero typing interruptions.
+- Next check-in: independent review of #22, then replay on the integration head and extend with the separate #7 holdout.
+| src/marble_cognition/evals.py | 923e873904ca3c40a98b34f411163eac | Sample replay scorer |
