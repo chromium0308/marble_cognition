@@ -1,0 +1,3 @@
+[submodule "upstream/make-it-hackathon"]
+	path = upstream/make-it-hackathon
+	url = https://github.com/marble-company/make-it-hackathon
