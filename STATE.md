@@ -15,3 +15,25 @@ updated: 2026-12-11 21:15 UTC   by: orchestrator (claude)
 ## Files (path, md5)
 | file | md5 | note |
 |---|---|---|
+
+## Demo handoff update
+- Fact: Claude's pitch outline and demo runbook are on codex/demo-handoff, based on PR #20.
+- Fact: INV-204 and P-104 passed normal and offline-dependency smoke runs. All 11 runbook images exist.
+- Next check-in: when PR #20 lands, update the demo branch and repeat smoke. The two presenter rehearsals are pending.
+
+| Demo file | MD5 |
+|---|---|
+| .\docs\DEMO.md | 38b0f858cbefdf87603de3f4fe55c32f |
+| .\docs\PITCH.md | 789c249641b5d762109b9f4abb8c25fd |
+| .\docs\demo-pack.json | 48c63a35ea4573a00b2c5f73f2ae6bb4 |
+| .\docs\img\1-quiet-typing.png | ec624834476cb481f3c744ac6e22aca5 |
+| .\docs\img\1c-waiting-for-pause.png | 3996bba3426a07ee48c1776952b16ebb |
+| .\docs\img\2-offer-why.png | 4b36d3ad397906ac03260633559fe8d7 |
+| .\docs\img\2b-verified.png | d892193f0e9433cb048f053717062b78 |
+| .\docs\img\2e-undone.png | 11d2c212ff05dd7554b26aa98141bead |
+| .\docs\img\3-p104-why.png | aa78bd78e577389e018ab5224748d2c2 |
+| .\docs\img\3b-p104-receipt.png | 4cb1183c4a75e4a72eb599ce8250e14c |
+| .\docs\img\4-dispute-ask.png | b8da579c75f1470610dcf64a8c679f01 |
+| .\docs\img\4b-answer-offer.png | 1dedca5e71c062ea54ff99034c740f69 |
+| .\docs\img\4c-answer-verified.png | 84af8215c73737d6893ea0da4e1919b6 |
+| .\docs\img\4d-next-case-own-decision.png | 4f364efe751bc3253318c847f3bd3c3f |
