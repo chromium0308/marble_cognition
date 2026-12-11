@@ -116,7 +116,7 @@ def test_next_tuesday_is_ambiguous():
     ("We'll pay tomorrow.", "2026-12-09"),
     ("It will be paid by the end of the week.", "2026-12-14"),
     ("We will pay by Friday.", "2026-12-14"),
-    ("Paying on 2026-12-24.", "2026-12-28"),  # Thu 24 -> Fri 25 is Christmas -> Mon 28
+    ("Paying on 2026-12-24.", "2026-12-29"),  # Thu 24 -> 25 Christmas, 26-27 weekend, 28 substitute -> Tue 29
     ("We will pay on 5 January.", "2027-01-06"),  # year rolls forward
 ])
 def test_concrete_dates(reply, follow):
@@ -267,3 +267,121 @@ def test_make_decider(monkeypatch):
 def test_unknown_workflow_abstains():
     p = RD.propose(CaseFacts("other", "X", {}, TODAY), TrackerState("other"))
     assert p.action is None and p.question
+
+
+# ---------------------------------------------------------------- review fixes (#15)
+
+@pytest.mark.parametrize("status", ["Follow-up on 2026-12-15", "Reminder drafted", "Status: Follow-up on 2026-12-15"])
+def test_desk_saved_statuses_are_already_handled(status):
+    p = inv("We will pay this Friday, 11 December.", status=status)
+    assert p.action is None and p.confidence <= 0.3
+    assert p.question.startswith("Already handled: ") and p.question.endswith("Change it?")
+    assert "Status:" not in p.question
+
+
+def test_open_status_still_decides():
+    assert inv("We will pay this Friday, 11 December.", status="Open").action.kind == "schedule_follow_up"
+
+
+@pytest.mark.parametrize("reply", [
+    "Funds were transferred on Monday.",
+    "We sent the money yesterday.",
+    "Payment went out this morning.",
+    "We wired it on Friday 4 December.",
+    "We've transferred the funds.",
+])
+def test_past_tense_payment_is_already_paid(reply):
+    p = inv(reply)
+    assert p.action is None and "issue: already_paid" in p.evidence
+
+
+def test_future_payment_wording_is_not_already_paid():
+    p = inv("We will send the payment on Friday 11 December.")
+    assert p.action and p.action.kind == "schedule_follow_up"
+
+
+@pytest.mark.parametrize("reply", [
+    "We will not pay this Friday, 11 December.",
+    "Sorry, we won't be able to pay until 18 December.",
+    "We can't pay by Friday.",
+    "We do not expect to settle before 15 December.",
+    "We are unlikely to pay soon.",
+])
+def test_negation_never_gives_confident_follow_up(reply):
+    p = inv(reply)
+    assert p.action is None and p.question and p.confidence < 0.5
+
+
+def test_negation_in_other_clause_is_ignored():
+    p = inv("Not a problem, we will pay this Friday, 11 December.")
+    assert p.action and p.action.params["date"] == "2026-12-14" and p.confidence >= 0.8
+
+
+@pytest.mark.parametrize("total,budget,queue", [
+    ("1,200.50", 1000, "Budget review"),
+    ("1.200,50", 1000, "Budget review"),
+    ("1,234,567", "2.000.000", "Purchasing"),
+    ("€12,50", 100, "Purchasing"),
+    ("$1,200", 1000, "Budget review"),
+])
+def test_unambiguous_money(total, budget, queue):
+    assert pur(total=total, budget=budget).action.params["queue"] == queue
+
+
+@pytest.mark.parametrize("total", ["1.200", "1,200", "€1,200", "1,2,3", "12..5", "-50", float("nan")])
+def test_ambiguous_or_bad_money_abstains(total):
+    p = pur(total=total)
+    assert p.action is None and p.question
+
+
+@pytest.mark.parametrize("status,queue", [(" ACTIVE ", "Purchasing"), ("inactive", "Vendor review")])
+def test_vendor_status_exact_case_insensitive(status, queue):
+    assert pur(vendors=[{"name": "Acme", "status": status}]).action.params["queue"] == queue
+
+
+@pytest.mark.parametrize("status", ["Active - contract expired", "Active (pending)", "Inactive?", "Suspended", ""])
+def test_vendor_status_not_exact_abstains(status):
+    p = pur(vendors=[{"name": "Acme", "status": status}])
+    assert p.action is None and "Acme" in p.question
+
+
+def test_unknown_status_and_over_budget_abstains():
+    assert pur(total=900, vendors=[{"name": "Acme", "status": "Active - contract expired"}]).action is None
+
+
+def test_duplicate_preferred_conflicting_status_abstains():
+    p = pur(vendors=[{"name": "Acme", "status": "Active"}, {"name": "acme", "status": "Inactive"}])
+    assert p.action is None and "different statuses" in p.question
+
+
+def test_duplicate_preferred_same_status_is_fine():
+    p = pur(vendors=[{"name": "Acme", "status": "Active"}, {"name": "Acme", "status": "active"}])
+    assert p.action.params["queue"] == "Purchasing"
+
+
+T = date(2026, 12, 7)
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("by end of month", date(2026, 12, 31)),
+    ("by the end of the month", date(2026, 12, 31)),
+    ("end of week", date(2026, 12, 11)),
+    ("am 11.12.", date(2026, 12, 11)),
+    ("am 11.12.2026", date(2026, 12, 11)),
+    ("on 12/31", date(2026, 12, 31)),  # day/month impossible -> month/day
+    ("on 31/12", date(2026, 12, 31)),
+])
+def test_find_dates_formats(text, expected):
+    got = find_dates(text, T)
+    assert [d.date for d in got] == [expected], got
+
+
+def test_find_dates_accepts_iso_string_and_ignores_decimals():
+    assert [d.date for d in find_dates("Friday 11 Dec", "2026-12-07")] == [date(2026, 12, 11)]
+    assert find_dates("The total is 1.20 or 11.5", T) == []
+
+
+def test_holidays_2026_2027():
+    assert next_business_day(date(2026, 12, 24)) == date(2026, 12, 29)  # skips 25, 26/27 weekend, 28 substitute
+    assert next_business_day(date(2026, 12, 31)) == date(2027, 1, 4)  # 1 Jan, weekend
+    assert next_business_day(date(2027, 12, 24)) == date(2027, 12, 29)

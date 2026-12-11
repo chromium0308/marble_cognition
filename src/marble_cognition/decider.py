@@ -49,7 +49,13 @@ ISSUES: tuple[tuple[str, tuple[str, ...], str], ...] = (
      "{name} mentions bank/account details for {id}. Verify that with them by phone before doing anything?"),
     ("already_paid", (r"\balready (?:been )?(?:paid|settled|transferred|sent)", r"\b(?:we|i)(?: have|'ve)? (?:paid|settled)\b",
                       r"\bpayment (?:was|has been|went) (?:sent|made|processed|out)", r"\bremittance\b",
-                      r"\bcheck your (?:account|records|bank)\b", r"\bpaid (?:it |this )?(?:on|last|yesterday)\b"),
+                      r"\bcheck your (?:account|records|bank)\b", r"\bpaid (?:it |this )?(?:on|last|yesterday)\b",
+                      # past-tense transfers: "Funds were transferred on Monday", "Payment went out this morning"
+                      r"\b(?:funds|money|payment|transfer|it|cheque|check|bacs)\s+(?:was|were|has been|have been|went|got)\s+"
+                      r"(?:sent|transferred|wired|paid|made|processed|out|released|remitted|posted)\b",
+                      r"\b(?:we|i)(?:'ve| have)?\s+(?:sent|transferred|wired|remitted|released|posted)\s+"
+                      r"(?:it|this|the (?:money|funds|payment|transfer|cheque)|money|funds|payment|a (?:transfer|cheque|payment))\b",
+                      r"\b(?:we|i)(?:'ve| have)? (?:wired|transferred) (?:it|this)\b"),
      "{name} says {id} is already paid. Check the payment against the ledger before chasing?"),
     ("not_received", (r"\b(?:never|not|haven'?t|have not|didn'?t|did not|hasn'?t)\s+(?:yet\s+)?(?:received|got|gotten|seen)\b",
                       r"\bno record of\b", r"\bwhich invoice\b", r"\bcan'?t find (?:the|this|your) invoice\b"),
@@ -89,6 +95,23 @@ HEDGE = (r"\bhope\b", r"\bhopefully\b", r"\btry\b", r"\baim\b", r"\bshould\b", r
          r"\bprobably\b", r"\blikely\b", r"\bperhaps\b")
 CONDITIONAL = (r"\bonce\b", r"\bif\b", r"\bunless\b", r"\bsubject to\b", r"\bpending\b", r"\bprovided\b",
                r"\bas long as\b", r"\bafter (?:we|our|the|approval)\b")
+
+
+PAY_VERB = r"\b(?:pay|paying|paid|settle|settling|transfer|send (?:the )?(?:payment|money|funds)|clear (?:the|this|it))\b"
+NEGATION = re.compile(r"\b(?:not|never|no longer|won'?t|wont|can'?t|cannot|unable|unlikely|don'?t|do not|"
+                      r"doesn'?t|couldn'?t|wouldn'?t|shan'?t|isn'?t|aren'?t)\b", re.I)
+
+
+def _negated(text: str, positions: list[int], window: int = 40) -> re.Match | None:
+    """A negation word in the same clause, within ``window`` chars before any pay verb or date (first one found)."""
+    for pos in sorted(positions):
+        lo = max(0, pos - window)
+        cuts = [m.end() for m in re.finditer(r"[,;:.!?]|\bbut\b", text[lo:pos])]
+        clause_start = lo + (cuts[-1] if cuts else 0)
+        m = NEGATION.search(text, clause_start, pos)
+        if m:
+            return m
+    return None
 
 
 def _first(patterns: tuple[str, ...], text: str) -> re.Match | None:
@@ -134,17 +157,21 @@ def _decide_invoice(facts: CaseFacts) -> Proposal:
     f = facts.fields or {}
     inv_id = str(f.get("id") or facts.case_id or "this invoice")
     name = str(f.get("name") or "the customer")
+    status = " ".join(str(f.get("status") or "").split())
+    status = re.sub(r"^status:\s*", "", status, flags=re.I)
+    if re.search(r"\bfollow-?up on\b|\breminder drafted\b|\bdrafted\b|\bscheduled\b", status, re.I):
+        return _abstain(0.2, f"The case is already handled ('{status}').", f"Already handled: {status}. Change it?",
+                        (f'status: "{status}"',))
+    if re.search(r"\b(?<!un)paid\b|\bdisputed\b|\bwritten off\b|\bcancel", status, re.I):
+        return _abstain(0.3, f"The case status reads '{status}', so a follow-up may not be needed.",
+                        f"{inv_id} shows '{status}'. Follow up anyway?", (f'status: "{status}"',))
+
     reply = f.get("reply")
     if not isinstance(reply, str) or not reply.strip():
         return _abstain(0.2, "The customer's latest reply isn't on screen yet, so there's nothing to decide from.",
                         "Read the latest reply first?")
     reply = " ".join(reply.split())
     fmt = {"id": inv_id, "name": name}
-
-    status = str(f.get("status") or "")
-    if re.search(r"\b(?<!un)paid\b|\bdisputed\b|\bwritten off\b|\bcancel|\bdrafted\b|\bscheduled\b", status, re.I):
-        return _abstain(0.3, f"The case status reads '{status}', so a follow-up may not be needed.",
-                        f"{inv_id} shows '{status}'. Follow up anyway?", (f'status: "{status}"',))
 
     for issue_id, patterns, question in ISSUES:
         m = _first(patterns, reply)
@@ -159,6 +186,11 @@ def _decide_invoice(facts: CaseFacts) -> Proposal:
                         "What is today's date on the desk?")
 
     dates = find_dates(reply, today)
+    neg = _negated(reply, [d.start for d in dates] + [m.start() for m in re.finditer(PAY_VERB, reply, re.I)])
+    if neg:
+        return _abstain(0.3, "The reply negates the payment or the date, so there's no promise to schedule against.",
+                        f"{name} wrote \"{_sentence(reply, neg.start())}\". Is there a date they will pay {inv_id} by?",
+                        (f'reply: "{_sentence(reply, neg.start())}"', "issue: negated_promise"))
     future = [d for d in dates if d.date >= today]
     past = [d for d in dates if d.date < today]
     vague = _first(VAGUE, reply)
@@ -298,27 +330,46 @@ PURCHASE_RULES: tuple[RoutingRule, ...] = (
 )
 
 
+_EN_CURRENCY = re.compile(r"£|\$|\bGBP\b|\bUSD\b", re.I)
+
+
 def _parse_money(v: Any) -> float | None:
+    """Parse a money amount, refusing anything whose decimal separator is ambiguous.
+
+    Unambiguous: "1200", "1,200.50" / "1,234,567" (comma thousands), "1.200,50" / "1.234.567" (dot thousands),
+    "12.5" / "12,50" (1-2 decimals). A single separator followed by exactly three digits ("1,200", "1.200") could be
+    thousands or decimals, so it is accepted only with a £/$ marker and a comma (UK/US: comma = thousands).
+    """
     if isinstance(v, bool):
         return None
     if isinstance(v, (int, float)):
-        return float(v)
-    if isinstance(v, str):
-        s = re.sub(r"[£$€,\s]|GBP|USD|EUR", "", v, flags=re.I)
-        try:
-            return float(s)
-        except ValueError:
-            return None
+        x = float(v)
+        return x if x == x and abs(x) != float("inf") and x >= 0 else None
+    if not isinstance(v, str):
+        return None
+    en = bool(_EN_CURRENCY.search(v))
+    s = re.sub(r"£|\$|€|\b(?:GBP|USD|EUR)\b|\s", "", v, flags=re.I)
+    if re.fullmatch(r"\d+", s):
+        return float(s)
+    if re.fullmatch(r"\d+[.,]\d{1,2}", s):
+        return float(s.replace(",", "."))
+    if re.fullmatch(r"\d{1,3},\d{3}", s):  # "1,200": thousands only if the currency says UK/US
+        return float(s.replace(",", "")) if en else None
+    if re.fullmatch(r"\d{1,3}\.\d{3}", s):  # "1.200": 1.2 or 1200? refuse
+        return None
+    if re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", s):
+        return float(s.replace(",", ""))
+    if re.fullmatch(r"\d{1,3}(?:\.\d{3})+(?:,\d+)?", s):
+        return float(s.replace(".", "").replace(",", "."))
+    if re.fullmatch(r"\d+\.\d+", s):
+        return float(s)
     return None
 
 
 def _status(s: Any) -> str:
-    s = str(s or "").strip().lower()
-    if re.search(r"\b(inactive|suspended|blocked|closed|archived|disabled|on hold|deactivated)\b", s):
-        return "inactive"
-    if re.match(r"active\b", s):
-        return "active"
-    return "unknown"
+    """Exactly "active" / "inactive" (case-insensitive, trimmed); anything else ("Active - contract expired") is unknown."""
+    s = " ".join(str(s or "").split()).lower()
+    return s if s in ("active", "inactive") else "unknown"
 
 
 def parse_purchase(fields: dict[str, Any], case_id: str) -> PurchaseFacts:
@@ -334,19 +385,23 @@ def parse_purchase(fields: dict[str, Any], case_id: str) -> PurchaseFacts:
     if not isinstance(vendors, list):
         problems.append("vendor list")
         vendors = []
-    pstatus, alts = "missing", []
+    pstatus, alts, seen = "missing", [], []
     for v in vendors:
         if not isinstance(v, dict) or not v.get("name"):
             continue
         st = _status(v.get("status"))
-        if preferred and str(v["name"]).strip().lower() == preferred.lower():
-            pstatus = st
+        if preferred and " ".join(str(v["name"]).split()).lower() == " ".join(preferred.split()).lower():
+            seen.append(st)
         elif st == "active":
             alts.append(str(v["name"]))
+    if seen:
+        pstatus = seen[0] if len(set(seen)) == 1 else "unknown"
+        if len(set(seen)) > 1:
+            problems.append(f"{preferred} (listed {len(seen)} times with different statuses)")
     if preferred is None:
         pstatus = "unknown"
         problems.append("preferred vendor")
-    elif pstatus == "unknown":
+    elif pstatus == "unknown" and len(set(seen)) <= 1:
         problems.append(f"status of {preferred}")
     if not vendors and "vendor list" not in problems:
         problems.append("vendor list (empty)")
@@ -368,6 +423,11 @@ def demo_feedback() -> dict[str, str]:
 
 def _decide_purchase(facts: CaseFacts) -> Proposal:
     p = parse_purchase(facts.fields or {}, facts.case_id)
+    if p.problems:  # never route on facts we couldn't read cleanly
+        missing = ", ".join(p.problems)
+        return _abstain(0.25, f"Couldn't read {missing} cleanly, so no routing rule is applied.",
+                        f"I couldn't read {missing} for {p.id}. Which queue should it go to?",
+                        (f"unreadable: {missing}",))
     fired = [r for r in PURCHASE_RULES if r.predicate(p)]
     fb = demo_feedback()
     alts = f" ({', '.join(p.alternates)} is active but not approved)" if p.alternates else ""
@@ -395,9 +455,6 @@ def _decide_purchase(facts: CaseFacts) -> Proposal:
     elif rule.id == "clear" and p.total == p.budget:
         conf = 0.8  # on the boundary: "exceeds" (P-103) is strict, but it's worth a glance
         rationale += " (The total equals the budget exactly; only exceeding it needs review.)"
-    if p.problems:
-        conf = min(conf, 0.6)
-        question = question or f"I couldn't read {', '.join(p.problems)} for {p.id}. Route to {rule.queue} anyway?"
 
     demo_ev = tuple(f'{d}: "{fb[d]}"' if d in fb else d for r in fired for d in r.source)
     return Proposal(
