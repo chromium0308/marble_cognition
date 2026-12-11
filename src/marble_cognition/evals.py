@@ -1,4 +1,4 @@
-﻿"""Replay the bundled demonstrations against the rules and interruption policy."""
+"""Replay the bundled demonstrations against the rules and interruption policy."""
 from __future__ import annotations
 
 import json
@@ -9,7 +9,7 @@ from statistics import mean
 
 from .decider import RuleDecider
 from .models import INVOICE, Activity, CaseFacts, Mode, Phase
-from .policy import PolicyConfig, QuietPolicy
+from .policy import TYPING_QUIET_MS, PolicyConfig, QuietPolicy
 from .traces import REPO, Rollout, Workflow, invoice_cases, load_all, purchase_cases
 from .tracker import WorkflowTracker, case_id_for
 
@@ -48,6 +48,8 @@ def replay(workflow: Workflow, rollout: Rollout, cases: dict, policy: QuietPolic
     for index, event in enumerate(rollout.events):
         if event.type in {"type", "select"}:
             keyboard = event.t_ms
+        if event.type == "select" and event.target in EDITORS:
+            editing = True
         if event.type == "click":
             pointer = event.t_ms
             editing = event.target in EDITORS
@@ -60,11 +62,12 @@ def replay(workflow: Workflow, rollout: Rollout, cases: dict, policy: QuietPolic
 
         state = tracker.observe(event)
         proposal = None
-        if state.phase == Phase.AT_DECISION:
+        if state.case_id and state.phase in {Phase.IN_TASK, Phase.AT_DECISION, Phase.ACTING}:
             proposal = decider.propose(CaseFacts(workflow.id, case_id, fields), state)
+        if state.phase == Phase.AT_DECISION:
             if decision_ms is None:
                 decision_ms = event.t_ms
-                action = proposal.action
+                action = proposal.action if proposal else None
                 branch = rollout.branch_taken(workflow)
                 if action and invoice:
                     expected = {"c": "draft_reminder", "d": "schedule_follow_up"}.get(branch)
@@ -96,7 +99,7 @@ def replay(workflow: Workflow, rollout: Rollout, cases: dict, policy: QuietPolic
             )
             mode = policy.decide(state, activity, proposal).mode
             if mode != Mode.SILENT:
-                if editing or (keyboard is not None and now - keyboard < policy.config.typing_quiet_ms):
+                if editing or (keyboard is not None and now - keyboard < TYPING_QUIET_MS):
                     result.interrupt_while_typing += 1
                 if state.phase == Phase.IN_TASK:
                     result.noise_on_obvious_steps += 1
