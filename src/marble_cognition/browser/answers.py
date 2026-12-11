@@ -1,58 +1,59 @@
-"""Turn the person's typed answer to an ASK into an action for this case only (or None: stay quiet)."""
+"""Turn the person's typed answer to an ASK into an action for this case only (or None: ask again / stay quiet).
+
+Every reading of the answer is an "interpretation": a queue name, "remind", or a date. Negated ones ("not purchasing",
+"don't remind") are dropped. An unusable date (past, weekend, ambiguous) makes the whole answer unusable. Exactly one
+surviving interpretation becomes the action; none or several -> None, so we never guess.
+"""
 from __future__ import annotations
 
 import re
-from datetime import date, timedelta
+from datetime import date
 
+from ..dates import find_dates, fmt_short
 from ..models import PURCHASE, Action, CaseFacts, Proposal
 
-QUEUES = ("Purchasing", "Vendor review", "Budget review")
-_KEYWORDS = {"purchasing": "Purchasing", "vendor": "Vendor review", "budget": "Budget review"}
-_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
-_DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-_MON = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
+QUEUES = {"purchasing": "Purchasing", "vendor": "Vendor review", "budget": "Budget review"}
+_NEG = re.compile(r"\b(?:not|no|never|don't|dont|do not|won't|wont|without|instead of|rather than|skip)\b|n't\b")
+_CLAUSE = re.compile(r"[,.;:!?]|\bbut\b|\band\b|\bthen\b")
 
 
-def nice_date(d: date) -> str:
-    return f"{d:%a} {d.day} {d:%b}"
+def _negated(text: str, start: int) -> bool:
+    """A negation in the same clause, within three words before position `start`."""
+    before = text[:start]
+    cut = max((m.end() for m in _CLAUSE.finditer(before)), default=0)
+    words = before[cut:].split()[-3:]
+    return bool(_NEG.search(" ".join(words)))
 
 
-def parse_date(text: str, today: date) -> date | None:
-    """ISO, '14 Dec', 'Dec 14', 'monday' (next one after today), 'tomorrow'."""
-    low = text.lower()
-    try:
-        if m := re.search(r"\b(\d{4})-(\d{2})-(\d{2})\b", low):
-            return date(*map(int, m.groups()))
-        if m := re.search(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?{_MON}\b", low):
-            return date(today.year, _MONTHS.index(m.group(2)) + 1, int(m.group(1)))
-        if m := re.search(rf"\b{_MON}\s+(\d{{1,2}})\b", low):
-            return date(today.year, _MONTHS.index(m.group(1)) + 1, int(m.group(2)))
-    except ValueError:
-        return None
-    if "tomorrow" in low:
-        return today + timedelta(days=1)
-    if m := re.search(r"\b(mon|tue|wed|thu|fri|sat|sun)(?:day|sday|nesday|rsday|urday)?\b", low):
-        ahead = (_DAYS.index(m.group(1)) - today.weekday()) % 7 or 7
-        return today + timedelta(days=ahead)
-    return None
+def _hits(text: str, word: str) -> list[int]:
+    return [m.start() for m in re.finditer(rf"\b{word}", text)]
 
 
 def answer_to_action(text: str, facts: CaseFacts, proposal: Proposal | None = None) -> Action | None:
-    low = " ".join(text.lower().split())
+    low = " ".join(text.lower().replace("’", "'").split())
     if facts.workflow_id == PURCHASE:
-        named = [q for q in QUEUES if q.lower() in low] or list({q for k, q in _KEYWORDS.items() if k in low})
-        if len(named) == 1:
-            return Action("route", {"queue": named[0]}, f"Route {facts.case_id} to {named[0]}")
-        return None
+        queues = {q for k, q in QUEUES.items() for i in _hits(low, k) if not _negated(low, i)}
+        if len(queues) != 1:
+            return None
+        (queue,) = queues
+        return Action("route", {"queue": queue}, f"Route {facts.case_id} to {queue}")
+
     today = date.fromisoformat(facts.today)
-    if "remind" in low:
-        body = None
-        if proposal and proposal.action and proposal.action.kind == "draft_reminder":
-            body = proposal.action.params.get("body")
+    options: list[Action] = []
+    if any(not _negated(low, i) for i in _hits(low, "remind")):
+        body = proposal.action.params.get("body") if proposal and proposal.action and \
+            proposal.action.kind == "draft_reminder" else None
         name = facts.fields.get("name", "there")
         body = body or (f"Hello {name}, a friendly reminder that invoice {facts.case_id} is overdue. "
                         "Could you let us know when we can expect payment? Thank you.")
-        return Action("draft_reminder", {"body": body}, f"Draft a reminder to {name}")
-    if (d := parse_date(low, today)) is not None:
-        return Action("schedule_follow_up", {"date": d.isoformat()}, f"Schedule follow-up for {nice_date(d)}")
-    return None
+        options.append(Action("draft_reminder", {"body": body}, f"Draft a reminder to {name}"))
+    dates: set[date] = set()
+    for m in find_dates(low, today):
+        if _negated(low, m.start):
+            continue
+        if m.issues or m.date < today or m.date.weekday() >= 5:
+            return None  # they named a date we can't use: ask again rather than pick something else
+        dates.add(m.date)
+    options += [Action("schedule_follow_up", {"date": d.isoformat()}, f"Schedule follow-up for {fmt_short(d)}")
+                for d in sorted(dates)]
+    return options[0] if len(options) == 1 else None

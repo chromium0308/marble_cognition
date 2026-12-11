@@ -31,12 +31,32 @@ def _launch(pw, headless: bool):
     return pw.chromium.launch(channel="chrome", headless=headless)
 
 
+def _close(browser) -> None:
+    """Close every context, then the browser. Tolerates a window the person already closed."""
+    for ctx in list(browser.contexts):
+        try:
+            ctx.close()
+        except Exception:
+            pass
+    try:
+        browser.close()
+    except Exception:
+        pass
+
+
 def _wait_for_nudge(rt: DeskRuntime, modes: tuple[str, ...], timeout_s: float = 10) -> bool:
     return rt.run(until=lambda: rt.mode in modes, timeout_s=timeout_s)
 
 
 def smoke_invoice(browser, out: Path) -> tuple[bool, str]:
     rt = open_desk(browser, "invoice", out=out)
+    try:
+        return _smoke_invoice(rt, out)
+    finally:
+        rt.page.context.close()
+
+
+def _smoke_invoice(rt: DeskRuntime, out: Path) -> tuple[bool, str]:
     page = rt.page
     page.get_by_role("button", name="INV-204 · Fern Workshop").click()
     rt.run(timeout_s=0.5)
@@ -58,6 +78,13 @@ def smoke_invoice(browser, out: Path) -> tuple[bool, str]:
 
 def smoke_purchase(browser, out: Path, case_id: str = "P-104", expected: str = "Vendor review") -> tuple[bool, str]:
     rt = open_desk(browser, "purchase", case_id, out=out)
+    try:
+        return _smoke_purchase(rt, out, case_id, expected)
+    finally:
+        rt.page.context.close()
+
+
+def _smoke_purchase(rt: DeskRuntime, out: Path, case_id: str, expected: str) -> tuple[bool, str]:
     page = rt.page
     page.get_by_role("button", name="Check budget").click()
     rt.run(timeout_s=0.4)
@@ -89,14 +116,16 @@ def smoke(out: Path = OUT) -> int:
     results = []
     with sync_playwright() as pw:
         browser = _launch(pw, headless=True)
-        for name, fn in (("invoice INV-204", smoke_invoice), ("purchase P-104", smoke_purchase)):
-            try:
-                ok, detail = fn(browser, out)
-            except Exception as e:
-                ok, detail = False, f"{type(e).__name__}: {e}"
-            results.append(ok)
-            print(f"{'PASS' if ok else 'FAIL'}  {name}: {detail}")
-        browser.close()
+        try:
+            for name, fn in (("invoice INV-204", smoke_invoice), ("purchase P-104", smoke_purchase)):
+                try:
+                    ok, detail = fn(browser, out)
+                except Exception as e:
+                    ok, detail = False, f"{type(e).__name__}: {e}"
+                results.append(ok)
+                print(f"{'PASS' if ok else 'FAIL'}  {name}: {detail}")
+        finally:
+            _close(browser)
     print(f"smoke: {sum(results)}/{len(results)} passed; screenshots in {out}")
     return 0 if all(results) else 1
 
@@ -114,14 +143,14 @@ def main(argv: list[str] | None = None) -> int:
         return smoke(args.out)
     with sync_playwright() as pw:
         browser = _launch(pw, headless=False)
-        rt = open_desk(browser, args.desk, args.case if args.desk == "purchase" else None, out=args.out)
-        print(f"Marble overlay on the {args.desk} desk. Tab accepts, Esc dismisses, ? shows why. Close the window to quit.")
-        rt.run()
-        print(f"accepts={rt.counts['accepts']} dismissals={rt.counts['dismissals']} actions={len(rt.results)}")
         try:
-            browser.close()
-        except Exception:
-            pass
+            rt = open_desk(browser, args.desk, args.case if args.desk == "purchase" else None, out=args.out)
+            print(f"Marble overlay on the {args.desk} desk. Tab accepts, Esc dismisses, ? shows why. "
+                  "Close the window to quit.")
+            rt.run()
+            print(f"accepts={rt.counts['accepts']} dismissals={rt.counts['dismissals']} actions={len(rt.results)}")
+        finally:
+            _close(browser)
     return 0
 
 

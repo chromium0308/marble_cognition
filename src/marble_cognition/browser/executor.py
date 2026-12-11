@@ -65,6 +65,12 @@ def _invoice(page, action: Action) -> Result:
         page.locator("#date").fill(action.params["date"])
         page.locator("#saveDate").click()
         expected = f"Status: Follow-up on {action.params['date']}"
+    elif action.kind == "open_case":  # not in models.Action's Literal: the "next case" offer (see report)
+        page.locator("#queue").get_by_role("button", name=action.params["target"], exact=True).click()
+        got = extract_facts(page, "invoice")
+        if got is None or got.case_id != action.params["case"]:
+            return Result(False, f"{action.params['case']} did not open")
+        return Result(True, f"opened {action.params['target']}")
     else:
         return Result(False, f"the invoice desk can't {action.kind}")
     got = _wait_text(page.locator("#status"), expected)

@@ -7,11 +7,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
-from datetime import date
 
 import pytest
 
-from marble_cognition.browser.answers import answer_to_action, parse_date
+from marble_cognition.browser.answers import answer_to_action
 from marble_cognition.browser.app import open_desk
 from marble_cognition.browser.desks import extract_facts
 from marble_cognition.browser.executor import execute
@@ -119,7 +118,22 @@ def test_answers_map_to_actions_for_this_case_only():
     assert answer_to_action("follow up on 14 Dec", inv).params == {"date": "2026-12-14"}
     assert answer_to_action("send a reminder", inv).kind == "draft_reminder"
     assert answer_to_action("leave it", inv) is None
-    assert parse_date("monday", date(2026, 12, 7)).isoformat() == "2026-12-14"
+
+
+def test_answers_reject_unusable_dates_negations_and_ambiguity():
+    inv = CaseFacts(INVOICE, "INV-118", {"name": "Alder Studio"})  # today = Mon 2026-12-07
+    pur = CaseFacts(PURCHASE, "P-104", {})
+    assert answer_to_action("14/12", inv).params == {"date": "2026-12-14"}
+    assert answer_to_action("tuesday", inv).params == {"date": "2026-12-08"}
+    assert answer_to_action("follow up on 1 Dec", inv) is None  # past
+    assert answer_to_action("Saturday 12 Dec", inv) is None  # weekend
+    assert answer_to_action("3/4", inv) is None  # 3 Apr or 4 Mar: ambiguous
+    assert answer_to_action("don't remind them", inv) is None
+    assert answer_to_action("not Friday, Monday 14 Dec", inv).params == {"date": "2026-12-14"}
+    assert answer_to_action("remind them on 14 Dec", inv) is None  # two readings: ask again
+    assert answer_to_action("not purchasing, vendor review", pur).params == {"queue": "Vendor review"}
+    assert answer_to_action("budget is fine, send to purchasing", pur) is None  # two queues named
+    assert answer_to_action("no, not budget review", pur) is None
 
 
 # --- real desks ----------------------------------------------------------------------------------------------------
@@ -247,3 +261,107 @@ def test_ask_answer_becomes_an_offer_for_this_case(purchase):
     assert purchase.run(until=lambda: bool(purchase.results), timeout_s=5)
     assert page.locator("#receipt").text_content() == "P-104 → Vendor review"
     assert purchase.results[-1][1].ok
+
+
+# --- real tracker / policy (and decider) ------------------------------------------------------------------------------
+class AskingDecider:
+    """Always abstains once the reply is visible, so the real policy ASKs."""
+
+    def propose(self, facts, state):
+        if "reply" in facts.fields and facts.fields.get("status") == "Open":
+            return Proposal(None, 0.3, "unsure", question=f"What should happen with {facts.case_id}?")
+        return Proposal(None, 0.0, "nothing visible yet")
+
+
+def real(desk, decider=None):
+    from marble_cognition.browser.runtime import default_parts
+
+    tracker, real_decider, policy = default_parts(desk)
+    return {"tracker": tracker, "decider": decider or real_decider, "policy": policy}
+
+
+@pytest.fixture
+def real_invoice(browser, tmp_path):
+    rt = open_desk(browser, "invoice", out=tmp_path, log=lambda *_: None, **real("invoice"))
+    yield rt
+    rt.page.context.close()
+
+
+def test_manual_follow_up_is_never_overwritten(real_invoice):
+    rt, page = real_invoice, real_invoice.page
+    page.get_by_role("button", name="INV-204 · Fern Workshop").click()
+    page.get_by_role("button", name="Read latest reply").click()
+    page.locator("#follow > summary").click()
+    page.locator("#date").fill("2026-12-15")  # the person picks their own date, not the decider's 14 Dec
+    page.get_by_role("button", name="Save follow-up").click()
+    rt.run(timeout_s=3)  # well past the policy's idle threshold
+    for_this_case = lambda n: n.mode is Mode.OFFER and n.proposal.action.kind != "open_case"  # noqa: E731
+    assert not for_this_case(rt.nudge), rt.nudge
+    page.keyboard.press("Tab")  # focus is on "Save follow-up": not a field
+    rt.run(timeout_s=1)
+    assert all(a.kind == "open_case" for a, _ in rt.results)  # at most "Next: INV-118"
+    page.get_by_role("button", name="INV-204 · Fern Workshop").click()
+    assert page.locator("#status").text_content() == "Status: Follow-up on 2026-12-15"
+
+
+def test_manual_route_is_never_re_offered(browser, tmp_path):
+    rt = open_desk(browser, "purchase", "P-104", out=tmp_path, log=lambda *_: None, **real("purchase"))
+    page = rt.page
+    try:
+        page.get_by_role("button", name="Check budget").click()
+        page.get_by_role("button", name="Inspect vendors").click()
+        page.locator("#routes").get_by_role("button", name="Budget review").click()  # the person's own call
+        rt.run(timeout_s=3)
+        assert rt.mode == "silent", rt.nudge
+        page.keyboard.press("Tab")
+        rt.run(timeout_s=1)
+        assert not rt.results
+        assert page.locator("#receipt").text_content() == "P-104 → Budget review"
+    finally:
+        page.context.close()
+
+
+def _answer_offer(rt, text="follow up on 14/12"):
+    page = rt.page
+    page.get_by_role("button", name="INV-118 · Alder Studio").click()
+    page.get_by_role("button", name="Read latest reply").click()
+    assert rt.run(until=lambda: rt.mode == "ask", timeout_s=5), rt.nudge
+    page.locator("marble-overlay input").fill(text)
+    page.locator("marble-overlay input").press("Enter")
+    assert rt.run(until=lambda: rt.mode == "offer", timeout_s=5), rt.nudge
+    assert rt.nudge.proposal.confidence == 0.95
+    page.mouse.click(5, 5)  # focus back on the page
+
+
+def test_answer_offer_goes_quiet_when_the_person_starts_a_branch(browser, tmp_path):
+    rt = open_desk(browser, "invoice", out=tmp_path, log=lambda *_: None, **real("invoice", AskingDecider()))
+    try:
+        _answer_offer(rt)
+        rt.page.locator("#draft > summary").click()  # "Prepare reminder": the person is acting
+        rt.run(timeout_s=0.5)
+        assert rt.mode == "silent" and "carrying out" in rt.nudge.reason
+    finally:
+        rt.page.context.close()
+
+
+def test_answer_offer_respects_esc_and_the_dismissal_cap(browser, tmp_path):
+    rt = open_desk(browser, "invoice", out=tmp_path, log=lambda *_: None, **real("invoice", AskingDecider()))
+    page = rt.page
+    try:
+        _answer_offer(rt)
+        page.keyboard.press("Escape")
+        rt.run(timeout_s=0.3)
+        assert rt.counts["dismissals_case"] == 1 and rt.mode != "offer"
+        rt.answer("remind them")  # a second answer-offer, then a second Esc reaches the cap
+        rt.run(until=lambda: rt.mode == "offer", timeout_s=3)
+        page.keyboard.press("Escape")
+        rt.run(timeout_s=0.3)
+        rt.answer("follow up on 15 Dec")
+        rt.run(timeout_s=1.5)
+        assert rt.counts["dismissals_case"] == 2
+        assert rt.mode == "silent" and "dismissed 2" in rt.nudge.reason
+        page.keyboard.press("Tab")
+        rt.run(timeout_s=0.5)
+        assert not rt.results
+    finally:
+        page.context.close()

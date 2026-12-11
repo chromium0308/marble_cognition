@@ -43,7 +43,7 @@
   let exec = 0; // > 0 while the executor acts: its clicks are not the person's
   let host = null, root = null;
   const ui = {};
-  let view = { mode: "silent", label: "", question: "", reason: "", status: "", ok: true };
+  let view = { mode: "silent", label: "", verb: "accept", question: "", reason: "", status: "", ok: true };
   let why = false, pending = null;
   const act = { last_key_ms: null, last_pointer_ms: null, editable: false };
 
@@ -162,7 +162,7 @@
     const m = view.mode;
     ui.card.dataset.mode = m;
     ui.text.textContent =
-      m === "offer" ? `${view.label} · Tab to accept · Esc to dismiss · ? why` :
+      m === "offer" ? `${view.label} · Tab to ${view.verb || "accept"} · Esc to dismiss · ? why` :
       m === "hint" ? view.label || view.reason :
       m === "ask" ? view.question : "";
     ui.main.hidden = m === "silent";

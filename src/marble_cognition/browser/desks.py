@@ -24,7 +24,7 @@ def desk_url(desk: Desk, case_id: str | None = None, out: Path = OUT) -> str:
     if case is None:
         raise ValueError(f"unknown purchase case {case_id!r}")
     html = (UPSTREAM / "app" / "purchase" / "desk.html").read_text(encoding="utf-8")
-    html = html.replace("/*CASE*/ null", json.dumps(case).replace("<", r"<"))
+    html = html.replace("/*CASE*/ null", json.dumps(case).replace("<", r"\u003c"))
     path = out / "desks" / f"{case['id']}.html"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(html, encoding="utf-8")
@@ -38,7 +38,8 @@ _READ_JS = """() => {
   const text = id => seen($(id)) ? $(id).textContent : null;
   return {title: document.title, header: (document.querySelector('header p') || {}).textContent || null,
           heading: text('heading'), status: text('status'), reply: text('msg'), notice: text('notice'),
-          item: text('item'), request: text('request'), facts: text('facts'), receipt: text('receipt')};
+          item: text('item'), request: text('request'), facts: text('facts'), receipt: text('receipt'),
+          queue: [...document.querySelectorAll('#queue button')].filter(seen).map(b => b.textContent)};
 }"""
 
 _MONTHS = {m: i for i, m in enumerate(
@@ -105,3 +106,14 @@ def facts_from_dom(desk: Desk, raw: dict[str, Any]) -> CaseFacts | None:
 
 def extract_facts(page, desk: Desk) -> CaseFacts | None:
     return facts_from_dom(desk, read_page(page))
+
+
+def saved_result(facts: CaseFacts | None) -> str | None:
+    """The case's saved outcome as shown on screen (status or receipt), or None while it is still open."""
+    if facts is None:
+        return None
+    if facts.workflow_id == INVOICE:
+        status = facts.fields.get("status")
+        return status if status and status != "Open" else None
+    receipt = facts.fields.get("receipt")
+    return receipt if receipt and receipt != "Not routed" else None

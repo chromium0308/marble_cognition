@@ -5,14 +5,17 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from ..models import Action, Activity, CaseFacts, Decider, Mode, Nudge, Policy, Proposal, Tracker, UIEvent
+from ..models import (Action, Activity, CaseFacts, Decider, Mode, Nudge, Phase, Policy, Proposal, Tracker,
+                      TrackerState, UIEvent)
 from .answers import answer_to_action
-from .desks import OUT, WORKFLOW, Desk, extract_facts
+from .desks import OUT, WORKFLOW, Desk, extract_facts, facts_from_dom, read_page, saved_result
 from .executor import Result, execute
 from .overlay import install, normalise_event, render
 
 TICK_MS = 250
 STATUS_MS = 6000
+ANSWER_CONFIDENCE = 0.95  # the person said it, but we may have misread them
+NEXT_CASE_CONFIDENCE = 0.9
 _TERMINAL = {"draft_reminder": "Save draft", "schedule_follow_up": "Save follow-up"}
 
 
@@ -33,6 +36,18 @@ def default_parts(desk: Desk) -> tuple[Tracker, Decider, Policy]:
     return WorkflowTracker(workflow), make_decider(), QuietPolicy()
 
 
+def quiet_limits(policy: Policy) -> tuple[int, int]:
+    """(typing_quiet_ms, max_dismissals_per_case): the policy's own numbers, so answer offers obey the same rules."""
+    config = getattr(policy, "config", None)
+    if config is not None:
+        return config.typing_quiet_ms, config.max_dismissals_per_case
+    try:
+        from ..policy import MAX_DISMISSALS_PER_CASE, TYPING_QUIET_MS
+    except ImportError:
+        return 2500, 2
+    return TYPING_QUIET_MS, MAX_DISMISSALS_PER_CASE
+
+
 def _now_ms() -> int:
     return int(time.time() * 1000)  # same epoch as the page's Date.now()
 
@@ -45,6 +60,7 @@ class DeskRuntime:
             tracker, decider, policy = tracker or t, decider or d, policy or p
         self.page, self.desk, self.tracker, self.decider, self.policy = page, desk, tracker, decider, policy
         self.out_dir, self.log = out_dir, log
+        self.typing_quiet_ms, self.max_dismissals = quiet_limits(policy)
         self.inbox: list[dict] = []
         self.events: list[UIEvent] = []  # the person's events, as seen
         self.results: list[tuple[Action, Result]] = []
@@ -54,8 +70,10 @@ class DeskRuntime:
         self.editable = False
         self.facts: CaseFacts | None = None
         self.nudge: Nudge | None = None
+        self.completed: dict[str, str] = {}  # case id -> saved result seen on screen
         self._case: str | None = None
-        self._override: Nudge | None = None  # from the person's answer; this case only
+        self._reasked = False  # asked again after an unusable answer, this case
+        self._override: Nudge | None = None  # an offer (or silence) from the person's answer; this case only
         self._dismissed: set[str] = set()  # action labels dismissed on this case
         self._done: set[str] = set()  # action labels already carried out on this case
         self._proposal: Proposal | None = None
@@ -87,10 +105,10 @@ class DeskRuntime:
                 if busy or time.monotonic() - last_tick >= TICK_MS / 1000:
                     self.tick()
                     last_tick = time.monotonic()
-            except Exception as e:
+            except Exception:
                 if self.page.is_closed():
                     break
-                raise e
+                raise
             if until is not None and until():
                 return True
             if deadline is not None and time.monotonic() > deadline:
@@ -137,7 +155,7 @@ class DeskRuntime:
         if case != self._case:
             self._case = case
             self.counts["dismissals_case"] = 0
-            self._override, self._dismissed, self._done = None, set(), set()
+            self._override, self._dismissed, self._done, self._reasked = None, set(), set(), False
             self.last_key_ms = None  # "no keystroke yet in this case"
 
     # --- one decision ---------------------------------------------------------------------------------------------
@@ -146,9 +164,19 @@ class DeskRuntime:
             return
         self._sync_case()
         now = _now_ms()
-        self.facts = extract_facts(self.page, self.desk)
+        raw = read_page(self.page)
+        self.facts = facts = facts_from_dom(self.desk, raw)
         state = self.tracker.state
-        proposal = self._propose(self.facts, state)
+        saved = saved_result(facts)
+        if facts is not None and saved:
+            self.completed[facts.case_id] = saved
+        case_done = state.phase is Phase.DONE or saved is not None
+        if case_done:
+            # Never offer this case's action again: it would overwrite what was saved. Only a genuinely next case.
+            self._override = None
+            proposal = self._next_case(raw, facts)
+        else:
+            proposal = self._propose(facts, state)
         activity = Activity(
             now_ms=now,
             ms_since_keystroke=None if self.last_key_ms is None else now - self.last_key_ms,
@@ -159,12 +187,12 @@ class DeskRuntime:
             accepts_total=self.counts["accepts"],
         )
         nudge = self.policy.decide(state, activity, proposal)
+        if case_done and nudge.proposal is not None and nudge.proposal is not proposal:
+            nudge = Nudge(Mode.SILENT, f"Quiet: {facts.case_id if facts else 'this case'} is done", None)
+        if self._override is not None:
+            nudge = self._answer_nudge(state, activity)
         label = nudge.proposal.action.label if nudge.proposal and nudge.proposal.action else None
-        if self._override is not None:  # the person's answer wins, but still never interrupts typing
-            busy = self._override.mode is not Mode.SILENT and self._busy(activity)
-            nudge = Nudge(Mode.SILENT, "Quiet: you're typing; your answer will wait", self._override.proposal) \
-                if busy else self._override
-        elif label and label in self._done:
+        if label and label in self._done:
             nudge = Nudge(Mode.SILENT, f"Already done on this case: {label}", nudge.proposal)
         elif label and label in self._dismissed and nudge.mode in (Mode.OFFER, Mode.HINT):
             nudge = Nudge(Mode.SILENT, f"You dismissed '{label}', so I'll wait for your next step", nudge.proposal)
@@ -173,8 +201,18 @@ class DeskRuntime:
             self._status = None
         self._push(nudge)
 
-    def _busy(self, a: Activity) -> bool:
-        return a.focused_editable or (a.ms_since_keystroke is not None and a.ms_since_keystroke < 2500)
+    def _answer_nudge(self, state: TrackerState, a: Activity) -> Nudge:
+        """The person's answer, held to the same quiet rules the policy applies."""
+        o = self._override
+        if o.mode is Mode.SILENT:
+            return o
+        if a.dismissals_this_case >= self.max_dismissals:
+            return Nudge(Mode.SILENT, f"Quiet: you dismissed {a.dismissals_this_case} suggestions on this case")
+        if state.phase is Phase.ACTING:
+            return Nudge(Mode.SILENT, "Quiet: you're carrying out a step yourself; your answer will wait", o.proposal)
+        if a.focused_editable or (a.ms_since_keystroke is not None and a.ms_since_keystroke < self.typing_quiet_ms):
+            return Nudge(Mode.SILENT, "Quiet: you're typing; your answer will wait", o.proposal)
+        return o
 
     def _propose(self, facts: CaseFacts | None, state) -> Proposal | None:
         if facts is None:
@@ -189,11 +227,29 @@ class DeskRuntime:
                 self._proposal = None
         return self._proposal
 
+    def _next_case(self, raw: dict, facts: CaseFacts | None) -> Proposal | None:
+        """'Next: INV-118 · Alder Studio' for the next open invoice in the queue, or None."""
+        if facts is None or self.desk != "invoice":
+            return None
+        queue = [" ".join(t.split()) for t in raw.get("queue") or []]
+        ids = [t.split(" · ", 1)[0] for t in queue]
+        here = ids.index(facts.case_id) if facts.case_id in ids else -1
+        for i in range(1, len(queue) + 1):
+            j = (here + i) % len(queue)
+            if ids[j] != facts.case_id and ids[j] not in self.completed:
+                saved = self.completed.get(facts.case_id, "done")
+                action = Action("open_case", {"case": ids[j], "target": queue[j]}, f"Next: {queue[j]}")
+                return Proposal(action, NEXT_CASE_CONFIDENCE, f"{facts.case_id} is saved ({saved}); {ids[j]} is still open",
+                                (f"{facts.case_id}: {saved}",))
+        return None
+
     def _push(self, nudge: Nudge) -> None:
         p = nudge.proposal
+        action = p.action if p else None
         view = {
             "mode": nudge.mode.value,
-            "label": p.action.label if p and p.action else "",
+            "label": action.label if action else "",
+            "verb": "open" if action and action.kind == "open_case" else "accept",
             "question": (p.question if p and p.question else "") or "Which way should this case go?",
             "reason": nudge.reason,
             "status": self._status[0] if self._status else "",
@@ -226,7 +282,12 @@ class DeskRuntime:
         result = execute(self.page, self.desk, action, case_id)
         self.results.append((action, result))
         self.log(f"[exec] {case_id}: {action.label} -> {'OK' if result.ok else 'FAILED'}: {result.message}")
-        if result.ok:
+        if result.ok and action.kind == "open_case":
+            self._flash(f"Done · verified: {result.message}")
+            # The agent opened the case for the person: the tracker must know which case is on screen.
+            self.tracker.observe(UIEvent(t_ms=_now_ms(), type="click", target=action.params["target"]))
+            self._sync_case()
+        elif result.ok:
             self._flash(f"Done · verified: {result.message}")
             self._done.add(action.label)
             self._override = None
@@ -243,7 +304,10 @@ class DeskRuntime:
         self.counts["dismissals_case"] += 1
         self.counts["dismissals"] += 1
         n = self.nudge
-        if n and n.mode is Mode.ASK:
+        if self._override is not None and self._override.mode is Mode.OFFER:
+            self._dismissed.add(self._override.proposal.action.label)  # Esc on the answer's offer: drop it
+            self._override = None
+        elif n and n.mode is Mode.ASK:
             self._override = Nudge(Mode.SILENT, "You skipped the question, so I'll stay out of this case")
         elif n and n.proposal and n.proposal.action:
             self._dismissed.add(n.proposal.action.label)
@@ -254,11 +318,19 @@ class DeskRuntime:
             return
         case = self.facts.case_id
         action = answer_to_action(text, self.facts, self._proposal)
-        if action is None:
-            self._override = Nudge(Mode.SILENT, f"You said '{text}': no action for {case}, so I'll stay quiet")
+        if action is None and not self._reasked:  # none or several readings: ask once more, never guess
+            self._reasked = True
+            q = "Sorry, I couldn't tell which one action you meant. " + (
+                "Purchasing, Vendor review or Budget review?" if self.desk == "purchase"
+                else "Draft a reminder, or a follow-up date (a weekday, from today on)?")
+            self._override = Nudge(Mode.ASK, f"Your answer '{text}' didn't name exactly one usable action",
+                                   Proposal(None, 0.0, "ambiguous answer", question=q))
+        elif action is None:
+            self._override = Nudge(Mode.SILENT, f"You said '{text}': I couldn't turn that into one action for "
+                                                f"{case}, so I'll stay quiet")
         else:
             reason = f"You said '{text}' (applies to {case} only)"
-            self._override = Nudge(Mode.OFFER, reason, Proposal(action, 1.0, reason, (f"operator: {text}",)))
+            self._override = Nudge(Mode.OFFER, reason, Proposal(action, ANSWER_CONFIDENCE, reason, (f"operator: {text}",)))
         self.log(f"[answer] {case}: {text!r} -> {action.label if action else 'stay quiet'}")
         self.tick()
 
