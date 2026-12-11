@@ -8,7 +8,7 @@ from pathlib import Path
 from statistics import mean
 
 from .decider import RuleDecider
-from .models import INVOICE, Activity, CaseFacts, Mode, Phase
+from .models import INVOICE, PURCHASE, Action, Activity, CaseFacts, Mode, Phase
 from .policy import TYPING_QUIET_MS, PolicyConfig, QuietPolicy
 from .traces import REPO, Rollout, Workflow, invoice_cases, load_all, purchase_cases
 from .tracker import WorkflowTracker, case_id_for
@@ -139,9 +139,67 @@ def run(config: PolicyConfig) -> dict:
     }
 
 
+def holdout_match(case_id: str, action: Action | None, expected: dict) -> bool:
+    if action is None:
+        return expected["kind"] == "ask"
+    if action.kind != expected["kind"]:
+        return False
+
+    params = expected["params"]
+    if action.kind == "draft_reminder" and case_id not in action.params.get("body", ""):
+        return False
+    if action.kind == "schedule_follow_up":
+        value = action.params.get("date", "")
+        try:
+            actual = date.fromisoformat(value)
+        except ValueError:
+            return False
+        if actual.isoformat() != value or actual < date.fromisoformat(params["date"]):
+            return False
+        params = {key: val for key, val in params.items() if key != "date"}
+    return all(action.params.get(key) == value for key, value in params.items())
+
+
+def score_holdout(folder: Path) -> dict:
+    groups = {}
+    for workflow, filename in ((INVOICE, "invoice.json"), (PURCHASE, "purchase.json")):
+        fixtures = json.loads((folder / filename).read_text(encoding="utf-8"))
+        if not fixtures or len({fixture["id"] for fixture in fixtures}) != len(fixtures):
+            raise ValueError(f"{filename} must contain distinct cases")
+        rows = []
+        for fixture in fixtures:
+            facts = CaseFacts(
+                workflow, fixture["id"], fixture["fields"],
+                today=fixture.get("today", "2026-12-07"),
+            )
+            action = RuleDecider().propose(facts).action
+            expected = fixture["expected"]
+            rows.append({
+                "id": facts.case_id,
+                "match": holdout_match(facts.case_id, action, expected),
+                "always_ask_match": expected["kind"] == "ask",
+            })
+        groups[workflow] = {
+            "cases": len(rows),
+            "holdout_acc": mean(row["match"] for row in rows),
+            "always_ask_acc": mean(row["always_ask_match"] for row in rows),
+        }
+    total = sum(group["cases"] for group in groups.values())
+    return {
+        "cases": total,
+        "holdout_acc": sum(group["holdout_acc"] * group["cases"] for group in groups.values()) / total,
+        "always_ask_acc": sum(group["always_ask_acc"] * group["cases"] for group in groups.values()) / total,
+        "workflows": groups,
+    }
+
+
 def main() -> int:
     result = run(PolicyConfig())
     result["control_no_pause"] = run(PolicyConfig(idle_before_offer_ms=0))
+    holdout = REPO / "evals" / "holdout"
+    if holdout.is_dir():
+        result["holdout"] = score_holdout(holdout)
+        print(json.dumps(result["holdout"], indent=2))
     output = Path(REPO, "out", "backtest.json")
     output.parent.mkdir(exist_ok=True)
     output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")

@@ -1,0 +1,234 @@
+[
+  {
+    "id": "INV-820",
+    "fields": {
+      "name": "Willow Workshop",
+      "reply": "We expect to pay soon."
+    },
+    "expected": {
+      "kind": "draft_reminder",
+      "params": {}
+    }
+  },
+  {
+    "id": "INV-821",
+    "fields": {
+      "name": "Frost Workshop",
+      "reply": "Payment is in progress. We cannot confirm a date yet."
+    },
+    "expected": {
+      "kind": "draft_reminder",
+      "params": {}
+    }
+  },
+  {
+    "id": "INV-822",
+    "fields": {
+      "name": "Cinder Workshop",
+      "reply": "We will pay this Friday, 11 December."
+    },
+    "expected": {
+      "kind": "schedule_follow_up",
+      "params": {
+        "date": "2026-12-11"
+      }
+    }
+  },
+  {
+    "id": "INV-823",
+    "fields": {
+      "name": "Harbor Workshop",
+      "reply": "We will pay next Tuesday."
+    },
+    "expected": {
+      "kind": "ask",
+      "params": {}
+    }
+  },
+  {
+    "id": "INV-824",
+    "fields": {
+      "name": "Orchid Workshop",
+      "reply": "We will pay on 18 December."
+    },
+    "expected": {
+      "kind": "schedule_follow_up",
+      "params": {
+        "date": "2026-12-18"
+      }
+    }
+  },
+  {
+    "id": "INV-825",
+    "fields": {
+      "name": "Willow Studio",
+      "reply": "We will pay on 2026-12-21."
+    },
+    "expected": {
+      "kind": "schedule_follow_up",
+      "params": {
+        "date": "2026-12-21"
+      }
+    }
+  },
+  {
+    "id": "INV-826",
+    "fields": {
+      "name": "Frost Studio",
+      "reply": "We never received the goods."
+    },
+    "expected": {
+      "kind": "ask",
+      "params": {}
+    }
+  },
+  {
+    "id": "INV-827",
+    "fields": {
+      "name": "Cinder Studio",
+      "reply": "We already paid last week."
+    },
+    "expected": {
+      "kind": "ask",
+      "params": {}
+    }
+  },
+  {
+    "id": "INV-828",
+    "fields": {
+      "name": "Harbor Studio",
+      "reply": "We paid half yesterday. The rest is pending."
+    },
+    "expected": {
+      "kind": "ask",
+      "params": {}
+    }
+  },
+  {
+    "id": "INV-829",
+    "fields": {
+      "name": "Orchid Studio",
+      "reply": "We will pay on 1 December 2026."
+    },
+    "expected": {
+      "kind": "ask",
+      "params": {}
+    }
+  },
+  {
+    "id": "INV-830",
+    "fields": {
+      "name": "Willow Labs",
+      "reply": "We might be able to pay Friday or Monday."
+    },
+    "expected": {
+      "kind": "ask",
+      "params": {}
+    }
+  },
+  {
+    "id": "INV-831",
+    "fields": {
+      "name": "Frost Labs",
+      "reply": "Please send proof of delivery before we pay."
+    },
+    "expected": {
+      "kind": "ask",
+      "params": {}
+    }
+  },
+  {
+    "id": "INV-832",
+    "fields": {
+      "name": "Cinder Labs",
+      "reply": "We will pay on Friday, 10 December 2026."
+    },
+    "expected": {
+      "kind": "ask",
+      "params": {}
+    }
+  },
+  {
+    "id": "INV-833",
+    "fields": {
+      "name": "Harbor Labs",
+      "reply": "We can pay the outstanding balance this Thursday, 10 December."
+    },
+    "expected": {
+      "kind": "schedule_follow_up",
+      "params": {
+        "date": "2026-12-10"
+      }
+    }
+  },
+  {
+    "id": "INV-834",
+    "fields": {
+      "name": "Orchid Labs",
+      "reply": "We will pay on 31 February 2027."
+    },
+    "expected": {
+      "kind": "ask",
+      "params": {}
+    }
+  },
+  {
+    "id": "INV-835",
+    "fields": {
+      "name": "Willow Supply",
+      "reply": "We are waiting for our approver and expect to pay shortly."
+    },
+    "expected": {
+      "kind": "draft_reminder",
+      "params": {}
+    }
+  },
+  {
+    "id": "INV-836",
+    "fields": {
+      "name": "Frost Supply",
+      "reply": "We cannot pay until you correct the billed amount."
+    },
+    "expected": {
+      "kind": "ask",
+      "params": {}
+    }
+  },
+  {
+    "id": "INV-837",
+    "fields": {
+      "name": "Cinder Supply",
+      "reply": "We did not pay last week. We will pay on 16 December."
+    },
+    "expected": {
+      "kind": "schedule_follow_up",
+      "params": {
+        "date": "2026-12-16"
+      }
+    }
+  },
+  {
+    "id": "INV-838",
+    "fields": {
+      "name": "Harbor Supply",
+      "reply": "We plan to pay on 4 January 2027."
+    },
+    "expected": {
+      "kind": "schedule_follow_up",
+      "params": {
+        "date": "2027-01-04"
+      }
+    }
+  },
+  {
+    "id": "INV-839",
+    "fields": {
+      "name": "Orchid Supply",
+      "reply": "We paid by bank transfer. Please confirm receipt."
+    },
+    "expected": {
+      "kind": "ask",
+      "params": {}
+    }
+  }
+]

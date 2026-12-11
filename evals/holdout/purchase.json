@@ -1,0 +1,282 @@
+[
+  {
+    "id": "P-820",
+    "fields": {
+      "item": "Desk mats",
+      "total": 150,
+      "budget": 400,
+      "preferred": "Birch Trading",
+      "vendors": [
+        {
+          "name": "Birch Trading",
+          "status": "Active"
+        },
+        {
+          "name": "Granite Paper",
+          "status": "Active"
+        }
+      ]
+    },
+    "expected": {
+      "kind": "route",
+      "params": {
+        "queue": "Purchasing"
+      }
+    }
+  },
+  {
+    "id": "P-821",
+    "fields": {
+      "item": "Shelf bins",
+      "total": 700,
+      "budget": 700,
+      "preferred": "Aspen Trading",
+      "vendors": [
+        {
+          "name": "Aspen Trading",
+          "status": "Active"
+        },
+        {
+          "name": "Granite Paper",
+          "status": "Active"
+        }
+      ]
+    },
+    "expected": {
+      "kind": "route",
+      "params": {
+        "queue": "Purchasing"
+      }
+    }
+  },
+  {
+    "id": "P-822",
+    "fields": {
+      "item": "Task lights",
+      "total": 701,
+      "budget": 700,
+      "preferred": "Tamarind Trading",
+      "vendors": [
+        {
+          "name": "Tamarind Trading",
+          "status": "Active"
+        },
+        {
+          "name": "Granite Paper",
+          "status": "Active"
+        }
+      ]
+    },
+    "expected": {
+      "kind": "route",
+      "params": {
+        "queue": "Budget review"
+      }
+    }
+  },
+  {
+    "id": "P-823",
+    "fields": {
+      "item": "Packing tape",
+      "total": 650,
+      "budget": 700,
+      "preferred": "Aster Trading",
+      "vendors": [
+        {
+          "name": "Aster Trading",
+          "status": "Inactive"
+        },
+        {
+          "name": "Granite Paper",
+          "status": "Active"
+        }
+      ]
+    },
+    "expected": {
+      "kind": "route",
+      "params": {
+        "queue": "Vendor review"
+      }
+    }
+  },
+  {
+    "id": "P-824",
+    "fields": {
+      "item": "Label stands",
+      "total": 650,
+      "budget": 700,
+      "preferred": "Birch Supply",
+      "vendors": [
+        {
+          "name": "Birch Supply",
+          "status": "Inactive"
+        }
+      ]
+    },
+    "expected": {
+      "kind": "route",
+      "params": {
+        "queue": "Vendor review"
+      }
+    }
+  },
+  {
+    "id": "P-825",
+    "fields": {
+      "item": "Pallet covers",
+      "total": 800,
+      "budget": 700,
+      "preferred": "Aspen Supply",
+      "vendors": [
+        {
+          "name": "Aspen Supply",
+          "status": "Inactive"
+        },
+        {
+          "name": "Granite Paper",
+          "status": "Active"
+        }
+      ]
+    },
+    "expected": {
+      "kind": "ask",
+      "params": {}
+    }
+  },
+  {
+    "id": "P-826",
+    "fields": {
+      "item": "Cable ties",
+      "total": 220,
+      "budget": 400,
+      "preferred": "Tamarind Supply",
+      "vendors": [
+        {
+          "name": "Granite Paper",
+          "status": "Active"
+        }
+      ]
+    },
+    "expected": {
+      "kind": "ask",
+      "params": {}
+    }
+  },
+  {
+    "id": "P-827",
+    "fields": {
+      "item": "Drawer liners",
+      "total": 275,
+      "budget": 400,
+      "preferred": "Aster Supply",
+      "vendors": [
+        {
+          "name": "Aster Supply",
+          "status": "Active"
+        }
+      ]
+    },
+    "expected": {
+      "kind": "route",
+      "params": {
+        "queue": "Purchasing"
+      }
+    }
+  },
+  {
+    "id": "P-828",
+    "fields": {
+      "item": "Mail carts",
+      "total": 900,
+      "budget": 500,
+      "preferred": "Birch Works",
+      "vendors": [
+        {
+          "name": "Birch Works",
+          "status": "Active"
+        }
+      ]
+    },
+    "expected": {
+      "kind": "route",
+      "params": {
+        "queue": "Budget review"
+      }
+    }
+  },
+  {
+    "id": "P-829",
+    "fields": {
+      "item": "Card sleeves",
+      "total": 99.99,
+      "budget": 100,
+      "preferred": "Aspen Works",
+      "vendors": [
+        {
+          "name": "Aspen Works",
+          "status": "Active"
+        },
+        {
+          "name": "Granite Paper",
+          "status": "Active"
+        }
+      ]
+    },
+    "expected": {
+      "kind": "route",
+      "params": {
+        "queue": "Purchasing"
+      }
+    }
+  },
+  {
+    "id": "P-830",
+    "fields": {
+      "item": "Storage hooks",
+      "total": 100.01,
+      "budget": 100,
+      "preferred": "Tamarind Works",
+      "vendors": [
+        {
+          "name": "Tamarind Works",
+          "status": "Active"
+        },
+        {
+          "name": "Granite Paper",
+          "status": "Active"
+        }
+      ]
+    },
+    "expected": {
+      "kind": "route",
+      "params": {
+        "queue": "Budget review"
+      }
+    }
+  },
+  {
+    "id": "P-831",
+    "fields": {
+      "item": "Safety signs",
+      "total": 550,
+      "budget": 550,
+      "preferred": "Aster Works",
+      "vendors": [
+        {
+          "name": "Aster Works",
+          "status": "Inactive"
+        },
+        {
+          "name": "Granite Paper",
+          "status": "Active"
+        }
+      ]
+    },
+    "expected": {
+      "kind": "route",
+      "params": {
+        "queue": "Vendor review"
+      }
+    }
+  }
+]
