@@ -1,0 +1,28 @@
+[project]
+name = "marble-cognition"
+version = "0.1.0"
+description = "A computer-use coworker that knows when to help and when to stay quiet (Marble track, CSEE x OpenAI hackathon)."
+requires-python = ">=3.11"
+dependencies = ["playwright==1.59.0"]
+
+[project.optional-dependencies]
+llm = ["openai>=2.0"]
+desktop = ["openai-agents==0.27.0"]
+
+[project.scripts]
+marble-demo = "marble_cognition.browser.app:main"
+marble-eval = "marble_cognition.evals:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/marble_cognition"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
