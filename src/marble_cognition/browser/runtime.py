@@ -15,7 +15,8 @@ from ..trust import DO as RUNG_DO, OFFER as RUNG_OFFER, TrustLedger, rule_key
 from .answers import answer_to_action, is_confirmation
 from .desks import OUT, WORKFLOW, Desk, extract_facts, facts_from_dom, read_page, saved_result
 from .executor import KEEPS_SAVED, NO_UNDO, WRITES, Result, execute, fill, restorable, snapshot, undo
-from .overlay import install, normalise_event, render
+from .overlay import normalise_event
+from .sink import InPageOverlay, OverlaySink
 from ..profile import ProfileNotFound, ProfileStore, RhythmTracker, UserProfile, timing_note
 from ..profile import resume
 from ..profile.habits import outcome_of, sign_off_of
@@ -101,11 +102,12 @@ class DeskRuntime:
                  policy: Policy | None = None, out_dir: Path = OUT, log: Callable[[str], None] = print,
                  user_id: str | None = None, store: ProfileStore | None = None, learn_seeded: bool = True,
                  timing: gaps.Timing | None = None, guardrail: gaps.Guardrail | None = None,
-                 trust: TrustLedger | None = None, teach: Any = None):
+                 trust: TrustLedger | None = None, teach: Any = None, overlay: OverlaySink | None = None):
         if tracker is None or decider is None or policy is None:
             t, d, p = default_parts(desk)
             tracker, decider, policy = tracker or t, decider or d, policy or p
         self.page, self.desk, self.tracker, self.decider, self.policy = page, desk, tracker, decider, policy
+        self.overlay: OverlaySink = overlay or InPageOverlay()  # where the state is shown (browser/sink.py)
         self._timing = timing  # a fixed override (tests); otherwise "away" is read from the person's profile: see `timing`
         self.guardrail = guardrail  # may only turn a planned action into a question (gaps.plan_gap)
         self._hidden = False  # the tab is hidden (visibilitychange)
@@ -256,7 +258,7 @@ class DeskRuntime:
     # --- setup ---------------------------------------------------------------------------------------------------
     def attach(self) -> None:
         """Install the bridge + overlay. Call before page.goto."""
-        install(self.page, self.inbox.append)
+        self.overlay.install(self)
         if self.teach is not None:
             self.teach.install(self.page)
 
@@ -268,16 +270,21 @@ class DeskRuntime:
         self.tick()
 
     # --- loop ----------------------------------------------------------------------------------------------------
-    def run(self, until: Callable[[], bool] | None = None, timeout_s: float | None = None) -> bool:
+    def run(
+        self, until: Callable[[], bool] | None = None, timeout_s: float | None = None,
+        *, suspend: Callable[[], bool] | None = None,
+    ) -> bool:
         """Pump events and tick until `until()` is true (-> True), timeout (-> False) or the page closes (-> False)."""
         deadline = None if timeout_s is None else time.monotonic() + timeout_s
         last_tick = 0.0
         while not self.page.is_closed():
             try:
                 self.page.wait_for_timeout(50)  # lets binding callbacks run
-                busy = self.pump()
+                busy = self.pump(suspend=suspend)
+                if suspend is not None and suspend():
+                    return False
                 if busy or time.monotonic() - last_tick >= TICK_MS / 1000:
-                    self.tick()
+                    self.tick(suspend=suspend)
                     last_tick = time.monotonic()
             except Exception:
                 if self.page.is_closed():
@@ -289,9 +296,9 @@ class DeskRuntime:
                 return False
         return False
 
-    def pump(self) -> bool:
+    def pump(self, *, suspend: Callable[[], bool] | None = None) -> bool:
         busy = bool(self.inbox)
-        while self.inbox:
+        while self.inbox and (suspend is None or not suspend()):
             self.handle(self.inbox.pop(0))
         return busy
 
@@ -383,7 +390,7 @@ class DeskRuntime:
             self.last_key_ms = None  # "no keystroke yet in this case"
 
     # --- one decision ---------------------------------------------------------------------------------------------
-    def tick(self) -> None:
+    def tick(self, *, suspend: Callable[[], bool] | None = None) -> None:
         if self.page.is_closed():
             return
         self._sync_case()
@@ -453,9 +460,11 @@ class DeskRuntime:
         if self.teach is not None:
             self.teach.on_tick(facts, saved, nudge)
         if nudge.mode is Mode.ACT and nudge.proposal and nudge.proposal.action and facts is not None \
-                and nudge.proposal.action.label not in self._act_tried:
+                and nudge.proposal.action.label not in self._act_tried \
+                and (suspend is None or not suspend()):
             self._act_tried.add(nudge.proposal.action.label)
             self.execute(nudge.proposal.action, facts.case_id, rule=self._key(nudge.proposal))
+        self.overlay.sync(self)
 
     # --- trust ladder (L7) -----------------------------------------------------------------------------------------
     def _key(self, proposal: Proposal | None) -> str | None:
@@ -774,7 +783,7 @@ class DeskRuntime:
         }
         if view != self._view:
             self._view = view
-            render(self.page, view)
+            self.overlay.render(self, view)
 
     def _trust_rows(self) -> list[dict]:
         if self.trust is None:

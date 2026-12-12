@@ -1,0 +1,145 @@
+
+/* Marble Glass: the overlay window kit. Warm frosted glass, values from tokens.css. */
+
+body { margin: 0; font-family: var(--font-sans); color: var(--ink); background: transparent; -webkit-font-smoothing: antialiased; }
+
+/* ---- the fake desk behind a preview: an out-of-focus room ---- */
+.mg-desk { position: relative; overflow: hidden; background: var(--desk); border-radius: var(--radius-md); min-height: 100%; box-sizing: border-box; padding: var(--space-4); display: flex; align-items: flex-end; justify-content: flex-end; isolation: isolate; }
+.mg-desk::before, .mg-desk::after { content: ""; position: absolute; z-index: 0; border-radius: var(--radius-pill); filter: blur(46px); }
+.mg-desk::before { width: 340px; height: 300px; right: -20px; top: -60px; background: var(--desk-shape-1); opacity: .9; }
+.mg-desk::after { width: 300px; height: 280px; left: 8%; bottom: -80px; background: var(--desk-shape-2); opacity: .85; }
+.mg-app { position: absolute; z-index: 0; left: var(--space-4); top: var(--space-4); width: 44%; display: grid; gap: 10px; filter: blur(1.5px); opacity: .8; }
+.mg-app i { display: block; height: 8px; border-radius: var(--radius-pill); background: var(--desk-ink); }
+.mg-app i:nth-child(1) { width: 40%; height: 12px; }
+.mg-app i:nth-child(2) { width: 92%; } .mg-app i:nth-child(3) { width: 78%; } .mg-app i:nth-child(4) { width: 86%; }
+.mg-app i:nth-child(5) { width: 60%; } .mg-app i:nth-child(6) { width: 70%; }
+.mg-desk > :not(.mg-app) { position: relative; z-index: 1; }
+
+/* ---- glass ---- */
+.mg-glass { background: var(--glass); -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(180%); backdrop-filter: blur(var(--blur-glass)) saturate(180%); border: 1px solid var(--glass-edge); box-shadow: var(--shadow-highlight), var(--shadow-window); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .mg-glass { background: var(--glass-strong); } }
+@media (prefers-reduced-transparency: reduce) { .mg-glass { background: var(--glass-strong); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+
+/* ---- window card ---- */
+.mg-win { box-sizing: border-box; width: var(--size-sm); max-width: 100%; border-radius: var(--radius-lg); padding: 20px; display: grid; gap: var(--space-4); }
+.mg-win.md { width: var(--size-md); } .mg-win.lg { width: var(--size-lg); }
+.mg-win.solid { background: var(--glass-strong); }
+.mg-head { display: flex; align-items: center; gap: var(--space-3); }
+.mg-head .grow { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.mg-head .caption { color: var(--ink-muted); }
+.mg-win .title { margin: 0; color: var(--ink); }
+.mg-win .body, .mg-muted { margin: 0; color: var(--ink-muted); }
+.mg-ink { color: var(--ink); }
+.mg-meta { font: 400 12px/16px var(--font-mono); color: var(--ink-faint); }
+
+/* ---- round icon buttons (like the reference's camera controls) ---- */
+.mg-icon { appearance: none; flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--radius-pill); border: 1px solid var(--glass-edge); background: var(--glass-raised); color: var(--ink-muted); cursor: pointer; padding: 0; }
+.mg-icon svg { width: 16px; height: 16px; }
+.mg-icon:hover { color: var(--ink); background: var(--glass-lift); }
+.mg-icon.on { background: var(--glass-lift); color: var(--ink); }
+.mg-icon.stop { color: var(--stop); }
+
+/* ---- presence orb: a glowing dot ---- */
+.mg-orb { flex: none; width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--accent); box-shadow: var(--shadow-glow), 0 0 0 4px var(--accent-soft); }
+.mg-orb.lg { width: 16px; height: 16px; box-shadow: var(--shadow-glow), 0 0 0 6px var(--accent-soft); }
+.mg-orb.caution { background: var(--caution); box-shadow: 0 0 12px var(--caution), 0 0 0 4px var(--caution-soft); }
+.mg-orb.stop { background: var(--stop); box-shadow: 0 0 12px var(--stop), 0 0 0 4px var(--stop-soft); }
+.mg-orb.quiet { background: var(--ink-faint); box-shadow: none; }
+
+/* ---- tags & keycaps ---- */
+.mg-tag { display: inline-flex; align-items: center; gap: var(--space-1); padding: 4px 10px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); font: 500 12px/16px var(--font-sans); white-space: nowrap; }
+.mg-tag svg { width: 12px; height: 12px; }
+.mg-tag.caution { background: var(--caution-soft); color: var(--caution); }
+.mg-tag.stop { background: var(--stop-soft); color: var(--stop); }
+.mg-tag.plain { background: var(--glass-raised); color: var(--ink-muted); }
+.mg-kbd { display: inline-block; min-width: 14px; text-align: center; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--keycap); color: var(--ink-faint); font: 500 11px/15px var(--font-mono); }
+
+/* ---- buttons & chips: all pills ---- */
+.mg-actions { display: flex; align-items: center; gap: var(--space-2); }
+.mg-actions .grow { flex: 1; }
+.mg-btn { appearance: none; display: inline-flex; align-items: center; gap: var(--space-2); border: 1px solid var(--glass-edge); background: var(--glass-raised); color: var(--ink); font: 500 13px/18px var(--font-sans); padding: 9px 16px; border-radius: var(--radius-pill); cursor: pointer; white-space: nowrap; }
+.mg-btn:hover { background: var(--glass-lift); }
+.mg-btn:focus-visible, .mg-chip:focus-visible, .mg-input:focus-visible, .mg-icon:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.mg-btn.primary { background: var(--solid); color: var(--on-solid); border-color: transparent; }
+.mg-btn.primary .mg-kbd { background: transparent; color: inherit; opacity: .6; padding: 0; }
+.mg-btn.ghost { background: transparent; border-color: transparent; color: var(--ink-muted); }
+.mg-btn.ghost:hover { color: var(--ink); background: var(--glass-raised); }
+.mg-btn.sm { padding: 5px 12px; font-size: 12px; }
+.mg-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.mg-chip { appearance: none; border: 1px solid transparent; background: var(--glass-raised); color: var(--ink-muted); font: 500 13px/18px var(--font-sans); padding: 8px 14px; border-radius: var(--radius-pill); cursor: pointer; }
+.mg-chip[aria-pressed="true"] { background: var(--glass-lift); border-color: var(--glass-edge); color: var(--ink); }
+
+/* ---- recessed wells ---- */
+.mg-raised { background: var(--glass-raised); border-radius: var(--radius-md); padding: 14px 16px; }
+.mg-quote { margin: 0; font: 400 14px/20px var(--font-sans); color: var(--ink); }
+.mg-quote::before { content: "\201C"; } .mg-quote::after { content: "\201D"; }
+.mg-input { box-sizing: border-box; width: 100%; border: 1px solid transparent; background: var(--glass-raised); color: var(--ink); font: 400 14px/20px var(--font-sans); padding: 10px 16px; border-radius: var(--radius-pill); }
+.mg-input::placeholder { color: var(--ink-faint); }
+
+/* ---- lists of steps / items ---- */
+.mg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.mg-list li { display: flex; align-items: center; gap: var(--space-3); padding: 8px 10px; border-radius: 14px; font: 400 14px/20px var(--font-sans); color: var(--ink-muted); }
+.mg-list li .grow { flex: 1; min-width: 0; }
+.mg-list li.now { background: var(--glass-lift); color: var(--ink); }
+.mg-list li.todo { color: var(--ink-faint); }
+.mg-ico { flex: none; width: 18px; height: 18px; display: grid; place-items: center; }
+.mg-ico svg { width: 15px; height: 15px; }
+.mg-ico.ok { color: var(--accent); } .mg-ico.warn { color: var(--caution); } .mg-ico.halt { color: var(--stop); } .mg-ico.dim { color: var(--ink-faint); }
+.mg-spin { width: 13px; height: 13px; border-radius: var(--radius-pill); border: 2px solid var(--track); border-top-color: var(--accent); animation: mg-spin .9s linear infinite; box-sizing: border-box; }
+@keyframes mg-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mg-spin { animation: none; } }
+
+/* ---- progress ---- */
+.mg-bar { height: 4px; border-radius: var(--radius-pill); background: var(--track); overflow: hidden; }
+.mg-bar > i { display: block; height: 100%; background: var(--accent); border-radius: inherit; box-shadow: var(--shadow-glow); }
+
+/* ---- pill (collapsed presence) and dock ---- */
+.mg-pill { box-sizing: border-box; width: var(--size-pill); max-width: 100%; display: flex; align-items: center; gap: var(--space-3); padding: 8px 8px 8px 18px; border-radius: var(--radius-pill); }
+.mg-pill .label { flex: 1; color: var(--ink); }
+.mg-pill .mg-muted { font: 400 12px/16px var(--font-sans); }
+.mg-dock { display: inline-flex; align-items: center; gap: var(--space-1); padding: 6px; border-radius: var(--radius-pill); }
+.mg-dock .seg { display: inline-flex; align-items: center; gap: var(--space-2); padding: 9px 16px; border-radius: var(--radius-pill); color: var(--ink); background: var(--glass-raised); font: 500 13px/18px var(--font-sans); }
+.mg-dock .mg-icon { border-color: transparent; background: transparent; width: 38px; height: 38px; }
+.mg-dock .mg-icon:hover { background: var(--glass-raised); }
+
+/* ---- hint line ---- */
+.mg-line { display: inline-flex; align-items: center; gap: var(--space-3); padding: 10px 18px; border-radius: var(--radius-pill); font: 400 13px/18px var(--font-sans); color: var(--ink-muted); }
+
+/* ---- stacks inside a preview (several states side by side) ---- */
+.mg-stack { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-3); }
+.mg-row { display: flex; align-items: flex-end; gap: var(--space-4); flex-wrap: wrap; justify-content: flex-end; }
+.mg-state { font: 500 11px/14px var(--font-mono); color: var(--ink-faint); text-align: right; margin-top: 6px; }
+
+/* ---- stats (welcome back): weather-day style tiles ---- */
+.mg-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.mg-stat { padding: 12px 14px; border-radius: var(--radius-md); background: var(--glass-raised); display: grid; gap: 2px; }
+.mg-stat.on { background: var(--glass-lift); }
+.mg-stat .stat { color: var(--ink); }
+.mg-stat .label { color: var(--ink-muted); font: 400 13px/18px var(--font-sans); }
+
+/* ---- trust ladder ---- */
+.mg-ladder { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.mg-ladder span { display: grid; gap: 8px; font: 400 13px/18px var(--font-sans); color: var(--ink-faint); }
+.mg-ladder span::before { content: ""; height: 5px; border-radius: var(--radius-pill); background: var(--track); }
+.mg-ladder span.on { color: var(--ink); }
+.mg-ladder span.on::before { background: var(--accent); }
+.mg-ladder span.here::before { box-shadow: var(--shadow-glow); }
+
+/* ---- undo countdown ring ---- */
+.mg-ring { flex: none; width: 24px; height: 24px; }
+.mg-ring circle { fill: none; stroke-width: 2.5; }
+.mg-ring .t { stroke: var(--track); }
+.mg-ring .v { stroke: var(--accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; }
+
+.mg-divider { height: 1px; background: var(--glass-edge); border: 0; margin: 0; }
+
+/* ---- gallery page ---- */
+.mg-desk.gallery { display: block; padding: 0; }
+.mg-desk.gallery::before { width: 520px; height: 520px; right: 6%; top: 8%; }
+.mg-desk.gallery::after { width: 560px; height: 520px; left: -6%; top: 10%; bottom: auto; }
+.mg-gallery { display: grid; grid-template-columns: 360px 392px 440px; gap: 24px; align-items: start; justify-content: center; padding: 36px 32px 32px; }
+.mg-gallery .col { display: grid; gap: 24px; align-content: start; justify-items: start; }
+.mg-topbar { display: flex; justify-content: center; padding-top: 28px; }
+.mg-hero { display: grid; gap: 10px; padding: 6px 4px 8px; }
+.mg-hero .caption { color: var(--ink-muted); font-size: 17px; line-height: 22px; }
+.mg-hero .display { color: var(--ink); margin: 0; }

@@ -1,0 +1,36 @@
+{
+  "E-801": {
+    "kind": "route",
+    "params": {
+      "queue": "Manager review"
+    }
+  },
+  "E-802": {
+    "kind": "ask",
+    "params": {}
+  },
+  "E-803": {
+    "kind": "route",
+    "params": {
+      "queue": "Approve"
+    }
+  },
+  "E-804": {
+    "kind": "route",
+    "params": {
+      "queue": "Return to employee"
+    }
+  },
+  "E-805": {
+    "kind": "route",
+    "params": {
+      "queue": "Manager review"
+    }
+  },
+  "E-806": {
+    "kind": "route",
+    "params": {
+      "queue": "Return to employee"
+    }
+  }
+}

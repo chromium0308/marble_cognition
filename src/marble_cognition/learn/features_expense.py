@@ -13,6 +13,7 @@ UNKNOWN = None
 Feature = bool | float | str | None
 
 CATEGORIES = ("meals", "travel", "hotel", "equipment", "client entertainment")
+QUEUES = ("Approve", "Return to employee", "Manager review")
 
 DESCRIPTIONS: dict[str, str] = {
     "over_limit": "bool: the claimed amount is above the policy limit for its category",
