@@ -46,5 +46,29 @@
     "receipt_amount": 96.0,
     "days_since_expense": 6,
     "note": "Dinner with the Acme account team"
+  },
+  {
+    "id": "E-305",
+    "employee": "Lena Vasquez",
+    "category": "hotel",
+    "amount": 165.0,
+    "currency": "EUR",
+    "policy_limit": 180.0,
+    "receipt_attached": true,
+    "receipt_amount": 165.0,
+    "days_since_expense": 3,
+    "note": "One night before the partner workshop"
+  },
+  {
+    "id": "E-306",
+    "employee": "Ravi Baumgartner",
+    "category": "meals",
+    "amount": 27.8,
+    "currency": "EUR",
+    "policy_limit": 50.0,
+    "receipt_attached": false,
+    "receipt_amount": null,
+    "days_since_expense": 8,
+    "note": "Team lunch, receipt left in the taxi"
   }
 ]

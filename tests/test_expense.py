@@ -21,7 +21,8 @@ from marble_cognition.models import Action, CaseFacts
 from marble_cognition.traces import EXPENSE, LOCAL_DATA, REPO, UPSTREAM, expense_cases, load_all, load_by_id
 
 QUEUES = ["Approve", "Return to employee", "Manager review"]
-TAUGHT = {"E-301": "Approve", "E-302": "Return to employee", "E-303": "Manager review", "E-304": "Manager review"}
+TAUGHT = {"E-301": "Approve", "E-302": "Return to employee", "E-303": "Manager review", "E-304": "Manager review",
+          "E-305": "Approve", "E-306": "Return to employee"}
 CHECKS = ["Open claim", "Check receipt", "Check policy limit"]
 
 
@@ -60,6 +61,11 @@ def test_each_rollout_takes_the_branch_and_records_its_receipt():
         assert r.operator_feedback and r.operator_feedback.strip()
 
 
+def test_every_queue_has_two_teaching_rollouts_so_leave_one_out_has_an_example_left():
+    queues = list(TAUGHT.values())
+    assert {q: queues.count(q) for q in set(queues)} == {"Approve": 2, "Return to employee": 2, "Manager review": 2}
+
+
 def test_cases_cover_the_rollouts_and_leave_the_holdout_trap_out():
     cases = expense_cases()
     assert [c["id"] for c in cases] == list(TAUGHT)
@@ -77,7 +83,7 @@ def test_upstream_validator_accepts_our_data(tmp_path):
     shutil.copytree(LOCAL_DATA / EXPENSE, tmp_path / "data" / EXPENSE)
     run = subprocess.run([sys.executable, str(tmp_path / "scripts" / "validate.py")], capture_output=True, text=True)
     assert run.returncode == 0, run.stderr
-    assert "1 Workflow(s), 4 rollout(s)" in run.stdout
+    assert "1 Workflow(s), 6 rollout(s)" in run.stdout
 
 
 # --- features --------------------------------------------------------------------------------------------------------
@@ -87,10 +93,10 @@ def test_features_of_the_taught_cases():
         fields = {k: v for k, v in c.items() if k != "id"}
         got[c["id"]] = features(CaseFacts(EXPENSE, c["id"], fields))
     pick = lambda name: [f[name] for f in got.values()]
-    assert pick("over_limit") == [False, True, True, False]
-    assert pick("receipt_matches") == [True, False, True, True]
-    assert pick("receipt_attached") == [True, True, True, True]
-    assert pick("category") == ["meals", "hotel", "equipment", "client entertainment"]
+    assert pick("over_limit") == [False, True, True, False, False, False]
+    assert pick("receipt_matches") == [True, False, True, True, True, False]
+    assert pick("receipt_attached") == [True, True, True, True, True, False]
+    assert pick("category") == ["meals", "hotel", "equipment", "client entertainment", "hotel", "meals"]
     assert got["E-301"]["amount"] == 32.5 and got["E-301"]["policy_limit"] == 50
 
 
@@ -212,7 +218,8 @@ def test_check_buttons_reveal_facts_then_the_queue_takes_the_claim(desk):
     assert features(f)["over_limit"] is True and features(f)["receipt_matches"] is False
     assert all(button(page, q).is_enabled() for q in QUEUES)
 
-    rt.run(timeout_s=0.4)
+    assert rt.run(until=lambda: rt.mode == "ask", timeout_s=5)  # the tracker follows the desk to the branch: ASK
+    assert rt.tracker.state.phase.value == "at_decision" and rt.nudge.proposal.action is None
     assert rt.mode != "offer"  # nothing has been learned yet: never offer a queue
     button(page, "Return to employee").click()
     f = extract_facts(page, "expense")
