@@ -35,6 +35,7 @@ MUTE_GRACE_S = 1.5  # late reports of Marble's own clicks and navigations
 NAME_PER_RELEARN = 8  # LLM ladder: at most this many new routines or branches named per relearn (one call each)
 MAIN_MAX = 50  # "main" keeps the last 50 entries: what the person did and the pull requests they merged
 MAIN_STEPS = 4  # step names in one "you" entry of main
+LABEL_MAX_CHARS, LABEL_MAX_WORDS = 30, 4  # longer names are page content, not a UI label: main shows the step type
 _ARM = "window.__marbleUndoArmed = {}"
 
 
@@ -982,24 +983,35 @@ class Marble:
 
 
 def _your_summary(ep: Episode) -> str:
-    """"github.test: Labels → Filter": the site and the names of what was clicked or filled in, never what was typed.
-    Built from the episode's own target names only: never from a routine title, which can quote typed values.
-    Secret fields, chat messages that arrived, and any name that contains a typed value are left out."""
-    site = view._site(ep.origin)
+    """"github.test: Labels → Filter": the site and short UI labels of what was clicked or filled in, never what was
+    typed. Safe by construction: a name is used only when it is a short label (a button, a field's label); links and
+    long names are page content (a chat message, an issue title), so they become just the step type ("click link").
+    Never a routine title (it can quote typed values). Secret fields, arrived messages and names showing a typed
+    value are left out."""
     typed = [" ".join(v.split()).casefold() for v in (e.value for e in ep.events) if v and v.strip()]
     names: list[str] = []
     for e in ep.events:
-        if e.kind in ("navigate", "message") or e.value_class == "secret" or looks_secret(e.target):
-            continue
-        name = " ".join(((e.target.name if e.target else "") or (e.key if e.kind == "key" else "") or "").split())
-        low = name.casefold()
-        if not name or any(_contains_value(low, v) for v in typed) or name in names:
-            continue
-        names.append(view._short(name, 40))
+        label = _step_label(e.kind, e.target, e.key, e.value_class, typed)
+        if label and label not in names:
+            names.append(label)
     if not names:
         return ""
     more = " …" if len(names) > MAIN_STEPS else ""
-    return f"{site}: {' → '.join(names[:MAIN_STEPS])}{more}"
+    return f"{view._site(ep.origin)}: {' → '.join(names[:MAIN_STEPS])}{more}"
+
+
+def _step_label(kind: str, target: Target | None, key: str | None, value_class: str | None,
+                typed: list[str]) -> str:
+    """One step of main, or "" to leave it out."""
+    if kind in ("navigate", "message") or value_class == "secret" or looks_secret(target):
+        return ""
+    name = " ".join(((target.name if target else "") or (key if kind == "key" else "") or "").split())
+    if not name or any(_contains_value(name.casefold(), v) for v in typed):
+        return ""
+    role = (target.role if target else "") or ""
+    if role == "link" or len(name) > LABEL_MAX_CHARS or len(name.split()) > LABEL_MAX_WORDS:
+        return f"{kind} {role}".strip()
+    return name
 
 
 def _contains_value(name: str, value: str) -> bool:

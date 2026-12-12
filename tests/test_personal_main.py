@@ -134,6 +134,27 @@ def test_no_typed_values_or_secrets_are_stored(tmp_path):
     assert entry["text"] == "github.test: Labels → Filter"
 
 
+def _clicks(h, origin, clicks, tab="ts"):
+    t = h.clock.t - 600
+    evs = [PageEvent(ts=t, tab_id=tab, url=f"{origin}/x", origin=origin, kind="navigate")]
+    evs += [PageEvent(ts=t + 1 + i, tab_id=tab, url=f"{origin}/x", origin=origin, kind="click",
+                      target=Target(role=role, name=name)) for i, (role, name) in enumerate(clicks)]
+    h.store.all.append(Episode(id=f"ep-{tab}", tab_id=tab, origin=origin, started=t, ended=evs[-1].ts, events=evs))
+
+
+def test_links_and_long_names_are_page_content_so_only_the_step_type_is_kept(tmp_path):
+    """Regression (#96 re-backtest A): capture names a link by its text: a chat message, an issue title."""
+    h = Harness(tmp_path, routines=[])
+    _clicks(h, "https://app.slack.test", [("link", "Can you file the Q3 vendor invoice bug"), ("button", "Reply")])
+    _clicks(h, "https://linear.test", [("link", "LEA-12"), ("", "Budget alert fires twice when a call is retried"),
+                                       ("button", "A very long button name over thirty")], tab="tl")
+    relearn(h)
+    assert [m["text"] for m in h.marble._main] == ["app.slack.test: click link → Reply",
+                                                   "linear.test: click link → click → click button"]
+    raw = (tmp_path / "main.json").read_text(encoding="utf-8")
+    assert "invoice" not in raw and "Budget" not in raw and "LEA-12" not in raw and "thirty" not in raw
+
+
 def test_short_typed_values_are_filtered_too(tmp_path):
     """Regression (#96 backtest): values under 3 characters skipped the filter."""
     h = Harness(tmp_path, routines=[])
