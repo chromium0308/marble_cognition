@@ -11,8 +11,13 @@ from datetime import date, timedelta
 
 from ..dates import WEEKDAYS, find_dates, fmt_short
 from ..models import PURCHASE, Action, CaseFacts, Proposal
+from ..traces import EXPENSE
 
 QUEUES = {"purchasing": "Purchasing", "vendor": "Vendor review", "budget": "Budget review"}
+# word -> queue, per routing workflow
+_ROUTES = {PURCHASE: QUEUES, EXPENSE: {"approve": "Approve", "return": "Return to employee",
+                                       "send it back": "Return to employee", "manager review": "Manager review",
+                                       "to the manager": "Manager review"}}
 _NEG = re.compile(r"\b(?:not|no|never|don't|dont|do not|won't|wont|without|instead of|rather than|skip)\b|n't\b")
 _CLAUSE = re.compile(r"[,.;:!?]|\bbut\b|\band\b|\bthen\b")
 
@@ -46,8 +51,8 @@ def _hits(text: str, word: str) -> list[int]:
 
 def answer_to_action(text: str, facts: CaseFacts, proposal: Proposal | None = None) -> Action | None:
     low = " ".join(text.lower().replace("’", "'").split())
-    if facts.workflow_id == PURCHASE:
-        queues = {q for k, q in QUEUES.items() for i in _hits(low, k) if not _negated(low, i)}
+    if routes := _ROUTES.get(facts.workflow_id):
+        queues = {q for k, q in routes.items() for i in _hits(low, k) if not _negated(low, i)}
         if len(queues) != 1:
             return None
         (queue,) = queues
