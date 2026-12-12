@@ -1,3 +1,16 @@
 # Queue: open work, ranked by expected gain ÷ cost
 | id | owner | status (OPEN / RUNNING / DONE / DEAD) | spec | gate | result |
 |---|---|---|---|---|---|
+| L1 #38 | claude | OPEN | LEARN_THE_RULE 5.1–5.3 (wave A) | groundwork for G-learn-1, G-conv-1 | |
+| L11 #46 | claude | OPEN | LEARN_THE_RULE 5.1b (wave A) | G-conv-2 | |
+| L12 #47 | claude | OPEN | LEARN_THE_RULE 5.1c (wave A) | G-conv-4 | |
+| L4 #41 | claude | OPEN | LEARN_THE_RULE 8a (wave A) | groundwork for G-learn-4 | |
+| L7 #42 | claude | OPEN | LEARN_THE_RULE 5.7 (wave A) | G-trust-1..6 | |
+| L2 #39 | claude | OPEN | LEARN_THE_RULE 5.4, 5.5, 5.9 (wave B) | G-learn-1, G-learn-3, G-learn-5, G-learn-6 | |
+| L10 #45 | claude | OPEN | LEARN_THE_RULE 2b, 5.1b (6), 6 (wave B) | G-conv-1, G-conv-3, G-conv-5, G-learn-2 | |
+| L8 #43 | claude | OPEN | LEARN_THE_RULE 5.8 §1–5 (wave B) | G-user-1, G-user-2, G-user-5, G-user-6 | |
+| L3 #40 | claude | OPEN | LEARN_THE_RULE 5.6 (wave B) | browser tests; demo steps 1–5 of §3 | |
+| L9 #44 | claude | OPEN | LEARN_THE_RULE 5.8 §6 (wave C) | G-user-3, G-user-4, G-user-7 | |
+| L5 #48 | codex | OPEN | LEARN_THE_RULE 7, 8a, 9b (wave C) | G-learn-1, G-learn-2, G-learn-3, G-learn-4, G-learn-5, G-learn-6, G-trust-1, G-trust-2, G-trust-3, G-trust-4, G-trust-5, G-trust-6, G-user-1, G-user-2, G-user-3, G-user-4, G-user-5, G-user-6, G-user-7 in the backtest (G-conv-1..5 are checked per lane PR; the 9b backtest runs all 24 section 7 IDs) | |
+| L6 #49 | orchestrator | OPEN | LEARN_THE_RULE 12, 5.9 (20:00–22:00) | G-learn-6, G-trust-6 (pitch numbers) | |
+| S1 #50 | any idle builder | OPEN | LEARN_THE_RULE 8b (stretch, `stretch/support-triage`) | 8b merge gate | |

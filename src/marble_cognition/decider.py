@@ -19,8 +19,8 @@ Invoice follow-up (facts.fields: id, name, reply, maybe status)
 
 Purchase routing (facts.fields: id, item, total, budget, preferred, vendors=[{name, status}])
 - Budget or vendor list not revealed yet (key absent: the person hasn't clicked "Check budget" / "Inspect vendors")
-  -> abstain with no question and a "Waiting: ..." rationale; the policy stays silent. Only facts that are on screen
-  but unreadable ("1.200", blank) get a question.
+  -> abstain with no question, waiting=True and a "Waiting: ..." rationale; the policy stays silent. Only facts that
+  are on screen but unreadable ("1.200", blank) get a question.
 - Rules come from the operators' feedback in the four demonstrations; each cites its demos (see PURCHASE_RULES).
 - Precedence when several fire: list order. Vendor review outranks Budget review because an inactive preferred vendor
   means the request can't be placed as written at all, and the total under review is that vendor's quote, which may
@@ -393,7 +393,7 @@ REVEALED_BY: dict[str, tuple[str, str]] = {
     "budget": ("the budget", "Check budget"),
     "vendors": ("the vendor list", "Inspect vendors"),
 }
-WAITING = "Waiting:"  # rationale prefix of an abstain that should stay silent (see policy.is_waiting)
+WAITING = "Waiting:"  # rationale prefix shown to the person; policy.is_waiting reads Proposal.waiting, not this text
 
 
 def not_revealed(facts: CaseFacts) -> list[str]:
@@ -409,7 +409,7 @@ def waiting_proposal(facts: CaseFacts, keys: list[str]) -> Proposal:
     verb = "isn't" if len(whats) == 1 else "aren't"
     clicks = " and ".join(f"'{REVEALED_BY[k][1]}'" for k in keys)
     return Proposal(None, 0.0, f"{WAITING} {' and '.join(whats)} {verb} on screen yet",
-                    (f"not revealed yet: {clicks}",), question=None)
+                    (f"not revealed yet: {clicks}",), question=None, waiting=True)
 
 
 def parse_purchase(fields: dict[str, Any], case_id: str) -> PurchaseFacts:
