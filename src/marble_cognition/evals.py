@@ -8,7 +8,7 @@ from pathlib import Path
 from statistics import mean
 
 from .decider import RuleDecider
-from .models import INVOICE, PURCHASE, Action, Activity, CaseFacts, Mode, Phase
+from .models import INVOICE, PURCHASE, Action, Activity, CaseFacts, Mode, Phase, TrackerState
 from .policy import TYPING_QUIET_MS, PolicyConfig, QuietPolicy
 from .traces import REPO, Rollout, Workflow, invoice_cases, load_all, purchase_cases
 from .tracker import WorkflowTracker, case_id_for
@@ -162,6 +162,7 @@ def holdout_match(case_id: str, action: Action | None, expected: dict) -> bool:
 
 def score_holdout(folder: Path) -> dict:
     groups = {}
+    decider, policy = RuleDecider(), QuietPolicy()
     for workflow, filename in ((INVOICE, "invoice.json"), (PURCHASE, "purchase.json")):
         fixtures = json.loads((folder / filename).read_text(encoding="utf-8"))
         if not fixtures or len({fixture["id"] for fixture in fixtures}) != len(fixtures):
@@ -172,22 +173,31 @@ def score_holdout(folder: Path) -> dict:
                 workflow, fixture["id"], fixture["fields"],
                 today=fixture.get("today", "2026-12-07"),
             )
-            action = RuleDecider().propose(facts).action
+            state = TrackerState(workflow, phase=Phase.AT_DECISION, case_id=facts.case_id)
+            proposal = decider.propose(facts, state)
+            # Holdout fixtures start at a decision with all available facts and no recent input.
+            nudge = policy.decide(state, Activity(0, None, None, False), proposal)
             expected = fixture["expected"]
+            expect_ask = expected["kind"] == "ask"
             rows.append({
-                "id": facts.case_id,
-                "match": holdout_match(facts.case_id, action, expected),
-                "always_ask_match": expected["kind"] == "ask",
+                "match": (
+                    nudge.mode == Mode.ASK if expect_ask else
+                    nudge.mode == Mode.OFFER and holdout_match(facts.case_id, proposal.action, expected)
+                ),
+                "raw_match": holdout_match(facts.case_id, proposal.action, expected),
+                "always_ask_match": expect_ask,
             })
         groups[workflow] = {
             "cases": len(rows),
             "holdout_acc": mean(row["match"] for row in rows),
+            "raw_decider_acc": mean(row["raw_match"] for row in rows),
             "always_ask_acc": mean(row["always_ask_match"] for row in rows),
         }
     total = sum(group["cases"] for group in groups.values())
     return {
         "cases": total,
         "holdout_acc": sum(group["holdout_acc"] * group["cases"] for group in groups.values()) / total,
+        "raw_decider_acc": sum(group["raw_decider_acc"] * group["cases"] for group in groups.values()) / total,
         "always_ask_acc": sum(group["always_ask_acc"] * group["cases"] for group in groups.values()) / total,
         "workflows": groups,
     }

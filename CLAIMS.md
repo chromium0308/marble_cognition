@@ -8,3 +8,4 @@
 2026-12-11 23:04 UTC | Codex | #6 replay harness and metrics | codex/backtest | CLAIMED
 2026-12-11 23:06 UTC | Codex | #6 replay harness | codex/backtest | DONE 6/6 branch and parameters; 0 typing interruptions; PR #22 pending reader
 2026-12-11 23:06 UTC | Codex | #7 write independent synthetic holdout fixtures and wire their score | codex/holdout | CLAIMED
+2026-12-12 01:43 UTC | Codex | #7 fixed synthetic holdout and scoring | codex/holdout | DONE policy 30/32, raw 24/32, always ask 13/32

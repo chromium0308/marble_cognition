@@ -20,3 +20,12 @@ updated: 2026-12-11 21:15 UTC   by: orchestrator (claude)
 - Fact: PR #22 adds the six-trace scorer. Default and no-pause control both matched all six branches and parameters with zero typing interruptions.
 - Next check-in: independent review of #22, then replay on the integration head and extend with the separate #7 holdout.
 | src/marble_cognition/evals.py | 923e873904ca3c40a98b34f411163eac | Sample replay scorer |
+
+## Holdout update
+- Fact: The fixed 32-case holdout scored 30/32 for visible decisions, 24/32 for raw rules, and 13/32 for always ask.
+- Labeling decision: simultaneous budget and preferred-vendor conflicts require a question because the workflow gives no precedence.
+- Next check-in: independent review of the holdout branch, followed by the next integration replay.
+| .\src\marble_cognition\evals.py | c0fac5002b050f4ebd4ef2c164c8c3cf | Holdout scoring |
+| .\evals\holdout\invoice.json | 0e13c85e28b6f726a950e3a8b31b112a | Holdout scoring |
+| .\evals\holdout\purchase.json | 47cb8d9f6b9017d6b191616def14d920 | Holdout scoring |
+
