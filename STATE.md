@@ -4,7 +4,7 @@ updated: 2026-12-11 21:15 UTC   by: orchestrator (claude)
 ## Done
 - Foundation on main: `models.py` contracts, `traces.py`, DESIGN/TEAM/CODEX_BRIEF docs, issues #1–#12.
 - Wave 1 built and verified on the combined tree (116 tests pass, smoke 2/2). PRs: #13 tracker, #14 policy, #15 decider, #16 browser.
-- L5 #48 first delivery on `codex/l5-holdout`. Local self-check (fact): 209 tests passed and upstream schema validation passed for all eight new rollouts.
+- L5 #48 first delivery on `codex/l5-holdout`. Local self-check (fact): 209 tests passed initially and 233 passed after syncing main at `38b0e8d`. Upstream schema validation passed for all eight new rollouts.
 ## Running (what, where, started, expected end)
 - Waiting for Codex review of #13–#16 (#8).
 ## Next
@@ -20,8 +20,8 @@ L5 hashes cover Git blob bytes.
 
 | file | md5 | note |
 |---|---|---|
-| `CLAIMS.md` | `2fd120042687d80d01438d3dc588fee9` | L5 #48 |
-| `LEDGER.md` | `e787af6af27be7eac50b7b6301631d27` | L5 #48 |
+| `CLAIMS.md` | `d36986ef1b728da1a6cc9266c8a83276` | L5 #48 |
+| `LEDGER.md` | `83015fdd5eff5bebf753389cb66d3cfd` | L5 #48 |
 | `evals/holdout/README.md` | `4b6ae8fff61171268fbe44bdb4fbbe49` | L5 #48 |
 | `evals/holdout/expense/expected.json` | `438b98841b4019c41eb82b4175d7f657` | Frozen labels, six cases |
 | `evals/holdout/expense/rollouts/E-801.json` | `f5e41ab8f3e1a449c9055476d6661e6f` | L5 #48 |
