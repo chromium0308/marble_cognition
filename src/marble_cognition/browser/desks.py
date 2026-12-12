@@ -17,11 +17,24 @@ VIEWPORT = {"invoice": {"width": 1100, "height": 820}, "purchase": {"width": 120
 OUT = REPO / "out"
 
 
+SYNTHETIC_PURCHASE = REPO / "data" / "cases" / "purchase.json"  # our own extra cases (P-105: over budget AND inactive vendor)
+
+
+def all_purchase_cases() -> list[dict]:
+    """Marble's four purchase cases, then our synthetic ones (same shape, fictional)."""
+    extra = json.loads(SYNTHETIC_PURCHASE.read_text(encoding="utf-8")) if SYNTHETIC_PURCHASE.exists() else []
+    return purchase_cases() + extra
+
+
+def purchase_case_ids() -> list[str]:
+    return [c["id"] for c in all_purchase_cases()]
+
+
 def desk_url(desk: Desk, case_id: str | None = None, out: Path = OUT) -> str:
     """file:// URL of the desk. The purchase desk gets its case injected the way Marble's starter does it."""
     if desk == "invoice":
         return (UPSTREAM / "app" / "index.html").as_uri()
-    case = next((c for c in purchase_cases() if c["id"] == case_id), None)
+    case = next((c for c in all_purchase_cases() if c["id"] == case_id), None)
     if case is None:
         raise ValueError(f"unknown purchase case {case_id!r}")
     html = (UPSTREAM / "app" / "purchase" / "desk.html").read_text(encoding="utf-8")

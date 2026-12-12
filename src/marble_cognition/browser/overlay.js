@@ -47,7 +47,8 @@
   let why = false, pending = null;
   const act = { last_key_ms: null, last_pointer_ms: null, editable: false };
 
-  const inOverlay = (e) => !!host && e.composedPath().includes(host);
+  // Events from any Marble element (this card, the teach panel) are ours, not the person's.
+  const inOverlay = (e) => e.composedPath().some((n) => n && n.localName && n.localName.startsWith("marble-"));
   const visible = () => !!ui.card && !ui.card.hidden;
   const pushAct = () => {
     act.editable = isEditable(document.activeElement);

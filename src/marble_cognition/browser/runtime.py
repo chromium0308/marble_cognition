@@ -92,7 +92,8 @@ def _now_ms() -> int:
 
 class DeskRuntime:
     def __init__(self, page, desk: Desk, tracker: Tracker | None = None, decider: Decider | None = None,
-                 policy: Policy | None = None, out_dir: Path = OUT, log: Callable[[str], None] = print):
+                 policy: Policy | None = None, out_dir: Path = OUT, log: Callable[[str], None] = print,
+                 teach: Any = None):
         if tracker is None or decider is None or policy is None:
             t, d, p = default_parts(desk)
             tracker, decider, policy = tracker or t, decider or d, policy or p
@@ -124,11 +125,16 @@ class DeskRuntime:
         self._saved_fields: dict[str, tuple[str, dict]] = {}  # case -> (saved status, field values as saved)
         self._status: tuple[str, bool, int] | None = None  # text, ok, until_ms
         self._view: dict | None = None
+        self.teach = teach  # browser/teach.py TeachController, or None: the only teach-mode hooks in this file
+        if teach is not None:
+            teach.bind(self)
 
     # --- setup ---------------------------------------------------------------------------------------------------
     def attach(self) -> None:
         """Install the bridge + overlay. Call before page.goto."""
         install(self.page, self.inbox.append)
+        if self.teach is not None:
+            self.teach.install(self.page)
 
     def start(self) -> None:
         """After goto. The purchase desk opens on its case (no case button), so start the tracker on it."""
@@ -185,6 +191,10 @@ class DeskRuntime:
         elif kind == "hello":
             self._view = None  # fresh page (reload): repaint
             self._forget_desk()  # a reload starts the desk over
+            if self.teach is not None:
+                self.teach.on_hello()
+        elif isinstance(kind, str) and kind.startswith("teach_") and self.teach is not None:
+            self.teach.handle(msg)
         elif kind == "why":
             self.log(f"[why] {'shown' if msg.get('open') else 'hidden'}: {self.nudge.reason if self.nudge else ''}")
 
@@ -274,6 +284,8 @@ class DeskRuntime:
             if self._status and UNDO_HINT in self._status[0]:
                 self._status = None  # never advertise an undo that no longer works
         self._push(nudge)
+        if self.teach is not None:
+            self.teach.on_tick(facts, saved, nudge)
 
     def _unsaved_edit(self, facts: CaseFacts | None, saved: str | None, raw: dict) -> bool:
         """True if a saved invoice case's draft/date field now differs from what was there when it was saved."""

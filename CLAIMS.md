@@ -11,3 +11,4 @@
 2026-12-12 09:38 UTC | builder (claude) for chromium | #38 L1 rule language + evaluator + features (learn/rules.py, features.py, evaluate.py) | claude/l1-rules | CLAIMED
 2026-12-12 10:20 UTC | builder (claude) for chromium | #38 L1 rule language + evaluator + features | claude/l1-rules | DONE PR (awaiting backtest)
 2026-12-12 10:26 UTC | builder (claude) for chromium | #55 E1 offline teach mode: deterministic learner (learn/simple.py, MARBLE_LEARNER=simple) + browser teach flow on the purchase desk | claude/e1-teach-lite | CLAIMED
+2026-12-12 10:36 UTC | builder (claude) for chromium | #55 E1 offline teach mode: deterministic learner + browser teach flow | claude/e1-teach-lite | DONE PR (awaiting backtest)
