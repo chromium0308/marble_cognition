@@ -126,7 +126,7 @@
       }
       const dot = el("div", "mg-pill mg-glass dot", s.paused ? icon("pause") : orb("quiet"));
       dot.setAttribute("role", "button");
-      dot.setAttribute("aria-label", s.paused ? "Marble is paused" : "Marble is watching");
+      dot.setAttribute("aria-label", s.paused ? "Lychee is paused" : "Lychee is watching");
       dot.addEventListener("click", () => setLocal("dock"));
       return { node: dot };
     },
@@ -303,7 +303,7 @@
           button(s.paused ? "Resume" : "Pause", { cls: "ghost", act: simple(s.paused ? "resume" : "pause") }), grow(),
           button("Forget everything", { cls: "ghost", act: simple("forget_all") }))];
       return { dismiss: done,
-        node: win("lg solid", head("", "What Marble learned", "", done), p("title", s.title), rows, ...foot) };
+        node: win("lg solid", head("", "What Lychee learned", "", done), p("title", s.title), rows, ...foot) };
     },
 
     why(w) {
@@ -326,7 +326,7 @@
       seg.addEventListener("click", close);
       const say = (kind) => () => { close(); send({ kind }); };
       const items = s.personal
-        ? [iconButton("rules", "What Marble learned", say("learned")),
+        ? [iconButton("rules", "What Lychee learned", say("learned")),
           iconButton("forget", "Forget everything", say("forget_all"))]
         : [iconButton("inbox", "Inbox", say("open_pill")),
           iconButton("rules", "Rules", () => setLocal("why")), iconButton("trust", "Trust", () => setLocal("why"))];

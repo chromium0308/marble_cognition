@@ -1,0 +1,72 @@
+[
+ {
+  "check": "seed wrote the episodes",
+  "ok": true,
+  "detail": "50 events in /tmp/marble-rehearse-ok167bye"
+ },
+ {
+  "check": "handoff learned from the seeded episodes",
+  "ok": true,
+  "detail": "Slack issue from Shaurya \u2192 Linear issue"
+ },
+ {
+  "check": "listed in 'What Marble learned'",
+  "ok": true,
+  "detail": "Slack issue from Shaurya \u2192 Linear issue"
+ },
+ {
+  "check": "corner window opens on its own when the DM arrives",
+  "ok": true,
+  "detail": "0.4s"
+ },
+ {
+  "check": "copy",
+  "ok": true,
+  "detail": "Shaurya has sent you an issue regarding Leash, do you want to create one in Linear?"
+ },
+ {
+  "check": "offer: caption, quote, button",
+  "ok": true,
+  "detail": "{\"t\": 1797108641.41, \"kind\": \"offer\", \"caption\": \"Next step\", \"title\": \"Shaurya has sent you an issue regarding Leash, do you want to create one in Linear?\", \"q"
+ },
+ {
+  "check": "filled, paused before Create",
+  "ok": true,
+  "detail": "Filled 4 fields from Shaurya's message. Review and press Create."
+ },
+ {
+  "check": "title from the message",
+  "ok": true,
+  "detail": "Budget alert fires twice when a call is retried"
+ },
+ {
+  "check": "description from the message",
+  "ok": true,
+  "detail": "When an agent call is retried after a 429, Leash s"
+ },
+ {
+  "check": "priority and label from the message",
+  "ok": true,
+  "detail": "High/Bug"
+ },
+ {
+  "check": "Marble did NOT press Create",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "verified on screen after the person's Create",
+  "ok": true,
+  "detail": "Created and checked: Budget alert fires twice when a call is retried"
+ },
+ {
+  "check": "Esc: dismissed, nothing filled or created",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "a message from someone else asks nothing",
+  "ok": true,
+  "detail": ""
+ }
+]

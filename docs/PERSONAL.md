@@ -16,7 +16,9 @@ Options: `--no-tray`, and `--home <folder>` to keep the data somewhere other tha
 
 1. Sign into the sites you work in, **inside the Marble Chrome window**. It is a separate profile: your everyday Chrome
    and its sign-ins are untouched, and Marble sees nothing you do there. Sign-ins are remembered.
-2. Work as usual. Marble says nothing until it has seen you do the same thing at least twice.
+2. Work as usual. Marble says nothing until it has seen you do the same thing at least twice. Each time counts once
+   it is its own stretch of work: in a new tab, after a visit to another site, or after a break of 90 seconds. Two
+   runs back to back in the same tab count as one.
 3. When you start that thing again and pause, the dot turns into a window.
 
 ## What it shows

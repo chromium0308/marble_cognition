@@ -299,3 +299,44 @@ def test_packaged_default_keeps_old_behaviour(tmp_path):
             assert harness.window.state["text"] == NOTHING_FITS and harness.performed == []
     finally:
         harness.loop.close()
+
+
+# --- regression: the Slack -> Linear handoff demo (PR #90) with an enabled, non-empty prior present ------------------
+ROOT = Path(__file__).resolve().parents[1]
+PAGE_TYPES = ["page", "compose", "issue form", "form", "search start", "search results", "product", "sign-in",
+              "checkout"]
+
+
+@pytest.mark.parametrize("fallback", [False, True])
+def test_slack_to_linear_handoff_demo_still_passes_with_the_prior_on(tmp_path, monkeypatch, fallback):
+    import asyncio
+    import importlib.util
+
+    script = ROOT / "scripts" / "linear_demo_rehearse.py"
+    if not script.exists():
+        pytest.skip("the handoff demo (PR #90) is not on this branch")
+    trajs = [traj(f"site-{i}", ("click", "button", "Help"), ("click", "button", "Send"), page=pt)
+             for pt in PAGE_TYPES for i in range(4)]
+    path = tmp_path / "population_prior.json"
+    path.write_text(json.dumps(prior_from(trajs)), encoding="utf-8")
+    real_load, loaded = population.load, []
+
+    def spy(p=None):
+        loaded.append(population.size(real_load(p)))
+        return real_load(p)
+
+    monkeypatch.setattr(population, "PRIOR_PATH", path)
+    monkeypatch.setattr(population, "load", spy)
+    assert population.enabled(real_load(path), None)
+    spec = importlib.util.spec_from_file_location("linear_demo_rehearse", script)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    try:
+        checks = asyncio.run(mod.rehearse(tmp_path / "out", headed=False, fallback=fallback))
+    except Exception as e:  # pragma: no cover
+        if "Executable doesn't exist" in str(e) or "channel" in str(e):
+            pytest.skip(f"Chrome can't launch: {e}")
+        raise
+    assert loaded and all(n > 0 for n in loaded)  # the demo's Marble really had the prior
+    bad = [(c, d) for c, ok, d in checks if not ok]
+    assert not bad, bad
