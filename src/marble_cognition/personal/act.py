@@ -12,6 +12,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from playwright.async_api import Error as PlaywrightError
 
+from .capture import looks_secret
 from .contracts import Step, Target
 
 Undo = Callable[[], Awaitable[None]]
@@ -124,6 +125,8 @@ async def can_replay_with_undo(page: Any, steps: list[Step]) -> bool:
             if step.kind not in ("click", "input", "select"):
                 return False
             if step.kind in ("input", "select"):
+                if looks_secret(step.target):
+                    return False
                 _value_of(step)
             loc = await locate(page, step.target, timeout_ms=0)
             element = await loc.element_handle(timeout=100)
@@ -145,6 +148,8 @@ async def perform(page: Any, step: Step, *, guard: Callable[[], None] | None = N
     """Do `step`. -> an Undo, or None when there is no way back. `guard` runs right before anything is changed and
     raises to stop (the person started typing, or Marble was paused)."""
     guard = guard or (lambda: None)
+    if step.kind in ("input", "select") and looks_secret(step.target):
+        raise ActError("I never fill a password, code or card field")
     try:
         if step.kind == "navigate":
             if automatic and (not step.url or not _same_origin_address(page.url, step.url)):
