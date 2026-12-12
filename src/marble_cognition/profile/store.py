@@ -91,7 +91,8 @@ class UserProfile:
 
     def record_outcome(self, o: Outcome) -> None:
         """A completed, verified case: what the default was and what they ended with. Habits update from these."""
-        self.outcomes = (self.outcomes + [o])[-4 * KEEP:]
+        # one outcome per case and kind: what they ended with replaces what they were first offered (accept, then edit)
+        self.outcomes = ([x for x in self.outcomes if (x.case_id, x.kind) != (o.case_id, o.kind)] + [o])[-4 * KEEP:]
 
     # --- "What you know about me" -------------------------------------------------------------------------------
     def know(self) -> list[dict]:

@@ -114,6 +114,48 @@ def forget_habit(outcomes: list[Outcome], habit_id: str) -> list[Outcome]:
     return [o for o in outcomes if o.kind != kind]
 
 
+def _blocks(body: str) -> list[str]:
+    return [b.strip() for b in body.replace("\r\n", "\n").split("\n\n") if b.strip()]
+
+
+def sign_off_of(body: str) -> str | None:
+    """The closing block of a reminder ("Kind regards,\\nAccounts"), if it looks like one (1-3 short lines, after a body)."""
+    blocks = _blocks(body or "")
+    if len(blocks) < 2:
+        return None
+    last = blocks[-1]
+    return last if len(last.splitlines()) <= 3 and len(last) <= 60 else None
+
+
+def outcome_of(case_id: str, action: Action | None, team_default: Action | None = None) -> Outcome | None:
+    """The Outcome a *completed, verified* case teaches: the team default and what the person ended with (accepted as
+    offered, or checked out / edited). None when the action teaches nothing (not a habit kind, no sign-off, no default)."""
+    if action is None:
+        return None
+    if action.kind == "draft_reminder":
+        s = sign_off_of(action.params.get("body", ""))
+        return Outcome(case_id, "draft_reminder", DEFAULT_SIGNOFF, s) if s else None
+    if action.kind == "schedule_follow_up" and action.params.get("date") and team_default is not None \
+            and team_default.kind == "schedule_follow_up" and team_default.params.get("date"):
+        return Outcome(case_id, "schedule_follow_up", team_default.params["date"], action.params["date"])
+    return None
+
+
+def habit_note(habits: list[Habit] | None, proposal: Proposal) -> str | None:
+    """Which habit filled this (already layered) proposal, as one line for a card or a branch commit."""
+    used = {e.rsplit(": ", 1)[-1] for e in proposal.evidence if e.startswith("your habit (")}
+    notes = []
+    for h in habits or []:
+        if h.id not in used:
+            continue
+        if h.id == "reminder_signoff":
+            notes.append(f"habit: you close reminders with \"{h.value.replace(chr(10), ' / ')}\"")
+        else:
+            n = int(h.value)
+            notes.append(f"habit: you put follow-ups {abs(n)} business day{'s' if abs(n) != 1 else ''} {'later' if n > 0 else 'earlier'}")
+    return "; ".join(notes) or None
+
+
 def _swap_signoff(body: str, signoff: str) -> str:
     head, sep, _ = body.rpartition("\n\n")
     return f"{head}{sep}{signoff}" if sep else body

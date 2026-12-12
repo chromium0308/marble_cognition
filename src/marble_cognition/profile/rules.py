@@ -119,6 +119,7 @@ class PersonalDecider:
 
     def __init__(self, base, get_rules: Callable[[], list[PersonalRule]], get_habits: Callable[[], list] | None = None) -> None:
         self.base, self.get_rules, self.get_habits = base, get_rules, get_habits or (lambda: [])
+        self.team_defaults: dict[str, Proposal] = {}  # case id -> what the team layer proposed last (habit outcomes need it)
 
     @property
     def rules(self):  # the runtime's deterministic fallback keeps the personal layer too
@@ -126,4 +127,6 @@ class PersonalDecider:
 
     def propose(self, facts: CaseFacts, state: TrackerState | None = None) -> Proposal:
         from .layers import layer_propose
-        return layer_propose(self.base.propose(facts, state), facts, self.get_rules(), self.get_habits()).proposal
+        layered = layer_propose(self.base.propose(facts, state), facts, self.get_rules(), self.get_habits())
+        self.team_defaults[facts.case_id] = layered.team
+        return layered.proposal

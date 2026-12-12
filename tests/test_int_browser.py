@@ -186,8 +186,10 @@ def test_away_review_close_changes_nothing(rig):
     rt.page.locator("marble-overlay").get_by_role("button", name="Close").click()
     assert rt.run(until=lambda: rt._gap is None, timeout_s=3)
     assert desk_snapshot(rt) == desk0 and not rt.results
-    assert rt.counts == counts0 and ledger_snapshot(L, "sam") == ledger0
-    assert rt.profile.user_id == "sam"
+    assert rt.counts == counts0 and rt.profile.user_id == "sam"
+    # L9: Close is a dismissal for the rule the plan used, for Sam only; the desk itself is untouched
+    assert sum(o for _, _, o, *_ in ledger0) == 0 and sum(o for _, _, o, *_ in ledger_snapshot(L, "sam")) == 1
+    assert ledger_snapshot(L, "alex") == []
 
 
 # --- --reversible composes with the profile, trust and the away review -------------------------------------------------

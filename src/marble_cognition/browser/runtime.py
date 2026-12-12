@@ -17,6 +17,8 @@ from .desks import OUT, WORKFLOW, Desk, extract_facts, facts_from_dom, read_page
 from .executor import KEEPS_SAVED, PURCHASE_NO_UNDO, WRITES, Result, execute, fill, restorable, snapshot, undo
 from .overlay import install, normalise_event, render
 from ..profile import ProfileNotFound, ProfileStore, RhythmTracker, UserProfile, timing_note
+from ..profile import resume
+from ..profile.habits import outcome_of, sign_off_of
 
 TICK_MS = 250
 STATUS_MS = 6000
@@ -108,6 +110,8 @@ class DeskRuntime:
         self.guardrail = guardrail  # may only turn a planned action into a question (gaps.plan_gap)
         self._hidden = False  # the tab is hidden (visibilitychange)
         self._gap: dict | None = None  # the person is away / has a review card pending: see _gap_step
+        self._taught: dict[str, dict] = {}  # case id -> the habit outcome recorded (final None: waiting for their own Save)
+        self._save_clicked = False  # a Save click since the last tick: the field now holds what they ended with
         self._active_since: int | None = None  # when they last came back, so idle time counts from then
         self.out_dir, self.log = out_dir, log
         self.trust = trust  # trust ladder (L7): None = off, every rule offers as in policy v1
@@ -187,7 +191,8 @@ class DeskRuntime:
         self._refresh_policy()
         self.counts.update(dismissals_case=0, dismissals=0, accepts=0)  # trust is per person
         self._override, self._dismissed = None, set()
-        self._gap, self._active_since = None, None  # a pending review card belongs to the person who walked off
+        self._drop_gap()  # a pending review card belongs to the person who walked off
+        self._active_since = None
         self._view = None
         self.log(f"[profile] {self.profile.user_id}: {len(self.profile.rules)} rules, "
                  f"{self.profile.thresholds().idle_before_offer_ms} ms before an offer")
@@ -313,7 +318,8 @@ class DeskRuntime:
             self.log("[trust] reset")
         elif kind == "hello":
             self._view = None  # fresh page (reload): repaint
-            self._gap, self._hidden = None, False
+            self._drop_gap()
+            self._hidden = False
             self._forget_desk()  # a reload starts the desk over
         elif kind == "why":
             self.log(f"[why] {'shown' if msg.get('open') else 'hidden'}: {self.nudge.reason if self.nudge else ''}")
@@ -332,6 +338,8 @@ class DeskRuntime:
             label = " ".join(ev.target.split()).casefold()
             if label == _RESET:
                 self._forget_desk()
+            elif label.startswith("save"):
+                self._save_clicked = True
             elif self.desk == "purchase" and label in _REVEALS:
                 self._revealed.add(_REVEALS[label])
         self.tracker.observe(ev)
@@ -343,13 +351,15 @@ class DeskRuntime:
         self._undo = None
         self._revealed = set()
         self._saved_fields.clear()
+        self._taught.clear()
 
     def _sync_case(self) -> None:
         case = self.tracker.state.case_id
         if case != self._case:
             self._case = case
+            self._save_clicked = False
             if self._gap is not None and self._gap["case"] != case:
-                self._gap = None  # one branch per case: a different case on screen drops it
+                self._drop_gap()  # one branch per case: a different case on screen drops it
             self.counts["dismissals_case"] = 0
             self._override, self._dismissed, self._done, self._reasked = None, set(), set(), False
             self._revealed = set()
@@ -372,6 +382,7 @@ class DeskRuntime:
         state = self.tracker.state
         if facts is not None and saved:
             self.completed[facts.case_id] = saved
+            self._learn_saved(facts, raw, unsaved)
         activity = Activity(
             now_ms=now,
             ms_since_keystroke=None if self.last_key_ms is None else now - self.last_key_ms,
@@ -489,26 +500,67 @@ class DeskRuntime:
         return values != seen[1]
 
     # --- fill in the gaps (docs/LEARN_THE_RULE.md 5.8 section 6, simple form) -----------------------------------------------
+    def _drop_gap(self) -> None:
+        """Forget the pending review: close its hidden branch page and let the tracker leave PAUSED."""
+        g, self._gap = self._gap, None
+        if g is not None and g.get("branch") is not None:
+            g["branch"].close()
+        leave = getattr(self.tracker, "resume", None)
+        if callable(leave):
+            leave()
+
+    def _guard(self, raw: dict) -> gaps.Guardrail:
+        """The configured guardrail, plus: never plan over what the person already typed into the field."""
+        fields = raw.get("fields") or {}
+
+        def guard(facts: CaseFacts, action: Action) -> str | None:
+            if self.guardrail is not None and (why := self.guardrail(facts, action)):
+                return why
+            box = {"draft_reminder": "body", "schedule_follow_up": "date"}.get(action.kind)
+            if self.desk == "invoice" and box and str(fields.get(box) or "").strip():
+                return f"You had already started the {'draft' if box == 'body' else 'date'} on this case."
+            return None
+
+        return guard
+
     def _gap_step(self, state: TrackerState, a: Activity, facts: CaseFacts | None,
                   raw: dict) -> tuple[TrackerState, Nudge | None]:
-        """Detect a walk-off, plan the rest of the case with the current decider (reads and writes nothing on the
-        desk), and on return show the REVIEW card. Returns the state the policy should see (PAUSED while a plan is
-        pending: the real desk hears nothing) and the REVIEW nudge, if one is due. Writes happen only in review()."""
+        """Detect a walk-off (the tracker marks the case PAUSED), carry on a hidden branch copy of the case with the
+        person's own rules and habits (profile/resume.py), and on return show the REVIEW card. Returns the state the
+        policy should see (PAUSED while a plan is pending: the real desk hears nothing) and the REVIEW nudge, if one
+        is due. The real desk is written only in review()."""
         g = self._gap
         if g is None:
-            reason = gaps.walked_off(state, a, self._hidden, self.timing, self._active_since)
-            if reason is None or facts is None:
+            if facts is None:
                 return state, None
-            g = self._gap = {"reason": reason, "case": facts.case_id, "since": a.now_ms, "pre": state,
-                             "by_tab": self._hidden, "card": None, "returned": False}
-            self.log(f"[gaps] {facts.case_id}: {reason}; planning the rest of the case without touching the desk")
+            pre = replace(state, history=list(state.history))
+            away = getattr(self.tracker, "away", None)
+            reason = (away(a, self._hidden, self.timing, self._active_since) if callable(away)
+                      else gaps.walked_off(state, a, self._hidden, self.timing, self._active_since))
+            if reason is None:
+                return state, None
+            g = self._gap = {"reason": reason, "case": facts.case_id, "since": a.now_ms, "pre": pre,
+                             "by_tab": self._hidden, "card": None, "returned": False, "branch": None}
+            self.log(f"[gaps] {facts.case_id}: {reason}; carrying on a hidden copy, the desk is not touched")
         paused = replace(state, phase=Phase.PAUSED)
         if g["card"] is None and facts is not None:
             proposal = self._propose(facts, g["pre"])
             if proposal is not None or self._job is None:  # else the decider is still thinking: plan next tick
                 before = dict(raw.get("fields") or {}) if self.desk == "invoice" else {
                     "receipt": facts.fields.get("receipt", "")}
-                g["card"] = gaps.plan_gap(facts, proposal, before, guardrail=self.guardrail, away=g["reason"])
+                guard = self._guard(raw)
+                try:
+                    g["card"], g["branch"] = resume.build_branch(
+                        self.page, self.desk, facts, list(self.events), proposal,
+                        self.profile.habits() if self.profile else None, before,
+                        revealed=frozenset(self._revealed), guardrail=guard, away=g["reason"])
+                except Exception as e:  # no branch page: plan without one, still never touching the desk
+                    self.log(f"[gaps] no branch for {facts.case_id}: {type(e).__name__}: {str(e).splitlines()[0]}")
+                    g["card"] = gaps.plan_gap(facts, proposal, before, guardrail=guard, away=g["reason"])
+                if g["branch"] is not None:
+                    self.log(f"[gaps] {facts.case_id}: branch replayed {len(g['branch'].replayed)} step(s), "
+                             f"{len(g['branch'].commits)} commit(s), receipt {g['branch'].receipt or 'none'!r}"
+                             f"{'' if g['card'].kind == 'ready' else '; draft: ' + (g['card'].question or '')}")
         if not g["returned"]:
             newest = max(self.last_key_ms or 0, self.last_pointer_ms or 0)
             if (not self._hidden) and (g["by_tab"] or newest > g["since"]):
@@ -518,29 +570,92 @@ class DeskRuntime:
             return paused, None
         if a.focused_editable or (a.ms_since_keystroke is not None and a.ms_since_keystroke < self.timing.typing_quiet_ms):
             return paused, Nudge(Mode.SILENT, "Quiet: you're typing; the review card will wait", card.proposal)
-        return paused, Nudge(Mode.REVIEW, f"Reviewing: {g['reason']}, so I planned {card.case_id} on the side "
+        return paused, Nudge(Mode.REVIEW, f"Reviewing: {g['reason']}, so I carried on {card.case_id} on a hidden copy "
                                           "and changed nothing on the desk", card.proposal)
 
     def review(self, choice: str) -> Result | None:
-        """The person's answer to the review card: merge (the normal accept path), check out, or close."""
+        """The person's answer to the review card. Merge: the normal accept path on the real desk, receipt checked
+        against the branch's. Check out: fill the fields, stop before Save. Close: nothing. Each feeds the trust ledger
+        and the person's habits (docs/LEARN_THE_RULE.md 5.8 section 6, "Learning from the review")."""
         g = self._gap
         card = g["card"] if g else None
         if g is None or card is None or not g["returned"] or choice not in card.buttons:
             return None
-        self._gap, self._active_since = None, _now_ms()
+        self._drop_gap()
+        self._active_since = _now_ms()
         case, result = card.case_id, None
+        key = self._key(card.proposal) if card.kind == "ready" else None
+        if key is not None:
+            self._note_rule(card.proposal)
         if choice == "merge":
             self.counts["accepts"] += 1
-            result = self.execute(card.action, case)  # executes, verifies on screen, arms the 5 s undo
+            result = self.execute(card.action, case, rule=key)  # executes, verifies on screen, arms the 5 s undo
+            if result.ok:
+                if card.receipt and result.message != card.receipt:
+                    self.log(f"[gaps] {case}: desk receipt {result.message!r} differs from the branch's {card.receipt!r}")
+                pass  # execute() already told the profile what this verified, completed case taught (habits)
         elif choice == "checkout":
             result = fill(self.page, self.desk, card.action, case)
             self.log(f"[gaps] {case}: check out -> {'OK' if result.ok else 'FAILED'}: {result.message}")
             self._flash(result.message if result.ok else f"Not done: {result.message}", ok=result.ok)
+            if result.ok:
+                self._outcome(key, "edit", case)  # taking the draft over counts as an edit: one rung down
+                self._arm_checkout(case, card)  # what they save themselves becomes the habit outcome
         else:
             self.log(f"[gaps] {case}: closed; desk unchanged")
             self._flash("Closed: the desk is exactly as you left it")
+            self._outcome(key, "dismiss", case)  # a dismissal for the rule the plan used
         self.tick()
         return result
+
+    # --- habits (profile/habits.py): outcomes of completed, verified cases go to UserProfile.record_outcome -------------
+    def _team_default(self, case_id: str) -> Action | None:
+        team = getattr(self.decider, "team_defaults", {}).get(case_id)
+        return team.action if team is not None else None
+
+    def _teach(self, case_id: str, action: Action | None, rule_id: str | None, team: Action | None, what: str) -> bool:
+        """Record what a completed case ended with. A follow-up date picked by one of the person's own exact-date rules
+        says nothing about their shift from the team default, so it is not a habit signal."""
+        if self.profile is None or action is None:
+            return False
+        if action.kind == "schedule_follow_up" and (rule_id or "").startswith("personal:"):
+            return False
+        o = outcome_of(case_id, action, team)
+        if o is None:
+            return False
+        self._taught[case_id] = {"kind": action.kind, "final": o.final, "team": team, "rule": rule_id}
+        self.profile.record_outcome(o)
+        self.log(f"[habits] {self.profile.user_id}: {case_id} {what} {o.final!r}")
+        self.save_profile()
+        self._view = None  # the "what you know about me" panel may change
+        return True
+
+    def _arm_checkout(self, case: str, card) -> None:
+        """Check out stops before Save: the person's own Save is the signal, not the plan."""
+        self._taught[case] = {"kind": card.action.kind, "final": None, "team": self._team_default(case),
+                              "rule": card.proposal.rule_id if card.proposal else None}
+
+    def _unteach(self, case_id: str) -> None:
+        """An accepted action that was taken back (Ctrl+Z) teaches nothing."""
+        t = self._taught.pop(case_id, None)
+        if t is not None and self.profile is not None:
+            self.profile.outcomes = [o for o in self.profile.outcomes if (o.case_id, o.kind) != (case_id, t["kind"])]
+            self.save_profile()
+            self._view = None
+
+    def _learn_saved(self, facts: CaseFacts, raw: dict, unsaved: bool) -> None:
+        """After Check out, or after editing an accepted action: what is in the field once the person saved it is what
+        they ended with (their edit wins over the plan)."""
+        t = self._taught.get(facts.case_id)
+        clicked, self._save_clicked = self._save_clicked, False
+        if t is None or (unsaved and not clicked):
+            return
+        box = "body" if t["kind"] == "draft_reminder" else "date"
+        value = str((raw.get("fields") or {}).get(box) or "")
+        if not value or (t["final"] is not None and (sign_off_of(value) if box == "body" else value) == t["final"]):
+            return
+        self._teach(facts.case_id, Action(t["kind"], {box: value}, "saved by the person"), t["rule"], t["team"],
+                    "edited to" if t["final"] is not None else "saved as")
 
     def _answer_nudge(self, state: TrackerState, a: Activity) -> Nudge:
         """The person's answer, held to the same quiet rules the policy applies."""
@@ -683,6 +798,9 @@ class DeskRuntime:
             self._sync_case()
         elif result.ok:
             self._done.add(action.label)
+            offered = self.nudge.proposal if self.nudge is not None else None
+            if offered is not None and offered.action == action:  # an accepted offer (or a Merge), not a typed answer
+                self._teach(case_id, action, offered.rule_id, self._team_default(case_id), "ended with")
             # Arm Ctrl+Z only when undo can truly restore the prior state (a valid snapshot of a saved result).
             if restorable(self.desk, action, prior):
                 self._undo = (action, case_id, prior, _now_ms() + UNDO_MS)
@@ -731,6 +849,7 @@ class DeskRuntime:
             self._outcome(self._pending[0], "undo", case_id)  # taken back inside the window: not a clean outcome
             self._pending = None
         if result.ok:
+            self._unteach(case_id)
             self._done.discard(action.label)
             self._dismissed.add(action.label)  # they just took it back: don't offer it straight away again
             self._flash(f"Undone: {result.message}")
