@@ -37,4 +37,36 @@ public enum SelfTest {
         print("PASS")
         return 0
     }
+
+    /// Starts the runtime, then delivers SIGTERM to ourselves: the installed handler must stop the runtime
+    /// (group gone, status running:false) before the process exits. Exit code is decided in the handler's completion.
+    public static func signalShutdown(env: [String: String] = ProcessInfo.processInfo.environment) -> Never {
+        @Sendable func fail(_ m: String) -> Never { print("FAIL: \(m)"); exit(1) }
+        guard let repo = RepoDiscovery.findRepoRoot(env: env, startPoints: RepoDiscovery.defaultStartPoints()) else {
+            fail("repo root not found (set LYCHEE_REPO)")
+        }
+        let spec = CommandBuilder.build(repo: repo, env: env)
+        try? FileManager.default.createDirectory(at: spec.statusFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: spec.statusFile)
+        let runner = LycheeRunner()
+        do { try runner.start(spec) } catch { fail("spawn: \(error)") }
+        var up = false
+        for _ in 0..<100 {
+            if let s = LycheeStatus.read(from: spec.statusFile), s.running { up = true; break }
+            usleep(100_000)
+        }
+        guard up else { runner.stop(); fail("no running status within 10 s") }
+        let pgid = runner.pid
+        SignalShutdown.install(runner: runner) {
+            if killpg(pgid, 0) == 0 { fail("process group still alive after SIGTERM to the app") }
+            guard let after = LycheeStatus.read(from: spec.statusFile), after.running == false else {
+                fail("status file does not say running:false")
+            }
+            print("PASS (SIGTERM to the app stopped the runtime)")
+            exit(0)
+        }
+        print("runtime up (pgid \(pgid)); sending SIGTERM to self")
+        DispatchQueue.main.async { kill(getpid(), SIGTERM) }
+        dispatchMain()
+    }
 }

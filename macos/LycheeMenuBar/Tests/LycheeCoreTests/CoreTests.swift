@@ -65,4 +65,79 @@ final class CoreTests: XCTestCase {
         wait(for: [exp2], timeout: 5)
         XCTAssertEqual(got?.0, 7); XCTAssertEqual(got?.1, false); XCTAssertEqual(got?.2, false)
     }
+
+    // MARK: external-runtime matcher (ForeignProcess)
+    func testMatcherAcceptsRealRuntimes() {
+        XCTAssertTrue(ForeignProcess.isLycheeRuntime(argv: ["uv", "run", "lychee", "--status-file", "x"]))
+        XCTAssertTrue(ForeignProcess.isLycheeRuntime(argv: ["python", "-m", "marble_cognition.lychee.app", "--status-file", "x"]))
+        XCTAssertTrue(ForeignProcess.isLycheeRuntime(argv: ["python", "-m", "marble_cognition.lychee", "--status-file=/o/status.json"]))
+        XCTAssertTrue(ForeignProcess.isLycheeRuntime(argv: ["/r/.venv/bin/python3", "/r/.venv/bin/lychee", "--headless", "--status-file", "/o/s.json"]))
+        XCTAssertTrue(ForeignProcess.isLycheeRuntime(argv: ["/bin/bash", "/r/scripts/fake_lychee.sh", "--status-file", "/o/s.json"]))
+    }
+    func testMatcherRejectsLookalikes() {
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["vim", "docs/lychee/CONTRACT.md"]))
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["pytest", "tests/test_lychee_x.py"]))
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["/x/macos/LycheeMenuBar/.build/release/LycheeMenuBar"]))
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["/Applications/LycheeMenuBar.app/Contents/MacOS/LycheeMenuBar"]))
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["uv", "run", "lychee"]))                       // no --status-file
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["tail", "-f", "out/lychee/lychee.log"]))
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["cat", "--status-file", "x"]))                  // no lychee token
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["python", "-m", "marble_cognition.other", "--status-file", "x"]))
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["python", "-c", "marble_cognition.lychee.app", "--status-file", "x"])) // not -m
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["cat", "--status-file", "/r/lychee"]))           // lychee only as a value
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: []))
+    }
+    func testProcArgs2ParsingAndLiveArgv() throws {
+        var b: [UInt8] = [3, 0, 0, 0]
+        b += Array("/usr/bin/env".utf8) + [0, 0, 0]
+        b += Array("uv".utf8) + [0] + Array("run lychee".utf8) + [0] + Array("--status-file".utf8) + [0]
+        b += Array("HOME=/x".utf8) + [0]
+        XCTAssertEqual(ForeignProcess.parseProcArgs2(b), ["uv", "run lychee", "--status-file"])
+        XCTAssertNil(ForeignProcess.parseProcArgs2([5, 0, 0, 0, 0]))
+        // our own argv read through sysctl matches what the process was started with
+        let live = try XCTUnwrap(ForeignProcess.argv(of: Int(getpid())))
+        XCTAssertEqual(live.count, CommandLine.arguments.count)
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: live))
+        XCTAssertFalse(ForeignProcess.isLychee(Int(getpid())))  // never matches ourselves
+        XCTAssertFalse(ForeignProcess.isLychee(0)); XCTAssertFalse(ForeignProcess.isLychee(1))
+    }
+    func testLiveProcessMatching() throws {
+        // a real child whose argv carries `lychee` and `--status-file` is matched; plain sleep is not
+        let good = Process(); good.executableURL = URL(fileURLWithPath: "/bin/sh")
+        good.arguments = ["-c", "sleep 20; true", "lychee", "--status-file", "x"]
+        let bad = Process(); bad.executableURL = URL(fileURLWithPath: "/bin/sleep"); bad.arguments = ["20"]
+        try good.run(); try bad.run()
+        defer { good.terminate(); bad.terminate() }
+        usleep(200_000)
+        XCTAssertTrue(ForeignProcess.isLychee(Int(good.processIdentifier)))
+        XCTAssertFalse(ForeignProcess.isLychee(Int(bad.processIdentifier)))
+        ForeignProcess.terminate(Int(bad.processIdentifier), timeout: 0.2)   // refuses: still alive
+        XCTAssertTrue(bad.isRunning)
+        ForeignProcess.terminate(Int(good.processIdentifier))                // matched: stopped
+        good.waitUntilExit()
+        XCTAssertFalse(good.isRunning)
+    }
+
+    // MARK: status freshness
+    func testFreshness() throws {
+        let now = ISO8601DateFormatter().date(from: "2026-12-12T10:00:30Z")!
+        func st(_ u: String?, running: Bool = true) -> LycheeStatus { LycheeStatus(running: running, pid: 5, updated: u) }
+        XCTAssertTrue(st("2026-12-12T10:00:25Z").isFresh(now: now))
+        XCTAssertTrue(st("2026-12-12T10:00:21Z").isFresh(now: now))           // 9 s
+        XCTAssertFalse(st("2026-12-12T10:00:20Z").isFresh(now: now))          // exactly 10 s: stale
+        XCTAssertFalse(st("2026-12-12T09:00:30Z").isFresh(now: now))
+        XCTAssertTrue(st("2026-12-12T10:00:25.250Z").isFresh(now: now))       // fractional seconds
+        XCTAssertTrue(st("2026-12-12T12:00:25+02:00").isFresh(now: now))      // offset
+        XCTAssertFalse(st("2026-12-12T11:00:30Z").isFresh(now: now))          // far in the future
+        XCTAssertFalse(st(nil).isFresh(now: now))
+        XCTAssertFalse(st("yesterday").isFresh(now: now))
+        XCTAssertTrue(ForeignProcess.isFreshRuntimeStatus(st("2026-12-12T10:00:25Z"), now: now))
+        XCTAssertFalse(ForeignProcess.isFreshRuntimeStatus(st("2026-12-12T10:00:25Z", running: false), now: now))
+        XCTAssertFalse(ForeignProcess.isFreshRuntimeStatus(st("2026-12-12T10:00:00Z"), now: now))
+    }
+
+    func testParentPidAndFdsPassedToChild() {
+        let s = CommandBuilder.build(repo: URL(fileURLWithPath: "/r"), env: [:], parentPid: 4242)
+        XCTAssertEqual(s.environment["LYCHEE_PARENT_PID"], "4242")
+    }
 }

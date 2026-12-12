@@ -32,6 +32,24 @@ public struct LycheeStatus: Equatable {
                             updated: d["updated"] as? String)
     }
 
+    /// Parses `updated` (ISO 8601, with or without fractional seconds / offset). nil if absent or malformed.
+    public var updatedDate: Date? {
+        guard let u = updated else { return nil }
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        if let d = plain.date(from: u) { return d }
+        let frac = ISO8601DateFormatter()
+        frac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return frac.date(from: u)
+    }
+
+    /// True when `updated` parses and is less than `maxAge` seconds old (small clock skew into the future is tolerated).
+    public func isFresh(now: Date = Date(), maxAge: TimeInterval = 10) -> Bool {
+        guard let d = updatedDate else { return false }
+        let age = now.timeIntervalSince(d)
+        return age < maxAge && age > -maxAge
+    }
+
     public static func read(from url: URL) -> LycheeStatus? {
         guard let data = try? Data(contentsOf: url) else { return nil }
         return parse(data)

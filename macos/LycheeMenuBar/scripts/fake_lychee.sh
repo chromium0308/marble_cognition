@@ -1,6 +1,6 @@
 #!/bin/bash
 # Fake Lychee runtime for testing the menu bar. Usage: fake_lychee.sh [--status-file PATH]
-# Writes status.json cycling silent -> offer -> ask every 2 s; on SIGTERM writes running:false and exits 0.
+# Writes status.json cycling silent -> hint -> offer -> ask every 2 s; on SIGTERM writes running:false and exits 0.
 STATUS="${LYCHEE_STATUS_FILE:-out/lychee/status.json}"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -9,8 +9,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 mkdir -p "$(dirname "$STATUS")"
-MODES=(silent offer ask)
-REASONS=("Quiet: you typed 0.8 s ago" "Offer: matched a past run at a pause" "Ask: two priorities fit")
+MODES=(silent hint offer ask)
+REASONS=("Quiet: you typed 0.8 s ago" "Hint: looks like a past run" "Offer: matched a past run at a pause" "Ask: two priorities fit")
 write() { # running mode reason matched
   local tmp="$STATUS.tmp.$$"
   printf '{"running": %s, "pid": %d, "mode": "%s", "reason": "%s", "matched_runs": %d, "updated": "%s"}\n' \
@@ -27,7 +27,7 @@ trap cleanup TERM INT
 echo "fake_lychee: started pid $$ status=$STATUS"
 i=0
 while true; do
-  write true "${MODES[$((i % 3))]}" "${REASONS[$((i % 3))]}" 5
+  write true "${MODES[$((i % 4))]}" "${REASONS[$((i % 4))]}" 5
   i=$((i + 1))
   sleep 2 & CHILD=$!
   wait "$CHILD"

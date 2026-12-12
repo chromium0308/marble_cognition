@@ -5,4 +5,7 @@ import LycheeCore
 if CommandLine.arguments.contains("--selftest-start-stop") || CommandLine.arguments.contains("--selftest") {
     exit(SelfTest.startStop())
 }
+if CommandLine.arguments.contains("--selftest-signal") {
+    SelfTest.signalShutdown()
+}
 LycheeApp.main()

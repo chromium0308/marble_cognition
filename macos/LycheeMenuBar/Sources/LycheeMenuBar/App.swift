@@ -2,6 +2,21 @@ import SwiftUI
 import AppKit
 import LycheeCore
 
+/// One runner for the whole process, so the app delegate and signal handlers can stop it too.
+let sharedRunner = LycheeRunner()
+
+/// Any way the app can be asked to quit (Quit item, logout, restart, `killall`, Activity Monitor) ends the runtime first.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard sharedRunner.isRunning else { return .terminateNow }
+        DispatchQueue.global().async {
+            sharedRunner.stop()
+            DispatchQueue.main.async { NSApp.reply(toApplicationShouldTerminate: true) }
+        }
+        return .terminateLater
+    }
+}
+
 @MainActor
 final class AppModel: ObservableObject {
     @Published var isOn = false
@@ -12,7 +27,7 @@ final class AppModel: ObservableObject {
 
     let repo: URL?
     let spec: LaunchSpec?
-    private let runner = LycheeRunner()
+    private let runner = sharedRunner
     private var timer: Timer?
 
     init() {
@@ -22,9 +37,13 @@ final class AppModel: ObservableObject {
         runner.onExit = { [weak self] code, signaled, requested in
             DispatchQueue.main.async { self?.handleExit(code: code, signaled: signaled, requested: requested) }
         }
-        timer = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] _ in
+        // .common so the menu keeps updating while it is open (menu tracking is not the default run-loop mode)
+        let t = Timer(timeInterval: 0.7, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.poll() }
         }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+        SignalShutdown.install(runner: sharedRunner)  // SIGTERM / SIGINT: stop the runtime, then exit
         poll()
     }
 
@@ -36,22 +55,28 @@ final class AppModel: ObservableObject {
     var symbol: String { isOn ? "leaf.fill" : "leaf" }
 
     var modeLine: String { isOn ? "Mode: \(status?.mode ?? "starting")" : "Off" }
-    var reasonLine: String? { status?.reason ?? exitNote }
-    var matchedLine: String? { status?.matchedRuns.map { "Matched \($0) past runs" } }
+    /// While On: the runtime's reason. While Off: only our own exit note (a leftover status reason would sound live).
+    var reasonLine: String? { isOn ? status?.reason : exitNote }
+    var matchedLine: String? { isOn ? status?.matchedRuns.map { "Matched \($0) past runs" } : nil }
+    var externalNote: String? {
+        externalPid.map { "Another Lychee runtime is running (pid \($0)). Stop it before turning Lychee on." }
+    }
     var logURL: URL? { spec?.logFile }
     var logExists: Bool { logURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
 
     func poll() {
         guard let spec else { return }
         if let s = LycheeStatus.read(from: spec.statusFile) { status = s }  // keep last good on partial/invalid
-        if !isOn, let s = status, s.running, let p = s.pid, p != Int(runner.pid), ForeignProcess.isAlive(p) {
+        // External = fresh running status, a pid that is not ours, and argv that is really `lychee ... --status-file`.
+        if !isOn, !busy, let s = status, ForeignProcess.isFreshRuntimeStatus(s), let p = s.pid,
+           p != Int(runner.pid), ForeignProcess.isLychee(p) {
             externalPid = p
-        } else { externalPid = nil }
+        } else if !busy { externalPid = nil }
     }
 
     func start() {
         guard let spec else { exitNote = "Repo not found; set LYCHEE_REPO"; return }
-        guard !isOn, !busy else { return }
+        guard !isOn, !busy, externalPid == nil else { return }
         exitNote = nil; status = nil
         try? FileManager.default.removeItem(at: spec.statusFile)
         do { try runner.start(spec); isOn = true } catch {
@@ -64,10 +89,10 @@ final class AppModel: ObservableObject {
         busy = true
         let r = runner
         DispatchQueue.global().async {
-            r.stop()
+            let graceful = r.stop()
             DispatchQueue.main.async {
                 self.isOn = false; self.busy = false
-                self.exitNote = "Stopped"
+                self.exitNote = graceful ? "Stopped" : "Stopped (had to be killed)"
                 self.poll()
             }
         }
@@ -78,7 +103,7 @@ final class AppModel: ObservableObject {
         busy = true
         DispatchQueue.global().async {
             ForeignProcess.terminate(p)
-            DispatchQueue.main.async { self.busy = false; self.externalPid = nil; self.poll() }
+            DispatchQueue.main.async { self.busy = false; self.externalPid = nil; self.exitNote = "Stopped the other runtime"; self.poll() }
         }
     }
 
@@ -92,15 +117,12 @@ final class AppModel: ObservableObject {
     }
 
     func quit() {
-        let r = runner
-        DispatchQueue.global().async {
-            r.stop()
-            DispatchQueue.main.async { NSApplication.shared.terminate(nil) }
-        }
+        NSApplication.shared.terminate(nil)  // AppDelegate.applicationShouldTerminate stops the runtime first
     }
 }
 
 struct LycheeApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel()
 
     init() {
@@ -125,7 +147,7 @@ struct MenuContent: View {
             get: { model.isOn },
             set: { $0 ? model.start() : model.stop() }
         ))
-        .disabled(model.busy || model.repo == nil)
+        .disabled(model.busy || model.repo == nil || model.externalPid != nil)
         Divider()
         Text(model.modeLine)
         if let r = model.reasonLine { Text(r) }
@@ -133,6 +155,7 @@ struct MenuContent: View {
         if model.repo == nil { Text("Repo not found: set LYCHEE_REPO") }
         if let p = model.externalPid {
             Divider()
+            if let n = model.externalNote { Text(n) }
             Button("Stop external Lychee (pid \(p))") { model.stopExternal() }
         }
         Divider()

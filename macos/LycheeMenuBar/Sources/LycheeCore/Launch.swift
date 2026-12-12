@@ -68,12 +68,14 @@ public enum CommandBuilder {
 
     /// Default: /usr/bin/env uv run lychee --status-file <repo>/out/lychee/status.json
     /// With LYCHEE_CMD: /bin/sh -c "exec $LYCHEE_CMD --status-file <path>" (exec keeps the pid).
-    public static func build(repo: URL, env: [String: String]) -> LaunchSpec {
+    public static func build(repo: URL, env: [String: String],
+                             parentPid: Int32 = ProcessInfo.processInfo.processIdentifier) -> LaunchSpec {
         let out = outDir(repo: repo, env: env)
         let status = out.appendingPathComponent("status.json")
         var childEnv = env
         childEnv["PATH"] = augmentedPath(env: env)
         childEnv["LYCHEE_STATUS_FILE"] = status.path
+        childEnv["LYCHEE_PARENT_PID"] = String(parentPid)  // the runtime may exit when this process disappears
         let exe: String, args: [String]
         if let cmd = env["LYCHEE_CMD"], !cmd.trimmingCharacters(in: .whitespaces).isEmpty {
             exe = "/bin/sh"

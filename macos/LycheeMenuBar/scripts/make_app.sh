@@ -26,10 +26,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>LSEnvironment</key>
-  <dict><key>LYCHEE_REPO</key><string>$REPO</string></dict>
+  <dict/>
 </dict>
 </plist>
 PLIST
+# plutil takes the value as an argument and escapes it itself (a path with & or < would break a heredoc).
+plutil -replace LSEnvironment.LYCHEE_REPO -string "$REPO" "$APP/Contents/Info.plist"
 plutil -lint "$APP/Contents/Info.plist"
 # ad-hoc sign so macOS will launch it locally
 codesign --force --sign - "$APP" >/dev/null 2>&1 || echo "warning: ad-hoc codesign failed"
