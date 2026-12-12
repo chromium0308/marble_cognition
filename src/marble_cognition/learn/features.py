@@ -52,12 +52,23 @@ ExtractFn = Callable[[CaseFacts], dict[str, FeatureValue]]
 
 
 @dataclass(frozen=True)
+class Required:
+    """A fact the hand policy needs before it routes at all. If it is absent, Unknown, or one of ``unusable``, the
+    evaluator abstains and asks before any learned rule can fire (fail closed, docs/LEARN_THE_RULE.md 2b)."""
+    feature: str
+    what: str  # how the question names it: "the preferred vendor's status"
+    unusable: tuple[Any, ...] = ()  # known values that still don't establish the fact
+    why_unusable: str = ""  # said when the value is one of ``unusable``: "it isn't in the vendor list"
+
+
+@dataclass(frozen=True)
 class WorkflowFeatures:
     workflow_id: str
     features: tuple[Feature, ...]
     extract: ExtractFn
     # action kind -> {param: allowed values, or None = free}; absent kind / param = not allowed (rules.lint)
     allowed_actions: Mapping[str, Mapping[str, tuple[str, ...] | None]]
+    required: tuple[Required, ...] = ()  # facts the hand policy checks before routing; see ``Required``
 
     @property
     def spec(self) -> dict[str, Feature]:
@@ -83,6 +94,11 @@ def feature_spec(workflow_id: str) -> dict[str, Feature]:
 def allowed_actions(workflow_id: str) -> Mapping[str, Mapping[str, tuple[str, ...] | None]]:
     wf = _REGISTRY.get(workflow_id)
     return wf.allowed_actions if wf else {}
+
+
+def required_facts(workflow_id: str) -> tuple[Required, ...]:
+    wf = _REGISTRY.get(workflow_id)
+    return wf.required if wf else ()
 
 
 def features(facts: CaseFacts) -> dict[str, FeatureValue]:
@@ -154,8 +170,18 @@ def _purchase_features(facts: CaseFacts) -> dict[str, FeatureValue]:
             "has_active_alternate": alternate, "total": total, "budget": budget}
 
 
+# What decider._decide_purchase needs before it routes: a readable total and budget, and a preferred vendor whose
+# status the vendor list establishes. An unlisted preferred vendor ("missing") is not established: the hand policy sends
+# it to vendor review on its own and asks when it also meets an over-budget total, and no demonstration ever showed it.
+PURCHASE_REQUIRED = (
+    Required("total", "the request total"),
+    Required("budget", "the remaining budget"),
+    Required("preferred_status", "the preferred vendor's status", unusable=("missing",),
+             why_unusable="the preferred vendor isn't in the vendor list"),
+)
+
 register_workflow(WorkflowFeatures(
-    PURCHASE, PURCHASE_FEATURES, _purchase_features, {"route": {"queue": PURCHASE_QUEUES}}))
+    PURCHASE, PURCHASE_FEATURES, _purchase_features, {"route": {"queue": PURCHASE_QUEUES}}, PURCHASE_REQUIRED))
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -246,7 +272,13 @@ def _invoice_features(facts: CaseFacts) -> dict[str, FeatureValue]:
     return out
 
 
+# What decider._decide_invoice needs: the reply on screen, read for anything a person must handle and for its promise.
+INVOICE_REQUIRED = (
+    Required("reply_issue", "what the customer's reply raises"),
+    Required("promise", "what the reply promises about payment"),
+)
+
 register_workflow(WorkflowFeatures(
     INVOICE, INVOICE_FEATURES, _invoice_features,
     # body and date are filled at run time (the person's habits, next business day by default), not written in rules
-    {"draft_reminder": {}, "schedule_follow_up": {}}))
+    {"draft_reminder": {}, "schedule_follow_up": {}}, INVOICE_REQUIRED))
