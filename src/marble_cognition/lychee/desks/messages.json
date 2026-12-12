@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-07",
+  "permalink_base": "https://northwind.slack.test/archives/bugs/p",
+  "seed": [
+    {"id": "M-1", "author": "Priya Raman", "time": "08:41", "text": "Morning all. Release 2.4 goes out at 10:00 today, changelog is in the wiki."},
+    {"id": "M-2", "author": "Tomas Lindqvist", "time": "09:12", "text": "Checkout button does nothing on Safari since this morning. Steps: 1) add any item to cart 2) click Checkout 3) nothing happens. Worked yesterday."},
+    {"id": "M-3", "author": "Hana Okafor", "time": "09:20", "text": "Standup moved to 10:30 because of the release. Same room."}
+  ],
+  "queue": [
+    {"id": "M-4", "author": "Marcus Webb", "time": "10:47", "text": "Checkout page freezes on Firefox since the 2.4 release. Steps: 1) open the cart with 2+ items 2) click Place order 3) spinner never stops. Works fine in Chrome."},
+    {"id": "M-5", "author": "Priya Raman", "time": "11:03", "text": "lunch at 1?"},
+    {"id": "M-6", "author": "Sofia Duarte", "time": "11:30", "text": "Search returns no results on Android for anything with an umlaut after today's release. Steps: 1) open the app 2) type 'Küche' in the search bar 3) empty list. Worked yesterday."}
+  ]
+}
