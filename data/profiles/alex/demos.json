@@ -1,0 +1,33 @@
+[
+  {
+    "case_id": "INV-309",
+    "name": "Fern Workshop",
+    "reply": "We will pay this Friday, 11 December.",
+    "today": "2026-12-07",
+    "kind": "schedule_follow_up",
+    "date": "2026-12-14"
+  },
+  {
+    "case_id": "INV-310",
+    "name": "Alder Studio",
+    "reply": "We are looking into this and expect to pay soon.",
+    "today": "2026-12-07",
+    "kind": "draft_reminder"
+  },
+  {
+    "case_id": "INV-311",
+    "name": "Birch Studio",
+    "reply": "We will pay by the end of next week.",
+    "today": "2026-12-07",
+    "kind": "schedule_follow_up",
+    "date": "2026-12-21"
+  },
+  {
+    "case_id": "INV-312",
+    "name": "Cedar Works",
+    "reply": "We expect to settle this next week.",
+    "today": "2026-12-07",
+    "kind": "schedule_follow_up",
+    "date": "2026-12-21"
+  }
+]

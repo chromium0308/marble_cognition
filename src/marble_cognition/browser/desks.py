@@ -18,13 +18,32 @@ VIEWPORT = {"invoice": {"width": 1100, "height": 820}, "purchase": {"width": 120
 OUT = REPO / "out"
 
 
-def desk_url(desk: Desk, case_id: str | None = None, out: Path = OUT) -> str:
-    """file:// URL of the desk. Purchase and expense get their case injected the way Marble's starter does it."""
+SYNTHETIC_PURCHASE = REPO / "data" / "cases" / "purchase.json"  # our own extra cases (P-105: over budget AND inactive vendor)
+
+
+def all_purchase_cases() -> list[dict]:
+    """Marble's four purchase cases, then our synthetic ones (same shape, fictional)."""
+    extra = json.loads(SYNTHETIC_PURCHASE.read_text(encoding="utf-8")) if SYNTHETIC_PURCHASE.exists() else []
+    return purchase_cases() + extra
+
+
+def purchase_case_ids() -> list[str]:
+    return [c["id"] for c in all_purchase_cases()]
+
+
+REVERSIBLE_INVOICE = Path(__file__).with_name("practice") / "invoice_reversible.html"
+
+
+def desk_url(desk: Desk, case_id: str | None = None, out: Path = OUT, reversible: bool = False) -> str:
+    """file:// URL of the desk. Purchase and expense get their case injected the way Marble's starter does it.
+    ``reversible``: our synthetic invoice-desk variant whose saves Ctrl+Z can fully take back (browser/practice/)."""
+    if desk == "invoice" and reversible:
+        return REVERSIBLE_INVOICE.as_uri()
     if desk == "invoice":
         return (UPSTREAM / "app" / "index.html").as_uri()
     cases, template = (
         (expense_cases(), REPO / "desks" / "expense" / "desk.html") if desk == "expense"
-        else (purchase_cases(), UPSTREAM / "app" / "purchase" / "desk.html"))
+        else (all_purchase_cases(), UPSTREAM / "app" / "purchase" / "desk.html"))
     case = next((c for c in cases if c["id"] == case_id), None)
     if case is None:
         raise ValueError(f"unknown {desk} case {case_id!r}")

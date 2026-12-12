@@ -20,7 +20,7 @@ DEMOS = purchase_demos()
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
     for k in ("MARBLE_LEARNER", "MARBLE_LEARNER_CACHE", "MARBLE_LEARNER_RECORD", "OPENAI_LEARNER_MODEL", "OPENAI_MODEL",
-              "OPENAI_API_KEY"):
+              "OPENAI_API_KEY", "MARBLE_LLM_MODEL"):
         monkeypatch.delenv(k, raising=False)
 
 
@@ -164,8 +164,10 @@ def test_committed_seed_entries_are_fake_client_outputs_and_match_the_current_pr
         assert path.is_file(), "prompt changed? re-run: uv run python tests/make_fake_learner_cache.py"
         doc = json.loads(path.read_text())
         assert doc["origin"] == "fake-client" and doc["model"] == "fake-client" and "FAKE-CLIENT" in doc["note"]
-    assert sorted(p.name for p in L.DEFAULT_CACHE.glob("*.json")) == sorted(p.name for p in seed(tmp_path)), \
-        "the seed directory has files nothing regenerates"
+    # live recordings (D3, scripts/live_learn.py) sit next to the fake seeds; everything else must be regenerable
+    live = {p.name for p in L.DEFAULT_CACHE.glob("*.json") if json.loads(p.read_text()).get("origin") == "recorded-openai"}
+    assert sorted(p.name for p in L.DEFAULT_CACHE.glob("*.json") if p.name not in live) == \
+        sorted(p.name for p in seed(tmp_path)), "the seed directory has files nothing regenerates"
     for p in tmp_path.glob("*.json"):
         assert p.read_text() == (L.DEFAULT_CACHE / p.name).read_text(), "seed is stale: re-run make_fake_learner_cache.py"
 
@@ -205,7 +207,7 @@ def test_simple_plugs_in_behind_the_same_interface(monkeypatch):
             return [WITH_WHY_BEST]
 
     fake = types.ModuleType("marble_cognition.learn.simple")
-    fake.SimpleLearner = SimpleLearner
+    fake.SimpleBackend = SimpleLearner
     monkeypatch.setitem(sys.modules, "marble_cognition.learn.simple", fake)
     monkeypatch.setenv("MARBLE_LEARNER", "simple")
     out = V.learn_and_verify(L.make_learner(), DEMOS, PURCHASE)
@@ -262,3 +264,13 @@ def test_seeded_replay_with_why_offers_the_ambiguity_the_fake_model_wrote(monkey
                                       "vendors": [{"name": "Acme", "status": "Inactive"}]}, "2026-12-07")
     out = V.learn_and_verify(L.make_learner(), DEMOS, PURCHASE, current_facts=f)
     assert out.learned and out.question and "preferred_status is inactive" in out.question
+
+
+def test_teach_replay_falls_back_to_simple_on_a_miss_and_says_so(tmp_path, capsys):
+    demos = purchase_demos(with_why=True)
+    strict, soft = L.ReplayLearner(tmp_path), L.ReplayWithSimpleFallback(tmp_path)
+    with pytest.raises(L.ReplayMiss):
+        strict.learn(demos, PURCHASE)
+    out = soft.learn(demos, PURCHASE)
+    assert out and soft.fell_back
+    assert "replay miss" in capsys.readouterr().err

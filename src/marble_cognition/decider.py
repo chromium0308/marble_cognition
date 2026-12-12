@@ -23,6 +23,7 @@ from functools import lru_cache
 from typing import Any, Callable
 
 from .learn.decide import LearnedDecider
+from .llm import model_override, openai_client
 from .learn.params import reminder_body  # noqa: F401  (re-exported: the neutral reminder text)
 from .models import PURCHASE, CaseFacts, Proposal, TrackerState
 
@@ -209,13 +210,12 @@ class LLMDecider:
                  timeout: float = 10.0):
         self.rules = rules or RuleDecider()
         self._client = client
-        self.model = model or os.environ.get("OPENAI_MODEL", "gpt-4.1-mini")
+        self.model = model or model_override() or os.environ.get("OPENAI_MODEL", "gpt-4.1-mini")
         self.timeout = timeout
 
     def _get_client(self) -> Any:
         if self._client is None:
-            import openai
-            self._client = openai.OpenAI(timeout=self.timeout)
+            self._client = openai_client(timeout=self.timeout)
         return self._client
 
     def _review(self, facts: CaseFacts, base: Proposal) -> dict:

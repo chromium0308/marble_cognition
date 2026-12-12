@@ -1,0 +1,96 @@
+{
+  "format": 1,
+  "prompt_hash": "7f2103fff8a6e88637c942e57ebd1411aca9eff3e8d8e2d5baae5b340f2bb4a4",
+  "origin": "recorded-openai",
+  "model": "gpt-4.1-mini",
+  "note": "D3 live_learn: purchase P-101..P-105 (with why); synthetic demonstrations only",
+  "candidates": [
+    {
+      "workflow_id": "purchase-routing",
+      "version": 1,
+      "rules": [
+        {
+          "id": "route_to_budget_review_if_over_budget",
+          "when": [
+            {
+              "feature": "over_budget",
+              "op": "is_true",
+              "value": null
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Budget review"
+            },
+            "label": null
+          },
+          "say": "The request exceeds available budget. Request budget review.",
+          "source": [
+            "P-103"
+          ],
+          "pinned": false
+        },
+        {
+          "id": "route_to_vendor_review_if_preferred_inactive",
+          "when": [
+            {
+              "feature": "preferred_status",
+              "op": "eq",
+              "value": "inactive"
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Vendor review"
+            },
+            "label": null
+          },
+          "say": "The preferred vendor is inactive. Route for vendor review before substituting.",
+          "source": [
+            "P-102",
+            "P-104",
+            "P-105"
+          ],
+          "pinned": false
+        },
+        {
+          "id": "route_to_purchasing_if_preferred_active_and_not_over_budget",
+          "when": [
+            {
+              "feature": "preferred_status",
+              "op": "eq",
+              "value": "active"
+            },
+            {
+              "feature": "over_budget",
+              "op": "is_false",
+              "value": null
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Purchasing"
+            },
+            "label": null
+          },
+          "say": "Within budget and the preferred supplier is active. Use Purchasing.",
+          "source": [
+            "P-101"
+          ],
+          "pinned": false
+        }
+      ],
+      "precedence": [
+        {
+          "winner": "route_to_vendor_review_if_preferred_inactive",
+          "loser": "route_to_budget_review_if_over_budget",
+          "why": "Vendor review goes before Budget review when both apply."
+        }
+      ],
+      "default": "ask"
+    }
+  ]
+}

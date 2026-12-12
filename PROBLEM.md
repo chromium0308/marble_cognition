@@ -7,6 +7,8 @@
 > was refused. Judging criteria, deadlines, team rules and prizes are therefore **unknown**. They are tracked as `open` in
 > [`PREFLIGHT.md`](PREFLIGHT.md) and [`docs/RULES.md`](docs/RULES.md). Everything below comes from the repo unless it is
 > labelled *inference*.
+> **Update 2026-12-12:** Marble's track deck (posted in the event Discord) is now quoted in [`docs/RULES.md`](docs/RULES.md).
+> It sharpens the brief (§1a) but still has no judging criteria or deadline.
 
 ## 1. The challenge in one paragraph
 
@@ -20,6 +22,25 @@ Quoted from the challenge README:
 Marble's framing is **"Task Autocomplete for knowledge work"**. A good coworker notices what they can take off your
 plate, so you don't have to stop, open a chat and explain the job from scratch. The question underneath is: *what would
 it take for an agent to earn that trust?*
+
+## 1a. What the deck adds
+
+The deck frames the track as **"Task Autocomplete for knowledge work"**: an agent that **lives on your computer**,
+recognises the task you're doing as you do it, and finishes it. "Intuitive" is split into four steps, which map onto
+§2 like this:
+
+| Deck | Meaning | §2 row | Where we stand (2026-12-12) |
+|---|---|---|---|
+| **Notice** | spot the right moment to take work off your plate | 1 + 3 | strong: tracker + interruption policy |
+| **Recall** | learn how the job is done from sample traces | 2 | **weak**: the decider runs hand-written rules; nothing is learned from traces yet |
+| **Ask** | ask before an uncertain step instead of guessing | 3 | strong: abstain + one focused question |
+| **Finish** | finish the job on screen and hand back control | 4 | partly: executor acts on Marble's browser desks only |
+
+Their example demo (slide 10) spans **two apps**: an invoice email in Mail is logged in an AP spreadsheet and the
+vendor gets a reply, with the overlay saying "Matched to 37 past runs · 6 steps · about 2 min by hand" and "Done in 7
+s". *Inference:* a demo that (a) works across real desktop apps, not just one web page, and (b) shows which past runs a
+suggestion came from will match what they pitched. Their customers are back-office teams (KYC, reconciliation, claims
+triage, proposal drafting), so a self-chosen workflow should be work, not a consumer task.
 
 ## 2. What "solving it" means
 
@@ -100,6 +121,7 @@ haven't thought of." You're "just as welcome to bring a different workflow."
 
 ## 6. What judges will probably look for (*inference*, to be confirmed against the event page)
 
+0. **Notice, Recall, Ask, Finish** (the deck's own four words): expect the pitch to be read against them.
 1. **The "when to help / when to stay quiet" policy,** made visible and convincing in a live demo. This is the explicit
    ask.
 2. **Fits into someone's day:** it lives in their real tool, with low-friction cues (a shortcut, a ghost suggestion,
@@ -112,7 +134,8 @@ haven't thought of." You're "just as welcome to bring a different workflow."
 ## 7. Open questions to resolve at the event
 
 - Judging criteria and weights; submission format and cutoff (UTC); team size and lock time; AI and prior-code rules.
-- Do they care more about desktop (Electron + Cua) or are browser-only entries judged equally?
+- Do they care more about desktop (Electron + Cua) or are browser-only entries judged equally? The deck says "an
+  agent that lives on your computer", which leans desktop.
 - Is OpenAI API credit provided? Which computer-use model id is valid at the venue (the starter defaults to
   `gpt-6.2-sol`)?
 - What does "production-ready" mean to Marble for this track?

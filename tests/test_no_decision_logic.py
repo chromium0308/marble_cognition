@@ -24,6 +24,14 @@ PATTERNS = {
 ALLOWED = {
     "browser/answers.py": ("queue name as a choice", "building a decision action",
                            "turns the PERSON's typed answer into the action they named; the person decides, not the agent"),
+    "learning_gates.py": ("queue name as a choice", "building a decision action",
+                          "offline gate harness (#59): spells out the EXPECTED answers it scores against"),
+    "learning_gap_gates.py": ("queue name as a choice", "building a decision action",
+                              "offline gate harness (#59): expected answers, never shown to the agent"),
+    "profile/learned.py": ("queue name as a choice", "building a decision action",
+                           "L8 personal rules: applies what was learned from the person's own demos (data/profiles)"),
+    "profile/rules.py": ("queue name as a choice", "building a decision action",
+                         "E2's hand-written personal rules, kept only as the oracle for the learned ones; no profile stores them"),
     "browser/app.py": ("queue name as a choice", None, "the smoke script's expected receipt for P-104, a test harness value"),
 }
 

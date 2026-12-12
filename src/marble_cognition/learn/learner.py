@@ -14,7 +14,8 @@ Learner interface (one, for every backend)
               (then ``OPENAI_MODEL``). Injectable client. ``MARBLE_LEARNER_RECORD=1`` also writes every response into
               the replay cache (``RecordingLearner``).
 - ``replay``  ``ReplayLearner``: recorded responses from the on-disk cache, keyed by a hash of the prompt. No network.
-              Cache dir: ``MARBLE_LEARNER_CACHE``, default ``data/learner_cache/``.
+              Cache dir: ``MARBLE_LEARNER_CACHE``, default ``data/learner_cache/``. Teach mode uses
+              ``ReplayWithSimpleFallback``: a miss is answered by ``simple``, with a warning on stderr.
 - ``simple``  deterministic learner in ``learn/simple.py`` (E1): must expose ``SimpleLearner`` with the same ``learn``.
 - default     ``openai`` when ``OPENAI_API_KEY`` is set and ``openai`` is importable, else ``replay``.
 
@@ -27,12 +28,14 @@ import hashlib
 import importlib.util
 import json
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from ..llm import model_override, openai_client
 from . import features as F
 from .demos import Demonstration, action_json
 from .rules import Condition, Precedence, RuleSet, dumps
@@ -221,13 +224,11 @@ class OpenAILearner:
 
     @property
     def model(self) -> str:
-        return self._model or os.environ.get("OPENAI_LEARNER_MODEL") or os.environ.get("OPENAI_MODEL") or DEFAULT_MODEL
+        return self._model or model_override() or os.environ.get("OPENAI_LEARNER_MODEL") or os.environ.get("OPENAI_MODEL") or DEFAULT_MODEL
 
     def _get_client(self) -> Any:
         if self._client is None:
-            import openai  # the ``llm`` extra
-
-            self._client = openai.OpenAI(timeout=self.timeout)
+            self._client = openai_client(timeout=self.timeout)
         return self._client
 
     def learn(self, demos: Sequence[Demonstration], workflow_id: str, current: RuleSet | None = None) -> list[RuleSet]:
@@ -299,6 +300,29 @@ class ReplayLearner:
         return _finish(hit)
 
 
+class ReplayWithSimpleFallback(ReplayLearner):
+    """Teach mode's replay backend (gate G-learn-6: the whole demo runs offline). The person can teach anything, so most
+    prompts were never recorded: on a miss the deterministic ``simple`` learner answers instead, and says so. Candidates
+    still go through ``verify.learn_and_verify``. ``fell_back`` is true when the last answer came from ``simple``."""
+
+    def __init__(self, cache: ReplayCache | str | Path | None = None):
+        super().__init__(cache)
+        self.fell_back = False
+        self.last: Any = None  # the simple learner's own questions, for the card (None after a cache hit)
+
+    def learn(self, demos: Sequence[Demonstration], workflow_id: str, current: RuleSet | None = None) -> list[RuleSet]:
+        self.fell_back, self.last = False, None
+        try:
+            return super().learn(demos, workflow_id, current)
+        except ReplayMiss as e:
+            simple = _simple()
+            out = simple.learn(demos, workflow_id, current)
+            self.fell_back, self.last = True, simple.last  # type: ignore[attr-defined]
+            print(f"[teach] replay miss, used the offline simple learner instead (NOT a recorded model response): {e}",
+                  file=sys.stderr)
+            return out
+
+
 class RecordingLearner:
     """Wraps a real learner and writes every response into the replay cache (record the night before the demo)."""
 
@@ -319,10 +343,10 @@ class RecordingLearner:
 
 def _simple(**_: Any) -> Learner:
     try:
-        from .simple import SimpleLearner  # E1 (#55)
+        from .simple import SimpleBackend  # E1 (#55) behind this interface (L3)
     except ImportError as e:
         raise LearnerError("MARBLE_LEARNER=simple needs learn/simple.py (E1, #55), which isn't in this build") from e
-    return SimpleLearner()
+    return SimpleBackend()
 
 
 def _replay(cache_dir: str | Path | None = None, **_: Any) -> Learner:

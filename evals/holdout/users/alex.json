@@ -1,0 +1,631 @@
+{
+  "version": 1,
+  "workflow_id": "invoice-follow-up",
+  "rollout_id": "alex",
+  "provenance": "synthetic",
+  "recording": null,
+  "viewport": {
+    "width": 1200,
+    "height": 750
+  },
+  "user_id": "alex",
+  "display_name": "Alex",
+  "events": [
+    {
+      "t_ms": 0,
+      "node_id": "a",
+      "type": "click",
+      "target": "INV-851",
+      "case_id": "INV-851",
+      "marker": "case_open",
+      "x": 214,
+      "y": 140
+    },
+    {
+      "t_ms": 100,
+      "node_id": "b",
+      "type": "click",
+      "target": "Read latest reply",
+      "case_id": "INV-851",
+      "x": 183,
+      "y": 270
+    },
+    {
+      "t_ms": 175,
+      "node_id": "c",
+      "type": "click",
+      "target": "Prepare reminder",
+      "case_id": "INV-851",
+      "x": 155,
+      "y": 420
+    },
+    {
+      "t_ms": 225,
+      "node_id": "c",
+      "type": "click",
+      "target": "Reminder draft",
+      "case_id": "INV-851",
+      "focused_editable": true,
+      "x": 284,
+      "y": 490
+    },
+    {
+      "t_ms": 270,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851"
+    },
+    {
+      "t_ms": 345,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851"
+    },
+    {
+      "t_ms": 420,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851"
+    },
+    {
+      "t_ms": 510,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851"
+    },
+    {
+      "t_ms": 705,
+      "node_id": "c",
+      "type": "click",
+      "target": "Save draft",
+      "case_id": "INV-851",
+      "marker": "case_done",
+      "focused_editable": false,
+      "x": 133,
+      "y": 580
+    },
+    {
+      "t_ms": 1295,
+      "node_id": "a",
+      "type": "click",
+      "target": "INV-852",
+      "case_id": "INV-852",
+      "marker": "case_open",
+      "x": 214,
+      "y": 140
+    },
+    {
+      "t_ms": 1395,
+      "node_id": "b",
+      "type": "click",
+      "target": "Read latest reply",
+      "case_id": "INV-852",
+      "x": 183,
+      "y": 270
+    },
+    {
+      "t_ms": 1470,
+      "node_id": "c",
+      "type": "click",
+      "target": "Prepare reminder",
+      "case_id": "INV-852",
+      "x": 155,
+      "y": 420
+    },
+    {
+      "t_ms": 1520,
+      "node_id": "c",
+      "type": "click",
+      "target": "Reminder draft",
+      "case_id": "INV-852",
+      "focused_editable": true,
+      "x": 284,
+      "y": 490
+    },
+    {
+      "t_ms": 1540,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852"
+    },
+    {
+      "t_ms": 1620,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852"
+    },
+    {
+      "t_ms": 1707,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852"
+    },
+    {
+      "t_ms": 1792,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852"
+    },
+    {
+      "t_ms": 2000,
+      "node_id": "c",
+      "type": "click",
+      "target": "Save draft",
+      "case_id": "INV-852",
+      "marker": "case_done",
+      "focused_editable": false,
+      "x": 133,
+      "y": 580
+    },
+    {
+      "t_ms": 2610,
+      "node_id": "a",
+      "type": "click",
+      "target": "INV-853",
+      "case_id": "INV-853",
+      "marker": "case_open",
+      "x": 214,
+      "y": 140
+    },
+    {
+      "t_ms": 2710,
+      "node_id": "b",
+      "type": "click",
+      "target": "Read latest reply",
+      "case_id": "INV-853",
+      "x": 183,
+      "y": 270
+    },
+    {
+      "t_ms": 2785,
+      "node_id": "c",
+      "type": "click",
+      "target": "Prepare reminder",
+      "case_id": "INV-853",
+      "x": 155,
+      "y": 420
+    },
+    {
+      "t_ms": 2835,
+      "node_id": "c",
+      "type": "click",
+      "target": "Reminder draft",
+      "case_id": "INV-853",
+      "focused_editable": true,
+      "x": 284,
+      "y": 490
+    },
+    {
+      "t_ms": 2870,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-853"
+    },
+    {
+      "t_ms": 2941,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-853"
+    },
+    {
+      "t_ms": 3015,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-853"
+    },
+    {
+      "t_ms": 3100,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-853"
+    },
+    {
+      "t_ms": 3315,
+      "node_id": "c",
+      "type": "click",
+      "target": "Save draft",
+      "case_id": "INV-853",
+      "marker": "case_done",
+      "focused_editable": false,
+      "x": 133,
+      "y": 580
+    },
+    {
+      "t_ms": 3905,
+      "node_id": "a",
+      "type": "click",
+      "target": "INV-851-4",
+      "case_id": "INV-851-4",
+      "marker": "case_open",
+      "x": 214,
+      "y": 140
+    },
+    {
+      "t_ms": 4005,
+      "node_id": "b",
+      "type": "click",
+      "target": "Read latest reply",
+      "case_id": "INV-851-4",
+      "x": 183,
+      "y": 270
+    },
+    {
+      "t_ms": 4080,
+      "node_id": "c",
+      "type": "click",
+      "target": "Prepare reminder",
+      "case_id": "INV-851-4",
+      "x": 155,
+      "y": 420
+    },
+    {
+      "t_ms": 4130,
+      "node_id": "c",
+      "type": "click",
+      "target": "Reminder draft",
+      "case_id": "INV-851-4",
+      "focused_editable": true,
+      "x": 284,
+      "y": 490
+    },
+    {
+      "t_ms": 4175,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-4"
+    },
+    {
+      "t_ms": 4250,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-4"
+    },
+    {
+      "t_ms": 4325,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-4"
+    },
+    {
+      "t_ms": 4415,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-4"
+    },
+    {
+      "t_ms": 4610,
+      "node_id": "c",
+      "type": "click",
+      "target": "Save draft",
+      "case_id": "INV-851-4",
+      "marker": "case_done",
+      "focused_editable": false,
+      "x": 133,
+      "y": 580
+    },
+    {
+      "t_ms": 5220,
+      "node_id": "a",
+      "type": "click",
+      "target": "INV-852-5",
+      "case_id": "INV-852-5",
+      "marker": "case_open",
+      "x": 214,
+      "y": 140
+    },
+    {
+      "t_ms": 5320,
+      "node_id": "b",
+      "type": "click",
+      "target": "Read latest reply",
+      "case_id": "INV-852-5",
+      "x": 183,
+      "y": 270
+    },
+    {
+      "t_ms": 5395,
+      "node_id": "c",
+      "type": "click",
+      "target": "Prepare reminder",
+      "case_id": "INV-852-5",
+      "x": 155,
+      "y": 420
+    },
+    {
+      "t_ms": 5445,
+      "node_id": "c",
+      "type": "click",
+      "target": "Reminder draft",
+      "case_id": "INV-852-5",
+      "focused_editable": true,
+      "x": 284,
+      "y": 490
+    },
+    {
+      "t_ms": 5465,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-5"
+    },
+    {
+      "t_ms": 5545,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-5"
+    },
+    {
+      "t_ms": 5632,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-5"
+    },
+    {
+      "t_ms": 5717,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-5"
+    },
+    {
+      "t_ms": 5925,
+      "node_id": "c",
+      "type": "click",
+      "target": "Save draft",
+      "case_id": "INV-852-5",
+      "marker": "case_done",
+      "focused_editable": false,
+      "x": 133,
+      "y": 580
+    },
+    {
+      "t_ms": 6515,
+      "node_id": "a",
+      "type": "click",
+      "target": "INV-853-6",
+      "case_id": "INV-853-6",
+      "marker": "case_open",
+      "x": 214,
+      "y": 140
+    },
+    {
+      "t_ms": 6615,
+      "node_id": "b",
+      "type": "click",
+      "target": "Read latest reply",
+      "case_id": "INV-853-6",
+      "x": 183,
+      "y": 270
+    },
+    {
+      "t_ms": 6690,
+      "node_id": "c",
+      "type": "click",
+      "target": "Prepare reminder",
+      "case_id": "INV-853-6",
+      "x": 155,
+      "y": 420
+    },
+    {
+      "t_ms": 6740,
+      "node_id": "c",
+      "type": "click",
+      "target": "Reminder draft",
+      "case_id": "INV-853-6",
+      "focused_editable": true,
+      "x": 284,
+      "y": 490
+    },
+    {
+      "t_ms": 6775,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-853-6"
+    },
+    {
+      "t_ms": 6846,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-853-6"
+    },
+    {
+      "t_ms": 6920,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-853-6"
+    },
+    {
+      "t_ms": 7005,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-853-6"
+    },
+    {
+      "t_ms": 7220,
+      "node_id": "c",
+      "type": "click",
+      "target": "Save draft",
+      "case_id": "INV-853-6",
+      "marker": "case_done",
+      "focused_editable": false,
+      "x": 133,
+      "y": 580
+    },
+    {
+      "t_ms": 7830,
+      "node_id": "a",
+      "type": "click",
+      "target": "INV-851-7",
+      "case_id": "INV-851-7",
+      "marker": "case_open",
+      "x": 214,
+      "y": 140
+    },
+    {
+      "t_ms": 7930,
+      "node_id": "b",
+      "type": "click",
+      "target": "Read latest reply",
+      "case_id": "INV-851-7",
+      "x": 183,
+      "y": 270
+    },
+    {
+      "t_ms": 8005,
+      "node_id": "c",
+      "type": "click",
+      "target": "Prepare reminder",
+      "case_id": "INV-851-7",
+      "x": 155,
+      "y": 420
+    },
+    {
+      "t_ms": 8055,
+      "node_id": "c",
+      "type": "click",
+      "target": "Reminder draft",
+      "case_id": "INV-851-7",
+      "focused_editable": true,
+      "x": 284,
+      "y": 490
+    },
+    {
+      "t_ms": 8100,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-7"
+    },
+    {
+      "t_ms": 8175,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-7"
+    },
+    {
+      "t_ms": 8250,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-7"
+    },
+    {
+      "t_ms": 8340,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-7"
+    },
+    {
+      "t_ms": 8535,
+      "node_id": "c",
+      "type": "click",
+      "target": "Save draft",
+      "case_id": "INV-851-7",
+      "marker": "case_done",
+      "focused_editable": false,
+      "x": 133,
+      "y": 580
+    },
+    {
+      "t_ms": 9125,
+      "node_id": "a",
+      "type": "click",
+      "target": "INV-852-8",
+      "case_id": "INV-852-8",
+      "marker": "case_open",
+      "x": 214,
+      "y": 140
+    },
+    {
+      "t_ms": 9225,
+      "node_id": "b",
+      "type": "click",
+      "target": "Read latest reply",
+      "case_id": "INV-852-8",
+      "x": 183,
+      "y": 270
+    },
+    {
+      "t_ms": 9300,
+      "node_id": "c",
+      "type": "click",
+      "target": "Prepare reminder",
+      "case_id": "INV-852-8",
+      "x": 155,
+      "y": 420
+    },
+    {
+      "t_ms": 9350,
+      "node_id": "c",
+      "type": "click",
+      "target": "Reminder draft",
+      "case_id": "INV-852-8",
+      "focused_editable": true,
+      "x": 284,
+      "y": 490
+    },
+    {
+      "t_ms": 9370,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-8"
+    },
+    {
+      "t_ms": 9450,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-8"
+    },
+    {
+      "t_ms": 9537,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-8"
+    },
+    {
+      "t_ms": 9622,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-8"
+    },
+    {
+      "t_ms": 9830,
+      "node_id": "c",
+      "type": "click",
+      "target": "Save draft",
+      "case_id": "INV-852-8",
+      "marker": "case_done",
+      "focused_editable": false,
+      "x": 133,
+      "y": 580
+    }
+  ]
+}
