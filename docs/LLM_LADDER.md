@@ -99,10 +99,12 @@ Every card and the Merged toast get a cost line at the bottom:
 - `POST {OPENAI_BASE_URL}/chat/completions` through the OpenAI SDK's `chat.completions.parse` (via
   `with_raw_response`, to read Leash's headers), for example `http://127.0.0.1:4141/app/marble/v1/chat/completions`,
   with `Authorization: Bearer $OPENAI_API_KEY`. Chat Completions with model `auto` is what Leash routes; the Responses
-  API would pass through to OpenAI unrouted ([Leash README](/home/user/leash/local/README.md), "What Leash changes").
+  API would pass through to OpenAI unrouted ([Leash](https://github.com/Daksh24v/Leash), `local/README.md`, "What Leash changes").
 - Body: `model` = `MARBLE_LLM_MODEL` (`auto`) · `messages` = `[system, user]`, where user is compact JSON ·
   `response_format` = a strict JSON schema from the pydantic model (structured output) · `max_tokens` = 1,000 ·
-  `store` = false · no temperature. SDK retries are off. Lychee retries once at most, and only when no answer came
+  `store` = false · no temperature. What OpenAI then sees from Leash: `max_tokens` rewritten to
+  `max_completion_tokens` (which counts reasoning tokens), `reasoning_effort: "low"` added, and `stream: false`.
+  SDK retries are off. Lychee retries once at most, and only when no answer came
   back (timeout, network, rate limit). Each try is metered. Worst case per helper call: about $0.06 (largest prompt,
   2 attempts, priced at `FALLBACK_PRICE`), asserted in `tests/test_personal_llm_ladder.py`.
 - Lychee reads back `choices[0].message.parsed`, `usage.prompt_tokens` / `completion_tokens` / `total_tokens`, the
@@ -122,8 +124,8 @@ Every card and the Merged toast get a cost line at the bottom:
 
 ## What Leash adds (from Leash's own README; Daksh to confirm)
 
-Source: [`/home/user/leash/local/README.md`](/home/user/leash/local/README.md) ("What Leash changes", "How savings are
-counted", "Point an app at Leash"). Lychee adds nothing to these claims.
+Source: [Leash](https://github.com/Daksh24v/Leash), `local/README.md` ("What Leash changes", "How savings are counted", "Point an app at Leash")
+and `lib/leash.js`. Lychee adds nothing to these claims.
 
 - **Routing, small vs large.** Chat Completions with model `auto` (or `gpt-5.4`) are routed: simple requests go to
   gpt-5.4-mini, hard ones stay on gpt-5.4. Every other model and endpoint (Responses API, embeddings, files) passes

@@ -26,7 +26,7 @@ Guarantees
 - Model: ``MARBLE_ASSIST_MODEL``, else ``MARBLE_LLM_MODEL``, else gpt-4.1-mini. Client from ``llm.openai_client()`` (Leash
   via ``OPENAI_BASE_URL``). No temperature is sent. Structured outputs via Chat Completions
   (``chat.completions.parse`` with the pydantic models as ``response_format``): Leash routes only Chat Completions with
-  model ``auto`` and passes the Responses API through unchanged (/home/user/leash/local/README.md, "What Leash changes").
+  model ``auto`` and passes the Responses API through unchanged (https://github.com/Daksh24v/Leash, local/README.md, "What Leash changes").
   The model that answered comes from Leash's ``x-leash-model`` header, else ``response.model``; ``x-leash-reason`` and
   ``x-leash-saved-usd`` are kept for the window when Leash sends them, never made up.
 """

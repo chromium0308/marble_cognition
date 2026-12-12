@@ -6,8 +6,8 @@ bounds, cache = 0 tokens, risky only ever ON, token labels from response.usage a
 from __future__ import annotations
 
 import json
-from types import SimpleNamespace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -333,7 +333,7 @@ def test_prompt_size_bounds():
     assert _size(A.plan_next_step(many, eps[0].events)) <= PROMPT_MAX["next_step"]
 
 
-# --- Leash routes Chat Completions only (/home/user/leash/local/README.md, "What Leash changes") ----------------------
+# --- Leash routes Chat Completions only (github.com/Daksh24v/Leash, local/README.md, "What Leash changes") ----------
 LEASH_HEADERS = {"x-leash-model": "gpt-5.4-mini", "x-leash-reason": "simple request", "x-leash-saved-usd": "0.000412"}
 
 
@@ -780,3 +780,16 @@ def test_doc_says_leash_never_re_asks_structured_output():
 
 def test_doc_says_long_messages_go_to_the_large_model():
     assert "messages over 220 chars go to gpt-5.4" in " ".join(_leash_section().split())
+
+
+def test_no_local_machine_paths_and_leash_rewrites_are_documented():
+    """PR #97 backtest nits (D): links must work on GitHub; the doc says what OpenAI actually receives from Leash."""
+    root = DOC.parents[1]
+    for rel in ("docs/LLM_LADDER.md", "src/marble_cognition/personal/llm_assist.py", "src/marble_cognition/llm.py"):
+        assert "/home/user" not in (root / rel).read_text(encoding="utf-8"), rel
+    doc = " ".join(DOC.read_text(encoding="utf-8").split())
+    assert "https://github.com/Daksh24v/Leash" in doc
+    assert "`max_tokens` rewritten to `max_completion_tokens`" in doc and '`reasoning_effort: "low"` added' in doc
+    llm_doc = (root / "src/marble_cognition/llm.py").read_text(encoding="utf-8")
+    for model in ("``auto``", "``leash``", "``leash-auto``", "``gpt-5.4``", "``gpt-5.4-20*``", "empty or missing"):
+        assert model in llm_doc, model
