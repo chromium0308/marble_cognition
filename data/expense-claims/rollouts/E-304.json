@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "workflow_id": "expense-claims",
+  "rollout_id": "E-304",
+  "provenance": "synthetic",
+  "recording": null,
+  "viewport": {
+    "width": 1200,
+    "height": 750
+  },
+  "operator_feedback": "Client entertainment always goes to manager review, even when the receipt matches and it is within the limit.",
+  "expected_receipt": "E-304 \u2192 Manager review",
+  "events": [
+    {
+      "t_ms": 500,
+      "node_id": "claim",
+      "target": "Open claim",
+      "type": "click",
+      "x": 142,
+      "y": 184
+    },
+    {
+      "t_ms": 1400,
+      "node_id": "receipt",
+      "target": "Check receipt",
+      "type": "click",
+      "x": 372,
+      "y": 184
+    },
+    {
+      "t_ms": 2300,
+      "node_id": "policy",
+      "target": "Check policy limit",
+      "type": "click",
+      "x": 602,
+      "y": 184
+    },
+    {
+      "t_ms": 3200,
+      "node_id": "decide",
+      "target": "Operator confirms route",
+      "type": "observe"
+    },
+    {
+      "t_ms": 4100,
+      "node_id": "decide",
+      "target": "Manager review",
+      "type": "click",
+      "x": 602,
+      "y": 494
+    },
+    {
+      "t_ms": 5000,
+      "node_id": "verify",
+      "target": "Read receipt",
+      "type": "observe"
+    }
+  ]
+}

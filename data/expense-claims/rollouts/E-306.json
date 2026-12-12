@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "workflow_id": "expense-claims",
+  "rollout_id": "E-306",
+  "provenance": "synthetic",
+  "recording": null,
+  "viewport": {
+    "width": 1200,
+    "height": 750
+  },
+  "operator_feedback": "There is no receipt attached, so return it to the employee. A claim with no receipt or a mismatched receipt goes back even when it is within the limit: there is nothing to review without proof.",
+  "expected_receipt": "E-306 → Return to employee",
+  "events": [
+    {
+      "t_ms": 500,
+      "node_id": "claim",
+      "target": "Open claim",
+      "type": "click",
+      "x": 142,
+      "y": 184
+    },
+    {
+      "t_ms": 1400,
+      "node_id": "receipt",
+      "target": "Check receipt",
+      "type": "click",
+      "x": 372,
+      "y": 184
+    },
+    {
+      "t_ms": 2300,
+      "node_id": "policy",
+      "target": "Check policy limit",
+      "type": "click",
+      "x": 602,
+      "y": 184
+    },
+    {
+      "t_ms": 3200,
+      "node_id": "decide",
+      "target": "Operator confirms route",
+      "type": "observe"
+    },
+    {
+      "t_ms": 4100,
+      "node_id": "decide",
+      "target": "Return to employee",
+      "type": "click",
+      "x": 372,
+      "y": 494
+    },
+    {
+      "t_ms": 5000,
+      "node_id": "verify",
+      "target": "Read receipt",
+      "type": "observe"
+    }
+  ]
+}
