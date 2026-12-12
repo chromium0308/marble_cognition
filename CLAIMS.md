@@ -23,6 +23,10 @@
 2026-12-12 13:23 UTC | claude builder SHA-5 | SHA-5: route every OpenAI client through the Leash gateway (llm.py helper, OPENAI_BASE_URL, MARBLE_LLM_MODEL) | claude/sha-5-leash | CLAIMED
 2026-12-12 13:30 UTC | claude builder SHA-5 | SHA-5: Leash routing; 699 tests pass | claude/sha-5-leash | DONE (PR open, awaiting review)
 2026-12-12 14:22 UTC | Codex | PR #59 sealed review remediation and offline gate wiring | codex/l5-holdout | CLAIMED
+2026-12-12 14:06 UTC | claude builder (SHA-16) | SHA-16 Marble Glass desktop window (src/marble_cognition/desktop/, marble-glass, OverlaySink seam) | sha-16-marble-glass | CLAIMED
+2026-12-12 14:23 UTC | claude builder (SHA-16) | SHA-16 Marble Glass desktop window | sha-16-marble-glass | DONE PR #76
 2026-12-12 14:30 UTC | claude backend builder | SHA-4/SHA-15 backend end-to-end; 699 tests pass | sha4-15-backend | DONE PR #77
 2026-12-12 14:39 UTC | Codex | PR #59 sealed review remediation and offline gate wiring | codex/l5-holdout | DONE 701 headless tests passed, sealed re-check pending
 2026-12-12 15:50 UTC | claude builder D3 | D3: live LLM learner end to end, zero-cost preparation (scripts/live_learn.py); paid run pending | daksh/d3-live-learner | CLAIMED
+2026-12-12 15:31 UTC | Omen | #76 Pause/Quit ordering patch | sha-16-marble-glass | CLAIMED
+2026-12-12 15:33 UTC | Omen | #76 Pause/Quit ordering patch | sha-16-marble-glass | DONE pending independent review
