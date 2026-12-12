@@ -1,0 +1,1 @@
+2026-12-12 15:00 UTC | claude integrator | recording candidate: L3 + int-profiles + L9 round 2 + L6 + E4 (no L10, no L11, per Omen 11:09 UTC); 646 tests pass (chunked), smoke 4/4; do not merge without Chromium's decision | claude/recording-candidate | DONE (awaiting backtest)
