@@ -36,7 +36,7 @@ public enum RepoDiscovery {
     }
 }
 
-public struct LaunchSpec: Equatable {
+public struct LaunchSpec: Equatable, Sendable {
     public var executable: String
     public var arguments: [String]
     public var environment: [String: String]

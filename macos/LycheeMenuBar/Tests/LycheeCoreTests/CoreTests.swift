@@ -98,24 +98,148 @@ final class CoreTests: XCTestCase {
         let live = try XCTUnwrap(ForeignProcess.argv(of: Int(getpid())))
         XCTAssertEqual(live.count, CommandLine.arguments.count)
         XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: live))
-        XCTAssertFalse(ForeignProcess.isLychee(Int(getpid())))  // never matches ourselves
-        XCTAssertFalse(ForeignProcess.isLychee(0)); XCTAssertFalse(ForeignProcess.isLychee(1))
+        let me = LycheeStatus(running: true, pid: Int(getpid()), updated: nil)
+        XCTAssertNil(ForeignProcess.findExternal(status: me, statusFile: URL(fileURLWithPath: "/x/status.json"), ownPid: 0))  // never ourselves
+        XCTAssertNil(ForeignProcess.findExternal(status: LycheeStatus(running: true, pid: 1), statusFile: URL(fileURLWithPath: "/x"), ownPid: 0))
     }
-    func testLiveProcessMatching() throws {
-        // a real child whose argv carries `lychee` and `--status-file` is matched; plain sleep is not
+    // MARK: path + pid + identity binding (pure functions)
+    func testStatusFileArgExtraction() {
+        XCTAssertEqual(ForeignProcess.statusFileArg(["lychee", "--status-file", "/a/s.json"]), "/a/s.json")
+        XCTAssertEqual(ForeignProcess.statusFileArg(["lychee", "--status-file=/a/s.json"]), "/a/s.json")
+        XCTAssertEqual(ForeignProcess.statusFileArg(["lychee", "--status-file", "/a", "--status-file", "/b"]), "/b")  // last wins
+        XCTAssertNil(ForeignProcess.statusFileArg(["lychee", "--status-file"]))
+        XCTAssertNil(ForeignProcess.statusFileArg(["lychee"]))
+    }
+    func testPathsMatchResolvesSymlinksAndDots() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("lychee-\(UUID().uuidString)")
+        let real = root.appendingPathComponent("real/out"), link = root.appendingPathComponent("link")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: root.appendingPathComponent("real"))
+        defer { try? FileManager.default.removeItem(at: root) }
+        let exp = real.appendingPathComponent("status.json").path   // file need not exist
+        XCTAssertTrue(ForeignProcess.pathsMatch(arg: exp, expected: exp))
+        XCTAssertTrue(ForeignProcess.pathsMatch(arg: link.path + "/out/status.json", expected: exp))
+        XCTAssertTrue(ForeignProcess.pathsMatch(arg: link.path + "/out/../out/status.json", expected: exp))
+        XCTAssertFalse(ForeignProcess.pathsMatch(arg: real.appendingPathComponent("other.json").path, expected: exp))
+        XCTAssertFalse(ForeignProcess.pathsMatch(arg: "out/status.json", expected: exp))     // relative: refused
+        XCTAssertFalse(ForeignProcess.pathsMatch(arg: "/nonexistent/x/status.json", expected: exp))
+    }
+    func testMatchesRuntimeBindsPathAndPid() {
+        let ok = ["uv", "run", "lychee", "--status-file", "/r/out/lychee/status.json"]
+        let exp = "/r/out/lychee/status.json"
+        XCTAssertTrue(ForeignProcess.matchesRuntime(argv: ok, expectedStatusPath: exp, statusPid: 42, pid: 42))
+        // another checkout's runtime: same program, different status path
+        XCTAssertFalse(ForeignProcess.matchesRuntime(argv: ["lychee", "--status-file", "/other/status.json"], expectedStatusPath: exp, statusPid: 42, pid: 42))
+        // status file names a different pid than the process we found
+        XCTAssertFalse(ForeignProcess.matchesRuntime(argv: ok, expectedStatusPath: exp, statusPid: 43, pid: 42))
+        XCTAssertFalse(ForeignProcess.matchesRuntime(argv: ok, expectedStatusPath: exp, statusPid: nil, pid: 42))
+        // path only appears as a decoy elsewhere in argv, real --status-file points elsewhere
+        XCTAssertFalse(ForeignProcess.matchesRuntime(argv: ["lychee", exp, "--status-file", "/other.json"], expectedStatusPath: exp, statusPid: 42, pid: 42))
+        // not a lychee runtime at all
+        XCTAssertFalse(ForeignProcess.matchesRuntime(argv: ["cat", "--status-file", exp], expectedStatusPath: exp, statusPid: 42, pid: 42))
+    }
+    func testVerifiedRequiresSameStartTime() {
+        let argv = ["lychee", "--status-file", "/r/s.json"]
+        let rec = ProcessIdentity(pid: 42, startSec: 1000, startUsec: 5)
+        func v(_ cur: ProcessIdentity?, _ a: [String]? = argv, pid: Int? = 42) -> Bool {
+            ForeignProcess.isVerified(argv: a, expectedStatusPath: "/r/s.json", statusPid: pid, recorded: rec, current: cur)
+        }
+        XCTAssertTrue(v(rec))
+        XCTAssertFalse(v(ProcessIdentity(pid: 42, startSec: 1001, startUsec: 5)))   // recycled pid: new start second
+        XCTAssertFalse(v(ProcessIdentity(pid: 42, startSec: 1000, startUsec: 6)))   // recycled pid: new start microsecond
+        XCTAssertFalse(v(ProcessIdentity(pid: 43, startSec: 1000, startUsec: 5)))
+        XCTAssertFalse(v(nil))                                                      // process gone
+        XCTAssertFalse(v(rec, nil))                                                 // argv unreadable
+        XCTAssertFalse(v(rec, ["vim", "x"]))                                        // same start time but argv changed
+        XCTAssertFalse(v(rec, pid: 41))
+    }
+    func testIdentityOfLiveProcess() throws {
+        let a = try XCTUnwrap(ForeignProcess.identity(of: Int(getpid())))
+        XCTAssertEqual(a, ForeignProcess.identity(of: Int(getpid())))   // stable
+        XCTAssertGreaterThan(a.startSec, 1_600_000_000)
+        XCTAssertNil(ForeignProcess.identity(of: 0)); XCTAssertNil(ForeignProcess.identity(of: 1))
+        XCTAssertNil(ForeignProcess.identity(of: 2_000_000_000))
+    }
+
+    // MARK: live: On gate does not need freshness; the kill path does
+    private func writeStatus(_ url: URL, pid: Int, updated: Date) throws {
+        let iso = ISO8601DateFormatter().string(from: updated)
+        try #"{"running": true, "pid": \#(pid), "mode": "silent", "reason": "r", "matched_runs": 0, "updated": "\#(iso)"}"#
+            .write(to: url, atomically: true, encoding: .utf8)
+    }
+    func testLiveProcessGateAndKillPath() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("lychee-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let sf = dir.appendingPathComponent("status.json")
         let good = Process(); good.executableURL = URL(fileURLWithPath: "/bin/sh")
-        good.arguments = ["-c", "sleep 20; true", "lychee", "--status-file", "x"]
+        good.arguments = ["-c", "sleep 20; true", "lychee", "--status-file", sf.path]
+        let wrongPath = Process(); wrongPath.executableURL = URL(fileURLWithPath: "/bin/sh")
+        wrongPath.arguments = ["-c", "sleep 20; true", "lychee", "--status-file", "/elsewhere/status.json"]
         let bad = Process(); bad.executableURL = URL(fileURLWithPath: "/bin/sleep"); bad.arguments = ["20"]
-        try good.run(); try bad.run()
-        defer { good.terminate(); bad.terminate() }
+        try good.run(); try wrongPath.run(); try bad.run()
+        defer { good.terminate(); wrongPath.terminate(); bad.terminate() }
         usleep(200_000)
-        XCTAssertTrue(ForeignProcess.isLychee(Int(good.processIdentifier)))
-        XCTAssertFalse(ForeignProcess.isLychee(Int(bad.processIdentifier)))
-        ForeignProcess.terminate(Int(bad.processIdentifier), timeout: 0.2)   // refuses: still alive
+        let gp = Int(good.processIdentifier)
+
+        // STALE status (an hour old): the live matching process still blocks On...
+        try writeStatus(sf, pid: gp, updated: Date().addingTimeInterval(-3600))
+        let stale = try XCTUnwrap(LycheeStatus.read(from: sf))
+        XCTAssertFalse(ForeignProcess.isFreshRuntimeStatus(stale))
+        let id = try XCTUnwrap(ForeignProcess.findExternal(status: stale, statusFile: sf, ownPid: 0))
+        XCTAssertEqual(id.pid, gp)
+        // ...but is never signalled on a stale status
+        XCTAssertFalse(ForeignProcess.terminate(id, statusFile: sf, timeout: 0.2))
+        XCTAssertTrue(good.isRunning)
+
+        // wrong path, wrong program, pid mismatch: not external, never killed
+        try writeStatus(sf, pid: Int(wrongPath.processIdentifier), updated: Date())
+        XCTAssertNil(ForeignProcess.findExternal(status: try XCTUnwrap(LycheeStatus.read(from: sf)), statusFile: sf, ownPid: 0))
+        try writeStatus(sf, pid: Int(bad.processIdentifier), updated: Date())
+        XCTAssertNil(ForeignProcess.findExternal(status: try XCTUnwrap(LycheeStatus.read(from: sf)), statusFile: sf, ownPid: 0))
+        let bid = try XCTUnwrap(ForeignProcess.identity(of: Int(bad.processIdentifier)))
+        XCTAssertFalse(ForeignProcess.terminate(bid, statusFile: sf, timeout: 0.2))
         XCTAssertTrue(bad.isRunning)
-        ForeignProcess.terminate(Int(good.processIdentifier))                // matched: stopped
+        try writeStatus(sf, pid: gp + 1, updated: Date())            // status names another pid than the process
+        XCTAssertFalse(ForeignProcess.terminate(id, statusFile: sf, timeout: 0.2))
+        XCTAssertTrue(good.isRunning)
+
+        // recorded identity with a different start time (recycled pid): refused even with fresh, matching status
+        try writeStatus(sf, pid: gp, updated: Date())
+        let forged = ProcessIdentity(pid: gp, startSec: id.startSec - 5, startUsec: id.startUsec)
+        XCTAssertFalse(ForeignProcess.terminate(forged, statusFile: sf, timeout: 0.2))
+        XCTAssertTrue(good.isRunning)
+
+        // fresh status + exact path + pid + identity: stopped
+        XCTAssertTrue(ForeignProcess.terminate(id, statusFile: sf))
         good.waitUntilExit()
         XCTAssertFalse(good.isRunning)
+    }
+
+    func testFireOnce() {
+        let f = FireOnce()
+        XCTAssertTrue(f.claim()); XCTAssertFalse(f.claim()); XCTAssertFalse(f.claim())
+        let g = FireOnce(); let q = DispatchQueue(label: "t", attributes: .concurrent)
+        let lock = NSLock(); var wins = 0
+        DispatchQueue.concurrentPerform(iterations: 50) { _ in
+            if g.claim() { lock.lock(); wins += 1; lock.unlock() }
+        }
+        _ = q
+        XCTAssertEqual(wins, 1)
+    }
+    func testGroupAliveAfterLeaderExit() throws {
+        // leader exits at once, leaving a background child in its process group: stop() must still clean it up
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("lychee-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let r = LycheeRunner(); let exp = expectation(description: "exit")
+        r.onExit = { _, _, _ in exp.fulfill() }
+        try r.start(CommandBuilder.build(repo: dir, env: ["LYCHEE_CMD": "sh -c 'sleep 30 &' #"]))
+        wait(for: [exp], timeout: 5)
+        XCTAssertFalse(r.isRunning)
+        XCTAssertTrue(r.groupAlive)
+        r.stop()
+        XCTAssertFalse(r.groupAlive)
     }
 
     // MARK: status freshness

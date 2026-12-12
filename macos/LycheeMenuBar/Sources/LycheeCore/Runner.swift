@@ -16,6 +16,9 @@ public final class LycheeRunner: @unchecked Sendable {
 
     public var isRunning: Bool { cond.lock(); defer { cond.unlock() }; return !exited }
 
+    /// True while any process is left in the runtime's process group (e.g. stragglers after the leader died).
+    public var groupAlive: Bool { cond.lock(); defer { cond.unlock() }; return pid > 0 && killpg(pid, 0) == 0 }
+
     public func start(_ spec: LaunchSpec) throws {
         cond.lock()
         if !exited { cond.unlock(); return }
@@ -72,7 +75,7 @@ public final class LycheeRunner: @unchecked Sendable {
     @discardableResult
     public func stop(timeout: TimeInterval = 3) -> Bool {
         cond.lock()
-        if exited { cond.unlock(); return true }
+        if exited && !(pid > 0 && killpg(pid, 0) == 0) { cond.unlock(); return true }
         stopRequested = true
         let g = pid
         cond.unlock()
@@ -96,8 +99,17 @@ public final class LycheeRunner: @unchecked Sendable {
     }
 }
 
+/// Stable identity of a process: pid plus its start time, so a recycled pid is never mistaken for the original.
+public struct ProcessIdentity: Equatable, Sendable {
+    public var pid: Int
+    public var startSec: Int64
+    public var startUsec: Int64
+    public init(pid: Int, startSec: Int64, startUsec: Int64) { self.pid = pid; self.startSec = startSec; self.startUsec = startUsec }
+}
+
 /// An already-running runtime that this app did not start (e.g. a previous app instance that died).
-/// Everything here is deliberately strict: a wrong match means killing somebody's editor or shell job.
+/// Everything here is deliberately strict in the kill direction: a wrong match means killing somebody's editor or
+/// shell job. Blocking On is the safe direction, so it only needs a live process that matches argv + path + pid.
 public enum ForeignProcess {
     public static let maxStatusAge: TimeInterval = 10
     /// Basenames accepted as "the lychee program": the console script, plus the dev fake used for testing.
@@ -124,9 +136,69 @@ public enum ForeignProcess {
         return hasStatusFile && hasProgram
     }
 
+    /// The value the process would use for `--status-file` (the last occurrence wins, like argparse). nil if absent.
+    public static func statusFileArg(_ argv: [String]) -> String? {
+        var value: String?
+        var i = 0
+        while i < argv.count {
+            let t = argv[i]
+            if t == "--status-file" {
+                value = i + 1 < argv.count ? argv[i + 1] : nil
+                i += 2; continue
+            }
+            if t.hasPrefix("--status-file=") { value = String(t.dropFirst("--status-file=".count)) }
+            i += 1
+        }
+        return value
+    }
+
+    /// realpath, tolerant of a missing leaf (the status file may not exist yet): resolve the deepest existing parent.
+    static func canonical(_ path: String) -> String {
+        if let r = realpath(path, nil) { defer { free(r) }; return String(cString: r) }
+        let ns = path as NSString
+        let parent = ns.deletingLastPathComponent
+        if parent.isEmpty || parent == path || parent == "/" { return path }
+        let base = ns.lastPathComponent
+        let cp = canonical(parent)
+        return cp == "/" ? "/" + base : cp + "/" + base
+    }
+
+    /// True when `arg` (a `--status-file` value from argv) resolves to the same file as `expected`.
+    /// Relative values are refused: the process's cwd is unknown here, and our own launches are always absolute.
+    public static func pathsMatch(arg: String, expected: String) -> Bool {
+        guard arg.hasPrefix("/"), expected.hasPrefix("/") else { return false }
+        return canonical((arg as NSString).standardizingPath) == canonical((expected as NSString).standardizingPath)
+    }
+
+    /// Matching a process to OUR status file: lychee argv, `--status-file` resolving to `expectedStatusPath`,
+    /// and the status file's pid equal to this very process.
+    public static func matchesRuntime(argv: [String], expectedStatusPath: String, statusPid: Int?, pid: Int) -> Bool {
+        guard let sp = statusPid, sp == pid, isLycheeRuntime(argv: argv),
+              let arg = statusFileArg(argv) else { return false }
+        return pathsMatch(arg: arg, expected: expectedStatusPath)
+    }
+
+    /// Full check before signalling: the argv/path/pid binding above AND the same process incarnation as recorded
+    /// (start time unchanged), so a recycled pid can never be signalled.
+    public static func isVerified(argv: [String]?, expectedStatusPath: String, statusPid: Int?,
+                                  recorded: ProcessIdentity, current: ProcessIdentity?) -> Bool {
+        guard let argv, let current, current == recorded else { return false }
+        return matchesRuntime(argv: argv, expectedStatusPath: expectedStatusPath, statusPid: statusPid, pid: recorded.pid)
+    }
+
     /// A status file is only trusted to describe a live runtime if it says running and was updated recently.
+    /// Required for the kill path only; the On gate does not need it.
     public static func isFreshRuntimeStatus(_ s: LycheeStatus, now: Date = Date()) -> Bool {
         s.running && s.isFresh(now: now, maxAge: maxStatusAge)
+    }
+
+    /// Start time of a process (proc_pidinfo PROC_PIDTBSDINFO). nil if the process does not exist.
+    public static func identity(of pid: Int) -> ProcessIdentity? {
+        guard pid > 1 else { return nil }
+        var info = proc_bsdinfo()
+        let n = proc_pidinfo(Int32(pid), PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size))
+        guard n == Int32(MemoryLayout<proc_bsdinfo>.size), Int(info.pbi_pid) == pid else { return nil }
+        return ProcessIdentity(pid: pid, startSec: Int64(info.pbi_start_tvsec), startUsec: Int64(info.pbi_start_tvusec))
     }
 
     /// Exact argv of a process via sysctl KERN_PROCARGS2 (same-user processes only). nil if unreadable.
@@ -156,19 +228,30 @@ public enum ForeignProcess {
         return out.count == argc ? out : nil
     }
 
-    public static func isLychee(_ pid: Int) -> Bool {
-        guard isAlive(pid), pid_t(pid) != getpid(), let a = argv(of: pid) else { return false }
-        return isLycheeRuntime(argv: a)
+    /// A live process that is bound to our status file (argv + exact path + status pid). Staleness is irrelevant here:
+    /// this gates On, and a wrong block is only an inconvenience. Returns its identity for later kill-time rechecks.
+    public static func findExternal(status: LycheeStatus, statusFile: URL, ownPid: Int) -> ProcessIdentity? {
+        guard let p = status.pid, p > 1, p != Int(getpid()), p != ownPid, isAlive(p),
+              let id = identity(of: p),
+              isVerified(argv: argv(of: p), expectedStatusPath: statusFile.path, statusPid: p, recorded: id, current: id)
+        else { return nil }
+        return id
     }
 
-    /// SIGTERM the matched process itself (never its process group: it may be a shell job's leader), then SIGKILL
-    /// after `timeout` if it is still the same lychee process.
-    public static func terminate(_ pid: Int, timeout: TimeInterval = 3) {
-        guard isLychee(pid) else { return }
-        let p = pid_t(pid)
-        kill(p, SIGTERM)
+    /// SIGTERM the recorded process itself (never its process group: it may be a shell job's leader). Requires a fresh
+    /// running status naming this pid, and re-verifies identity + argv + path immediately before each signal. SIGKILL
+    /// only after `timeout`, only if it is still the same process.
+    @discardableResult
+    public static func terminate(_ rec: ProcessIdentity, statusFile: URL, timeout: TimeInterval = 3) -> Bool {
+        func verified() -> Bool {
+            isVerified(argv: argv(of: rec.pid), expectedStatusPath: statusFile.path, statusPid: rec.pid,
+                       recorded: rec, current: identity(of: rec.pid))
+        }
+        guard let s = LycheeStatus.read(from: statusFile), s.pid == rec.pid, isFreshRuntimeStatus(s), verified() else { return false }
+        kill(pid_t(rec.pid), SIGTERM)
         let deadline = Date().addingTimeInterval(timeout)
-        while isAlive(pid) && Date() < deadline { usleep(50_000) }
-        if isLychee(pid) { kill(p, SIGKILL) }
+        while identity(of: rec.pid) == rec && isAlive(rec.pid) && Date() < deadline { usleep(50_000) }
+        if verified() { kill(pid_t(rec.pid), SIGKILL) }
+        return true
     }
 }
