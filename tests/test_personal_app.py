@@ -80,7 +80,8 @@ class FakeLearner:
         self.routines, self.confidence, self.branches, self.asked = routines, 0.9, [], 0
         self.risky_steps = False
 
-    def learn(self, episodes):
+    def learn(self, episodes, min_support=2):
+        self.learned_with = (list(episodes), min_support)
         return list(self.routines)
 
     def suggest(self, routines, live, now):
