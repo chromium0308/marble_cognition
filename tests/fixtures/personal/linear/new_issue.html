@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Marble Fixture Team - Issues - Linear</title>
+<style>
+  body { font: 14px system-ui; margin: 24px; }
+  [role=dialog] { border: 1px solid #ccc; padding: 16px; width: 480px; margin-top: 12px; }
+  [role=dialog][hidden], [role=listbox][hidden] { display: none; }
+  [contenteditable] { min-height: 24px; outline: none; border-bottom: 1px dashed #ddd; margin-bottom: 8px; }
+  [contenteditable].empty::before { content: attr(data-placeholder); color: #999; }
+  [role=listbox] { border: 1px solid #ccc; padding: 4px; margin: 4px 0; width: 160px; }
+  [role=option] { padding: 2px 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Issues</h1>
+<button id="open-new">New issue</button>
+
+<div role="dialog" aria-label="New issue" id="dlg" hidden>
+  <!-- ProseMirror-style editors: no <input>, no accessible name except aria-label on the title -->
+  <div id="title" class="ProseMirror" contenteditable="true" role="textbox" aria-label="Issue title"></div>
+  <div id="desc" class="ProseMirror" contenteditable="true" data-placeholder="Add description…"></div>
+  <input type="password" aria-label="Password" id="pw">
+  <div id="secret-note" contenteditable="true" role="textbox" aria-label="Card number"></div>
+
+  <div>
+    <button type="button" id="status-btn" aria-haspopup="listbox" aria-label="Status">Backlog</button>
+    <button type="button" id="priority-btn" aria-haspopup="listbox" aria-label="Priority">No priority</button>
+    <button type="button" id="labels-btn" aria-haspopup="listbox" aria-label="Labels">Labels</button>
+  </div>
+  <div role="listbox" aria-label="Status options" id="status-list" hidden>
+    <div role="option">Backlog</div><div role="option">Todo</div><div role="option">In Progress</div>
+  </div>
+  <div role="listbox" aria-label="Priority options" id="priority-list" hidden>
+    <div role="option">Urgent</div><div role="option">High</div><div role="option">Medium</div><div role="option">Low</div>
+  </div>
+  <div role="listbox" aria-label="Label options" id="labels-list" hidden>
+    <div role="option">Bug</div><div role="option">Feature</div><div role="option">Improvement</div>
+  </div>
+  <button type="button" id="create">Create issue</button>
+</div>
+
+<ul id="issues" aria-label="Issue list"></ul>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const state = { status: "Backlog", priority: "No priority", label: "" };
+  const dlg = $("dlg");
+
+  for (const ed of [$("title"), $("desc")]) {
+    const sync = () => ed.classList.toggle("empty", !ed.innerText.trim());
+    ed.addEventListener("input", sync); sync();
+  }
+
+  $("open-new").addEventListener("click", () => { dlg.hidden = false; $("title").focus(); });
+  // Linear opens the new-issue dialog with the C shortcut; plain letters are not captured by Marble.
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "c" && dlg.hidden && !e.target.isContentEditable && !/INPUT|TEXTAREA/.test(e.target.tagName)) {
+      dlg.hidden = false; $("title").focus();
+    }
+  });
+
+  for (const [btn, list, key] of [["status-btn", "status-list", "status"], ["priority-btn", "priority-list", "priority"],
+                                   ["labels-btn", "labels-list", "label"]]) {
+    $(btn).addEventListener("click", () => {
+      for (const l of document.querySelectorAll("[role=listbox]")) l.hidden = l.id !== list || !l.hidden;
+    });
+    $(list).addEventListener("click", (e) => {
+      const opt = e.target.closest("[role=option]");
+      if (!opt) return;
+      state[key] = opt.textContent.trim();
+      $(list).hidden = true;
+      $(btn).dataset.value = state[key];
+    });
+  }
+
+  function create() {
+    const title = $("title").innerText.trim();
+    if (!title) return;
+    const li = document.createElement("li");
+    li.dataset.title = title;
+    li.textContent = `${title} | ${$("desc").innerText.trim()} | ${state.status} | ${state.priority} | ${state.label}`;
+    $("issues").appendChild(li);
+    $("title").textContent = ""; $("desc").textContent = "";
+    state.status = "Backlog"; state.priority = "No priority"; state.label = "";
+    dlg.hidden = true;
+  }
+  $("create").addEventListener("click", create);
+  dlg.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); create(); }
+  });
+</script>
+</body>
+</html>

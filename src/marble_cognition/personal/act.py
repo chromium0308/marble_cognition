@@ -49,6 +49,10 @@ def describe(step: Step) -> str:
     return f"{verb[step.kind]} {thing}"
 
 
+def _css_str(s: str) -> str:
+    return s.replace("\\", "\\\\").replace('"', '\\"')
+
+
 async def locate(page: Any, target: Target | None, timeout_ms: int = 3000) -> Any:
     if target is None:
         raise ActError("I couldn't find what to act on: the step has no target")
@@ -56,6 +60,13 @@ async def locate(page: Any, target: Target | None, timeout_ms: int = 3000) -> An
     if target.role and target.name:
         # Names are stored trimmed to 80 characters, so a long one can only match as a prefix.
         candidates.append(page.get_by_role(target.role, name=target.name, exact=len(target.name) < 80))
+        if target.role == "textbox":
+            # Rich-text editors (contenteditable) often have only a placeholder, which gives no accessible name.
+            n = _css_str(target.name)
+            candidates.append(page.locator(
+                f'[contenteditable]:not([contenteditable="false"]):is([aria-label="{n}"], [aria-placeholder="{n}"], '
+                f'[data-placeholder="{n}"], [placeholder="{n}"], [title="{n}"]), '
+                f'[contenteditable]:not([contenteditable="false"]):has([data-placeholder="{n}"])'))
     if target.selector:
         candidates.append(page.locator(target.selector))
     deadline = time.monotonic() + timeout_ms / 1000

@@ -207,7 +207,7 @@ def _occurrences(pattern: tuple, items) -> list[tuple[Episode, list[Tok], int]]:
     return out
 
 
-def _closed_patterns(items) -> dict[tuple, set[str]]:
+def _closed_patterns(items, min_support: int = MIN_SUPPORT) -> dict[tuple, set[str]]:
     grams: dict[tuple, set[str]] = defaultdict(set)
     for ep, segs in items:
         for seg in segs:
@@ -215,7 +215,7 @@ def _closed_patterns(items) -> dict[tuple, set[str]]:
             for n in range(2, MAX_PATTERN + 1):
                 for i in range(len(keys) - n + 1):
                     grams[tuple(keys[i:i + n])].add(ep.id)
-    grams = {g: s for g, s in grams.items() if len(s) >= MIN_SUPPORT}
+    grams = {g: s for g, s in grams.items() if len(s) >= min_support}
     closed = {}
     for g, s in grams.items():
         if len(g) < MAX_PATTERN and any(len(grams.get(g2, ())) == len(s) for g2 in _extensions(g, grams)):
@@ -282,7 +282,7 @@ def _follow_stats(prefix: tuple, items):
     return keys_next, idents, eps_with_next
 
 
-def _build(pattern: tuple, items) -> LearnedRoutine | None:
+def _build(pattern: tuple, items, min_support: int = MIN_SUPPORT) -> LearnedRoutine | None:
     n = len(pattern)
     occs = _occurrences(pattern, items)
     for k in range(1, n):
@@ -305,11 +305,11 @@ def _build(pattern: tuple, items) -> LearnedRoutine | None:
             steps.append(step)
         if not steps:
             continue
-        return _finish(pattern[:k + len(steps)], k, steps, items)
+        return _finish(pattern[:k + len(steps)], k, steps, items, min_support)
     return None
 
 
-def _finish(pattern: tuple, k: int, steps: list[Step], items) -> LearnedRoutine | None:
+def _finish(pattern: tuple, k: int, steps: list[Step], items, min_support: int = MIN_SUPPORT) -> LearnedRoutine | None:
     occs = _occurrences(pattern, items)
     # the support of the (possibly shortened) routine: episodes that did the same steps with the same values
     want = [_ident_of_step(s, pattern[k + j]) for j, s in enumerate(steps)]
@@ -317,7 +317,7 @@ def _finish(pattern: tuple, k: int, steps: list[Step], items) -> LearnedRoutine 
     for ep, seg, i in occs:
         if all(_ident_matches(seg[i + k + j], want[j]) for j in range(len(steps))):
             good.setdefault(ep.id, ep)
-    if len(good) < MIN_SUPPORT:
+    if len(good) < min_support:
         return None
     origin = next(iter(good.values())).origin
     trig_toks = [[seg[i + j] for ep, seg, i in occs if ep.id in good] for j in range(k)]
@@ -385,14 +385,17 @@ def _title(trigger: list[Step], steps: list[Step]) -> str:
 
 
 # --- learn ----------------------------------------------------------------------------------------------------------
-def learn(episodes: list[Episode]) -> list[LearnedRoutine]:
-    """Routines the person repeated in >= 2 episodes on one origin. Stable order and rule_ids."""
+def learn(episodes: list[Episode], min_support: int = MIN_SUPPORT) -> list[LearnedRoutine]:
+    """Routines the person repeated in >= ``min_support`` (default 2) episodes on one origin. Stable order and rule_ids.
+
+    ``min_support=1`` is only for the person's explicit "do it now" (Option+L): it also returns what was seen once."""
+    min_support = max(1, int(min_support))
     found: dict[str, LearnedRoutine] = {}
     for origin in sorted(corpus := _corpus(episodes)):
         items = corpus[origin]
-        patterns = _closed_patterns(items)
+        patterns = _closed_patterns(items, min_support)
         for pattern in sorted(patterns, key=lambda p: (-len(patterns[p]), -len(p), repr(p))):
-            r = _build(pattern, items)
+            r = _build(pattern, items, min_support)
             if r is not None and (r.rule_id not in found or r.support > found[r.rule_id].support):
                 found[r.rule_id] = r
     routines = _drop_contained(list(found.values()))
@@ -575,7 +578,8 @@ def suggest(routines: list[LearnedRoutine], live: Episode, now: float) -> Sugges
     if best is None:
         return None
     _, r, conf, steps = best
-    question = f"{_phrases(steps, fill=None)} like the last {r.support}?"
+    since = "like last time" if r.support == 1 else f"like the last {r.support}"
+    question = f"{_phrases(steps, fill=None)} {since}?"
     return Suggestion(routine=r, episode_id=live.id, confidence=round(conf, 4),
                       question=question[0].upper() + question[1:], steps=steps)
 

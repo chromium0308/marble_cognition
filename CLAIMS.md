@@ -48,3 +48,7 @@
 2026-12-12 19:41 UTC | Omen (gmail_chrome) | SHA-18 Gmail-style opaque fragment context and composer Enter risk | omen/gmail-route-context | DONE pending independent review
 2026-12-12 20:24 UTC | claude builder (submission draft) | docs/SUBMISSION.md: ready-to-paste submission text + 3-min demo outline for Marble Personal (docs only) | claude/submission-draft | CLAIMED
 2026-12-12 20:25 UTC | claude builder (submission draft) | docs/SUBMISSION.md: submission text + 3-min demo outline (md5 80cdd471); test_personal_* 186 passed @ b960d39 | claude/submission-draft | DONE PR #87 (docs only, for Daksh/chromium0308 to edit)
+2026-12-12 20:11 UTC | claude builder (Option+L force) | Marble Personal: Option+L makes Marble act now; personal/brain.py, activity.js, routines.py (min_support), view.py, app.py, docs/PERSONAL.md, tests/test_personal_force.py | daksh/personal-force-key | CLAIMED
+2026-12-12 20:24 UTC | claude builder (Option+L force) | Marble Personal: Option+L makes Marble act now; 170 personal tests, full suite 977 passed 4 skipped | daksh/personal-force-key | DONE (PR open, awaiting backtest)
+2026-12-12 20:00 UTC | claude builder (Marble Personal Linear) | Marble Personal on Linear: contenteditable capture/fill in capture.js, act.py + fixture/tests | daksh/personal-linear | CLAIMED
+2026-12-12 20:25 UTC | claude builder (Marble Personal Linear) | Marble Personal on Linear: contenteditable capture/fill, option/combobox actions, fixture + 9 tests; personal suite 157 passed | daksh/personal-linear | DONE (PR open, awaiting backtest)

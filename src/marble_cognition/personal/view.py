@@ -51,6 +51,11 @@ def presence(paused: bool) -> dict[str, Any]:
     return {"kind": "presence", "variant": "dot", "paused": paused}
 
 
+def notice(text: str) -> dict[str, Any]:
+    """A one-line hint that is not about any routine (for example, after Option+L found nothing)."""
+    return {"kind": "hint", "text": text}
+
+
 def suggestion_window(kind: str, s: Suggestion, standing: Standing) -> dict[str, Any]:
     """The window for decide()'s "hint", "ask", "offer" or "stop"."""
     why = f"You've done this {_times(s.routine.support)} on {_site(s.routine.origin)}."
