@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "recipe_id": "seed-06",
+  "workflow_id": "slack-bug-to-jira",
+  "provenance": "synthetic",
+  "source": {
+    "msg_id": "M-6",
+    "author": "Priya",
+    "text": "Login fails with an error after the password reset on Chrome. Steps: 1) reset password 2) open the login page 3) sign in",
+    "permalink": "https://northwind.slack.test/archives/bugs/p6"
+  },
+  "fields": {
+    "summary": "Login fails with an error after the password reset on Chrome",
+    "steps": "1. reset password\n2. open the login page\n3. sign in",
+    "component": "Login",
+    "labels": [
+      "chrome"
+    ],
+    "priority": "P1",
+    "link": "https://northwind.slack.test/archives/bugs/p6"
+  },
+  "ticket": "SHOP-106",
+  "reply": "Filed SHOP-106: https://northwind.jira.test/browse/SHOP-106",
+  "steps": [
+    {
+      "app": "slack",
+      "type": "click",
+      "target": "Open thread M-6"
+    },
+    {
+      "app": "jira",
+      "type": "click",
+      "target": "Create issue"
+    },
+    {
+      "app": "jira",
+      "type": "type",
+      "target": "Summary"
+    },
+    {
+      "app": "jira",
+      "type": "select",
+      "target": "Priority"
+    },
+    {
+      "app": "jira",
+      "type": "click",
+      "target": "Create"
+    },
+    {
+      "app": "slack",
+      "type": "click",
+      "target": "Send reply"
+    }
+  ],
+  "duration_ms": 49000
+}

@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "recipe_id": "seed-02",
+  "workflow_id": "slack-bug-to-jira",
+  "provenance": "synthetic",
+  "source": {
+    "msg_id": "M-2",
+    "author": "Priya",
+    "text": "Checkout page shows a blank total on Safari since yesterday. Steps: 1) add two items 2) open cart 3) look at the total",
+    "permalink": "https://northwind.slack.test/archives/bugs/p2"
+  },
+  "fields": {
+    "summary": "Checkout page shows a blank total on Safari",
+    "steps": "1. add two items\n2. open cart\n3. look at the total",
+    "component": "Checkout",
+    "labels": [
+      "safari",
+      "regression"
+    ],
+    "priority": "P2",
+    "link": "https://northwind.slack.test/archives/bugs/p2"
+  },
+  "ticket": "SHOP-102",
+  "reply": "Filed SHOP-102: https://northwind.jira.test/browse/SHOP-102",
+  "steps": [
+    {
+      "app": "slack",
+      "type": "click",
+      "target": "Open thread M-2"
+    },
+    {
+      "app": "jira",
+      "type": "click",
+      "target": "Create issue"
+    },
+    {
+      "app": "jira",
+      "type": "type",
+      "target": "Summary"
+    },
+    {
+      "app": "jira",
+      "type": "select",
+      "target": "Priority"
+    },
+    {
+      "app": "jira",
+      "type": "click",
+      "target": "Create"
+    },
+    {
+      "app": "slack",
+      "type": "click",
+      "target": "Send reply"
+    }
+  ],
+  "duration_ms": 52000
+}
