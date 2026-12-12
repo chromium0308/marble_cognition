@@ -39,3 +39,7 @@ updated: 2026-12-11 21:15 UTC   by: orchestrator (claude)
 - #31 separate Slack confirmation and Esc verified in 12/12 offline smoke. Windows full suite has 15 lifecycle failures.
 - #32 approved with UTF-8 Windows workaround. #34 still needs narrower invocation identity and status ownership recheck before escalation.
 - Next check-in: the 15-minute scheduled check.
+
+## Omen menu-bar follow-up
+- #34 b786659 passed the scoped static recheck for invocation matching and status ownership before escalation.
+- Next check-in: the 15-minute scheduled check.
