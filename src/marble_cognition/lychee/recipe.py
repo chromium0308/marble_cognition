@@ -14,6 +14,9 @@ PROVENANCES = ("synthetic", "live")
 FIELD_KEYS = ("summary", "steps", "component", "labels", "priority", "link")
 
 
+_ROLLOUT_PROVENANCE = {"synthetic": "synthetic", "consented-human": "live", "live": "live"}
+
+
 @dataclass
 class Recipe:
     recipe_id: str
@@ -64,6 +67,9 @@ class Recipe:
     def from_rollout(cls, rollout: dict[str, Any]) -> "Recipe":
         if not isinstance(rollout, dict) or not rollout.get("rollout_id") or not rollout.get("events"):
             raise ValueError("not a rollout")
+        prov = _ROLLOUT_PROVENANCE.get(rollout.get("provenance"))
+        if prov is None:
+            raise ValueError(f"unknown rollout provenance {rollout.get('provenance')!r}")
         result = rollout.get("result") or {}
         events = rollout["events"]
         ticket = str(result.get("ticket", ""))
@@ -76,8 +82,7 @@ class Recipe:
         first, last = events[0]["t_ms"], events[-1]["t_ms"]
         return cls.from_dict({
             "recipe_id": rollout["rollout_id"], "workflow_id": rollout.get("workflow_id", WORKFLOW_ID),
-            "provenance": "synthetic" if rollout.get("provenance") == "synthetic" else "live",
-            "source": rollout.get("source") or {}, "fields": result.get("fields") or {},
+            "provenance": prov, "source": rollout.get("source") or {}, "fields": result.get("fields") or {},
             "ticket": ticket, "reply": reply, "steps": steps, "duration_ms": max(0, last - first),
         })
 
