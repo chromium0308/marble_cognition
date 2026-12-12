@@ -234,11 +234,11 @@ def test_reply_in_other_thread_does_not_complete():
     events[-1] = ev("slack", "click", "Send reply", 26000, x=1, y=1, msg_id="M-9")
     rec, out = run(events)
     assert out == []
-    # opening another thread after Create abandons the run; a reply there cannot complete it
+    # opening another thread after Create keeps the run, but a reply there cannot complete it
     events = script()
     events[-2:-2] = [ev("slack", "click", "Open thread M-9", 22000, x=5, y=5, msg_id="M-9")]
     rec, out = run(events)
-    assert out == []
+    assert out == [] and rec.stage == "created"
 
 
 def test_reply_with_partial_key_does_not_complete():
@@ -265,3 +265,68 @@ def test_live_sequence_with_reopen_still_completes():
                    ev("slack", "click", "Send reply", 26000, x=1000, y=660, msg_id="M-2")]
     _, out = run(events)
     assert len(out) == 1 and out[0].ticket == "SHOP-101"
+
+
+def test_other_thread_after_create_keeps_run():
+    events = script()
+    other = ev("slack", "click", "Open thread M-7", 22000, x=5, y=5, msg_id="M-7")
+    # misclick, then reply in the wrong thread: not completed, run kept
+    rec, out = run(events[:-2] + [other] + events[-2:])
+    assert out == [] and rec.stage == "created" and rec.restarts == 0
+    # ...then back to the original thread and reply there: completes with the original source
+    back = ev("slack", "click", "Open thread M-2", 23000, x=5, y=5, msg_id="M-2")
+    rec, out = run(events[:-2] + [other, back] + events[-2:])
+    assert len(out) == 1 and out[0].ticket == "SHOP-101" and out[0].source["msg_id"] == "M-2"
+    assert rec.restarts == 0
+
+
+def test_probe_cases_return_none():
+    form = [ev("slack", "click", "Open thread M-2", 0), ev("jira", "click", "Create issue", 100),
+            ev("jira", "type", "Summary", 200, "Bug"), ev("jira", "select", "Priority", 300, "P2")]
+    tail = lambda key, text, **kw: [ev("jira", "observe", f"Created {key}", 500),
+                                    ev("slack", "type", "Reply", 600, text, **kw),
+                                    ev("slack", "click", "Send reply", 700, **kw)]
+    _, out = run(form[:1] + tail("SHOP-9", "Filed SHOP-9"))  # receipt without Create
+    assert out == []
+    _, out = run(form + [ev("jira", "click", "Create", 400)] + tail("SHOP-10", "Filed SHOP-101"))
+    assert out == []
+    _, out = run(form + [ev("jira", "click", "Create", 400)] + tail("SHOP-11", "Filed SHOP-11", msg_id="M-7"))
+    assert out == []
+
+
+def test_reply_typed_before_receipt_counts_at_send():
+    events = script()
+    reply = next(e for e in events if e["target"] == "Reply" and e["type"] == "type")
+    events.remove(reply)
+    i = next(n for n, e in enumerate(events) if e["target"] == "Create")
+    events.insert(i, reply)  # typed while the form is still open, before the receipt
+    _, out = run(events)
+    assert len(out) == 1 and out[0].ticket == "SHOP-101" and out[0].reply == f"Filed SHOP-101: {URL}"
+    assert [s["target"] for s in out[0].steps][-2:] == ["Reply", "Send reply"]
+    # a pre-receipt reply without the key does not complete
+    events2 = [dict(e, value="hello") if e is reply else e for e in events]
+    _, out = run(events2)
+    assert out == []
+
+
+def test_recipe_file_wins_over_rollout(tmp_path):
+    rec, out = run(script())
+    store = RecipeStore([tmp_path])
+    r = out[0]
+    store.save(r, rec.last_rollout, tmp_path)
+    edited = Recipe.from_json(r.to_json())
+    edited.reply = "EDITED"
+    (tmp_path / f"{r.recipe_id}.recipe.json").write_text(edited.to_json(), encoding="utf-8")
+    (got,) = store.all()
+    assert got.reply == "EDITED"
+
+
+def test_provenance_validated():
+    for bad in ("test", "synthtic", "consented-human", ""):
+        with pytest.raises(ValueError):
+            Recorder(provenance=bad)
+        with pytest.raises(ValueError):
+            Recipe(recipe_id="x", provenance=bad)
+        with pytest.raises(ValueError):
+            Recipe.from_dict({"recipe_id": "x", "provenance": bad})
+    assert Recorder(provenance="synthetic") and Recorder(provenance="live")

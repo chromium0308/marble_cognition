@@ -3,7 +3,12 @@
 A demonstration starts when a Slack thread is opened ("Open thread M-n"), runs through the Jira form
 (Create issue, fields, Create, then an `observe` event "Created SHOP-n" from the runtime) and completes when
 "Send reply" is clicked in Slack after a Reply that contains the ticket key. Opening a different thread
-before the issue is created abandons the segment and starts a new one.
+before the issue is created abandons the segment and starts a new one; once the ticket exists the run is
+kept (a stray thread click does not lose it) and only a reply in the original thread completes it.
+
+Provenance: `Recorder(provenance=...)` accepts only "synthetic" or "live". Live runs are labelled
+`consented-human` in the rollouts because the demonstrator is a team member recording themselves on the
+fictional Northwind workspace; the output goes to the git-ignored `out/` directory.
 """
 from __future__ import annotations
 
@@ -82,6 +87,7 @@ class LiveEvent:
         return cls(app, t, typ, target.strip(), value, _num(raw.get("x")), _num(raw.get("y")), msg)
 
 
+PROVENANCES = ("synthetic", "live")
 _READ, _FILL, _CREATING, _CREATED = "reading", "filling", "creating", "created"
 
 
@@ -95,6 +101,7 @@ class _Segment:
         self.url = ""
         self.reply_text = ""
         self.reply_msg = ""  # thread the Reply text was typed in
+        self.reply_ev: LiveEvent | None = None  # Reply typed before the receipt, recorded at Send time
         self.thread = msg_id  # thread currently open in Slack
         self.create_idx = -1
 
@@ -104,6 +111,8 @@ class Recorder:
 
     def __init__(self, viewport: tuple[int, int] = (1280, 800), provenance: str = "live",
                  rollout_id: str | None = None):
+        if provenance not in PROVENANCES:
+            raise ValueError(f"provenance must be one of {PROVENANCES}, got {provenance!r}")
         self.viewport = viewport
         self.provenance = provenance
         self._fixed_id = rollout_id
@@ -181,6 +190,9 @@ class Recorder:
                 seg.thread = mid
                 self._record(seg, ev, "reply")
                 return
+            if seg.stage == _CREATED:  # ticket exists: keep the run, wait for the reply in the original thread
+                seg.thread = mid
+                return
             self.restarts += 1
             log.info("recorder: %s abandoned, restarting on %s", seg.msg_id, mid)
         seg = self._seg = _Segment(mid, ev.t_ms)
@@ -188,19 +200,27 @@ class Recorder:
         self._record(seg, ev, "read")
 
     def _slack(self, seg: _Segment, ev: LiveEvent, label: str) -> Recipe | None:
+        if ev.msg_id and (seg.stage == _CREATED or label in ("reply", "send reply")):
+            seg.thread = ev.msg_id  # the runtime says which thread this event happened in
+        in_thread = seg.thread.casefold() == seg.msg_id.casefold()
+        if ev.type == "type" and label == "reply":
+            if in_thread:
+                seg.reply_text, seg.reply_msg = ev.value or "", seg.thread
+                if seg.stage == _CREATED:
+                    self._record(seg, ev, "reply")
+                    seg.reply_ev = None
+                else:
+                    seg.reply_ev = ev  # typed before the receipt: kept, recorded when Send is clicked
+            return None
         if seg.stage != _CREATED:
             m = _COPY.match(" ".join(ev.target.split()))
             if ev.type == "click" and m and m.group(1).casefold() == seg.msg_id.casefold():
                 self._record(seg, ev, "read")
             return None
-        if ev.msg_id:  # the runtime says which thread this event happened in
-            seg.thread = ev.msg_id
-        in_thread = seg.thread.casefold() == seg.msg_id.casefold()
-        if ev.type == "type" and label == "reply":
-            if in_thread:
-                seg.reply_text, seg.reply_msg = ev.value or "", seg.thread
-                self._record(seg, ev, "reply")
-        elif ev.type == "click" and label == "send reply" and in_thread:
+        if ev.type == "click" and label == "send reply" and in_thread:
+            if seg.reply_ev is not None:
+                self._record(seg, seg.reply_ev, "reply")
+                seg.reply_ev = None
             self._record(seg, ev, "reply")
             text = seg.reply_text if seg.reply_msg.casefold() == seg.msg_id.casefold() else ""
             if _has_ref(text, seg.key) or _has_ref(text, seg.url):

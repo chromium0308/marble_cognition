@@ -10,6 +10,7 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 WORKFLOW_ID = "slack-bug-to-jira"
+PROVENANCES = ("synthetic", "live")
 FIELD_KEYS = ("summary", "steps", "component", "labels", "priority", "link")
 
 
@@ -25,6 +26,10 @@ class Recipe:
     steps: list[dict[str, Any]] = field(default_factory=list)
     duration_ms: int = 0
     version: int = 1
+
+    def __post_init__(self) -> None:
+        if self.provenance not in PROVENANCES:
+            raise ValueError(f"provenance must be one of {PROVENANCES}, got {self.provenance!r}")
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -78,13 +83,14 @@ class Recipe:
 
 
 class RecipeStore:
-    """Loads rollouts (`<id>.json`) and recipes (`<id>.recipe.json`) from directories."""
+    """Loads rollouts (`<id>.json`) and recipes (`<id>.recipe.json`) from directories; a recipe file wins."""
 
     def __init__(self, dirs: list[Path]):
         self.dirs = [Path(d) for d in dirs]
 
     def all(self) -> list[Recipe]:
         out: dict[str, Recipe] = {}
+        saved: set[str] = set()
         for d in self.dirs:
             if not d.is_dir():
                 continue
@@ -95,7 +101,12 @@ class RecipeStore:
                 except Exception as exc:  # bad file: skip, never crash the runtime
                     log.warning("ignoring %s: %s", path, exc)
                     continue
-                out.setdefault(r.recipe_id, r)
+                if path.name.endswith(".recipe.json"):  # a saved recipe wins over its rollout-derived twin
+                    if r.recipe_id not in saved:
+                        out[r.recipe_id] = r
+                        saved.add(r.recipe_id)
+                else:
+                    out.setdefault(r.recipe_id, r)
         return sorted(out.values(), key=lambda r: r.recipe_id)
 
     def save(self, recipe: Recipe, rollout: dict[str, Any] | None, dir: Path) -> list[Path]:
