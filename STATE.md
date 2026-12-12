@@ -24,3 +24,8 @@ updated: 2026-12-11 21:15 UTC   by: orchestrator (claude)
 - #27 fixes approved at c49438c. Integration still has an add/add conflict in lychee/__init__.py.
 - #24 at b6a0210 needs minor exact-quotation edits. #30 native check needs a Mac.
 - Next check-in: the 15-minute scheduled check.
+
+## Omen recorder and wiring checks
+- #29 f2fc07a passed. Latest head moved to 5a67165 before approval.
+- #31 5eb3bf1 passed offline end-to-end testing. Runtime still uses one confirmation for Jira and Slack.
+- Next check-in: the 15-minute scheduled check.
