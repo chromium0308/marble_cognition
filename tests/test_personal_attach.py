@@ -254,6 +254,9 @@ def test_quit_disconnects_and_leaves_chrome_and_its_tabs_open(port, tmp_path):
         assert chrome.alive()
         assert sorted(t["url"] for t in _targets(chrome.cdp)) == before  # no tab closed, none opened
         assert await page.evaluate("window.__marbleUndoArmed") is False  # the page's own Ctrl+Z again
+        await page.evaluate("window.__keys = []; document.addEventListener('keydown', e => __keys.push(e.code))")
+        await page.keyboard.press("Alt+KeyL")  # Marble's "do it now" key: the page's own again too
+        assert "KeyL" in await page.evaluate("window.__keys")
         await page.reload()
         assert await page.evaluate(HOOKS_JS) == ["undefined", False, False]  # nothing left behind
         await other.browser.close()

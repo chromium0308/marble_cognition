@@ -53,9 +53,9 @@ What changes when attached:
   **except sites in `deny_origins`** (see Privacy). A tab on a denied site gets nothing from Marble: no script, no
   listener, and nothing is written to `events.jsonl`, not even the address.
 - Everything else is the same as in Marble Chrome: secret fields are never stored or filled, Marble pauses before any
-  write and acts only on the site where it learned the routine, and Undo works the same.
+  write and acts only on the site where it learned the routine, and Undo and Option+L (Alt+L) work the same.
 - **Quit leaves Chrome open.** Quitting Marble (or closing its window) only disconnects: Chrome and every tab stay as they
-  were, and Ctrl+Z belongs to the page again. Quitting Chrome stops Marble.
+  were, and Ctrl+Z and Alt+L belong to the page again. Quitting Chrome stops Marble.
 - While Chrome runs with `--remote-debugging-port`, any program on this computer can control that Chrome, not just
   Marble. When you're done, quit Chrome and start it normally.
 

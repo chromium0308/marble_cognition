@@ -144,6 +144,7 @@ _GUARD = """(() => {
     }
     if (host && (host === e || host.endsWith("." + e))) return;
   }
+  window.__marbleDetached = false;
 __SCRIPT__
 })();"""
 
@@ -188,12 +189,12 @@ class PageHooks:
         return bool(origin) and not denied(origin, self.settings.deny_origins)
 
     async def release(self) -> None:
-        """Before disconnecting: no page keeps Ctrl+Z armed for a Marble that is gone."""
+        """Before disconnecting: pages get their own keys back (Ctrl+Z, Alt+L) from a Marble that is gone."""
         for page in list(self.hooked):
             if page.is_closed() or not self.watched(page):
                 continue  # nothing of Marble's runs on a denied page
             try:
-                await page.evaluate("window.__marbleUndoArmed = false")
+                await page.evaluate("window.__marbleUndoArmed = false; window.__marbleDetached = true")
             except Exception:
                 pass
 

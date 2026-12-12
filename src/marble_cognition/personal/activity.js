@@ -12,7 +12,7 @@
     if (now - (last[kind] || 0) > 100) { last[kind] = now; send(kind); }
   };
   addEventListener("keydown", (e) => {
-    if (!e.isTrusted || marbles(e)) return;
+    if (!e.isTrusted || marbles(e) || window.__marbleDetached) return; // detached: `marble --attach` quit
     if (window.__marbleUndoArmed && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") {
       e.preventDefault();
       e.stopImmediatePropagation();
