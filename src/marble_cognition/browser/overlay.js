@@ -44,7 +44,7 @@
   let host = null, root = null;
   const ui = {};
   let view = { mode: "silent", label: "", verb: "accept", question: "", reason: "", status: "", ok: true, undo: false };
-  let why = false, pending = null;
+  let why = false, pending = null, panel = false;
   const act = { last_key_ms: null, last_pointer_ms: null, editable: false };
 
   const inOverlay = (e) => !!host && e.composedPath().includes(host);
@@ -100,6 +100,12 @@
       send({ kind: "dismiss" });
       return;
     }
+    if ((e.key === "t" || e.key === "T") && plain && !editable) {
+      e.preventDefault();
+      panel = !panel;
+      paint();
+      return;
+    }
     if (e.key === "?" && plain && !editable) {
       e.preventDefault();
       toggleWhy();
@@ -125,6 +131,11 @@
     button:hover{background:#233e34;color:#fff}
     .why{margin-top:6px;font-size:13px;color:#486057;font-style:italic}
     .status{margin-top:6px;font-size:13px;font-weight:650}
+    .card[data-mode=act]{border-left-color:#3b5f3b}
+    .trust{margin-top:8px;font-size:13px;border-top:1px solid #adbcb0;padding-top:6px}
+    .trust .row{display:flex;gap:6px;align-items:baseline;margin:2px 0}
+    .trust .badge{font-weight:700;min-width:48px}.trust .meta{color:#486057}
+    .trust .reset{margin-top:4px;font-size:12px;padding:2px 8px}
     .status.ok{color:#3b5f3b}.status.err{color:#a3361b}`;
 
   function mount() {
@@ -139,8 +150,9 @@
           <button class="answer" type="button">Answer</button><button class="skip" type="button">Not now</button></div>
         <div class="why" hidden></div>
         <div class="status" role="status" hidden></div>
+        <div class="trust" hidden><div class="rows"></div><button class="reset" type="button">Reset trust</button></div>
       </div>`;
-    for (const k of ["card", "main", "text", "ask", "why", "status"]) ui[k] = root.querySelector("." + k);
+    for (const k of ["card", "main", "text", "ask", "why", "status", "trust", "rows"]) ui[k] = root.querySelector("." + k);
     ui.input = root.querySelector("input");
     // Never steal focus: clicks on the card's buttons leave focus where it was.
     ui.card.addEventListener("mousedown", (e) => { if (e.target !== ui.input) e.preventDefault(); });
@@ -151,6 +163,7 @@
       ui.input.blur();
       send({ kind: "answer", text });
     };
+    root.querySelector(".reset").addEventListener("click", () => send({ kind: "reset_trust" }));
     root.querySelector(".answer").addEventListener("click", submit);
     root.querySelector(".skip").addEventListener("click", () => { ui.input.value = ""; send({ kind: "dismiss" }); });
     ui.input.addEventListener("keydown", (e) => {
@@ -170,6 +183,7 @@
     ui.text.textContent =
       m === "offer" ? `${view.label} · Tab to ${view.verb || "accept"} · Esc to dismiss · ? why` :
       m === "hint" ? view.label || view.reason :
+      m === "act" ? `Doing: ${view.label} · Ctrl+Z to undo` :
       m === "ask" ? view.question : "";
     ui.main.hidden = m === "silent";
     ui.ask.hidden = m !== "ask";
@@ -180,7 +194,21 @@
     ui.status.textContent = view.status || "";
     ui.status.className = "status " + (view.ok ? "ok" : "err");
     ui.status.hidden = !view.status;
-    ui.card.hidden = m === "silent" && !why && !view.status;
+    ui.trust.hidden = !panel;
+    ui.rows.textContent = "";
+    for (const r of panel ? view.trust || [] : []) {
+      const row = document.createElement("div");
+      row.className = "row";
+      for (const [cls, txt] of [["badge", r.badge], ["say", r.say], ["meta", `${r.progress}${r.recent ? " · " + r.recent : ""}`]]) {
+        const el = document.createElement("span");
+        el.className = cls;
+        el.textContent = txt || "";
+        row.appendChild(el);
+      }
+      ui.rows.appendChild(row);
+    }
+    if (panel && !(view.trust || []).length) ui.rows.textContent = "No rules have earned or lost trust yet.";
+    ui.card.hidden = m === "silent" && !why && !view.status && !panel;
   }
 
   function toggleWhy() {
@@ -206,6 +234,7 @@
     state() {
       return {
         mode: view.mode, visible: visible(), text: ui.text ? ui.text.textContent : "",
+        trust: ui.trust && !ui.trust.hidden ? ui.rows.textContent : "",
         why: ui.why && !ui.why.hidden ? ui.why.textContent : "", status: ui.status && !ui.status.hidden ? ui.status.textContent : "",
       };
     },

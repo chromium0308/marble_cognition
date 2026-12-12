@@ -10,7 +10,8 @@ from typing import Any, Callable
 
 from ..models import (Action, Activity, CaseFacts, Decider, Mode, Nudge, Phase, Policy, Proposal, Tracker,
                       TrackerState, UIEvent)
-from .answers import answer_to_action
+from ..trust import DO as RUNG_DO, OFFER as RUNG_OFFER, TrustLedger, rule_key
+from .answers import answer_to_action, is_confirmation
 from .desks import OUT, WORKFLOW, Desk, extract_facts, facts_from_dom, read_page, saved_result
 from .executor import KEEPS_SAVED, PURCHASE_NO_UNDO, WRITES, Result, execute, restorable, snapshot, undo
 from .overlay import install, normalise_event, render
@@ -25,6 +26,7 @@ UNDO_HINT = "Ctrl+Z to undo (5 s)"
 DECIDER_WAIT_S = 0.05  # a fast decider (the rules) answers within the same tick
 DECIDER_TIMEOUT_S = 3.0  # a slow one (LLM second opinion) gets this long; then the rules answer instead
 _CACHE_SIZE = 64
+_SAY = {"draft_reminder": "Draft a reminder", "schedule_follow_up": "Schedule a follow-up", "route": "Route to"}
 _RESET = "reset practice desk"
 _REVEALS = {"check budget": "budget", "inspect vendors": "vendors"}  # purchase desk: click -> panel it opens
 
@@ -92,12 +94,16 @@ def _now_ms() -> int:
 
 class DeskRuntime:
     def __init__(self, page, desk: Desk, tracker: Tracker | None = None, decider: Decider | None = None,
-                 policy: Policy | None = None, out_dir: Path = OUT, log: Callable[[str], None] = print):
+                 policy: Policy | None = None, out_dir: Path = OUT, log: Callable[[str], None] = print,
+                 trust: TrustLedger | None = None, user_id: str = "default"):
         if tracker is None or decider is None or policy is None:
             t, d, p = default_parts(desk)
             tracker, decider, policy = tracker or t, decider or d, policy or p
         self.page, self.desk, self.tracker, self.decider, self.policy = page, desk, tracker, decider, policy
         self.out_dir, self.log = out_dir, log
+        self.trust, self.user_id = trust, user_id  # trust ladder (L7): None = off, every rule offers as in policy v1
+        self._pending: tuple[str, str, int] | None = None  # accepted write awaiting its clean-outcome verdict: key, case, ms
+        self._act_tried: set[str] = set()  # action labels the Do rung already tried on this case (never retry a failure)
         self.typing_quiet_ms, self.max_dismissals = quiet_limits(policy)
         self.inbox: list[dict] = []
         self.events: list[UIEvent] = []  # the person's events, as seen
@@ -182,6 +188,10 @@ class DeskRuntime:
             self.answer(str(msg.get("text", "")))
         elif kind == "undo":
             self.undo()
+        elif kind == "reset_trust" and self.trust is not None:
+            self.trust.reset(self.user_id)
+            self._pending = None
+            self.log("[trust] reset")
         elif kind == "hello":
             self._view = None  # fresh page (reload): repaint
             self._forget_desk()  # a reload starts the desk over
@@ -216,6 +226,7 @@ class DeskRuntime:
             self.counts["dismissals_case"] = 0
             self._override, self._dismissed, self._done, self._reasked = None, set(), set(), False
             self._revealed = set()
+            self._act_tried = set()
             self.last_key_ms = None  # "no keystroke yet in this case"
 
     # --- one decision ---------------------------------------------------------------------------------------------
@@ -253,7 +264,10 @@ class DeskRuntime:
             dismissals_this_case=self.counts["dismissals_case"],
             dismissals_total=self.counts["dismissals"],
             accepts_total=self.counts["accepts"],
+            user_id=self.user_id,
         )
+        self._note_rule(proposal)
+        self._settle_trust(now, unsaved)
         nudge = self.policy.decide(state, activity, proposal)
         if case_done and unsaved:
             nudge = Nudge(Mode.SILENT, f"Quiet: unsaved edit in {facts.case_id}", None)
@@ -266,6 +280,7 @@ class DeskRuntime:
             nudge = Nudge(Mode.SILENT, f"Already done on this case: {label}", nudge.proposal)
         elif label and label in self._dismissed and nudge.mode in (Mode.OFFER, Mode.HINT):
             nudge = Nudge(Mode.SILENT, f"You dismissed '{label}', so I'll wait for your next step", nudge.proposal)
+        nudge = self._check_undo_path(nudge)
         self.nudge = nudge
         if self._status and now > self._status[2]:
             self._status = None
@@ -274,6 +289,59 @@ class DeskRuntime:
             if self._status and UNDO_HINT in self._status[0]:
                 self._status = None  # never advertise an undo that no longer works
         self._push(nudge)
+        if nudge.mode is Mode.ACT and nudge.proposal and nudge.proposal.action and facts is not None \
+                and nudge.proposal.action.label not in self._act_tried:
+            self._act_tried.add(nudge.proposal.action.label)
+            self.execute(nudge.proposal.action, facts.case_id, rule=self._key(nudge.proposal))
+
+    # --- trust ladder (L7) -----------------------------------------------------------------------------------------
+    def _key(self, proposal: Proposal | None) -> str | None:
+        if self.trust is None or proposal is None or proposal.action is None or proposal.action.kind == "open_case":
+            return None
+        return rule_key(proposal, self.facts.workflow_id if self.facts else WORKFLOW[self.desk])
+
+    def _note_rule(self, proposal: Proposal | None) -> None:
+        """Tell the ledger what this rule is. A purchase route can't be undone on the desk, so that rule never reaches Do
+        ("nothing reaches Do without an undo path"); the ledger caps it at Offer."""
+        key = self._key(proposal)
+        if key is None:
+            return
+        a = proposal.action
+        say = None if proposal.rule_id else " ".join(p for p in (_SAY.get(a.kind), a.params.get("queue")) if p) or None
+        self.trust.configure(self.user_id, key, never_auto=True if (self.desk == "purchase" and a.kind == "route") else None,
+                             say=say)
+
+    def _check_undo_path(self, nudge: Nudge) -> Nudge:
+        """The Do rung only acts where Ctrl+Z can truly put the case back; otherwise the rule just offers."""
+        if nudge.mode is not Mode.ACT or nudge.proposal is None or nudge.proposal.action is None:
+            return nudge
+        action = nudge.proposal.action
+        try:
+            prior = snapshot(self.page, self.desk)
+        except Exception:
+            prior = None
+        if restorable(self.desk, action, prior):
+            return nudge
+        return Nudge(Mode.OFFER, f"Offering: {action.label}. This rule has earned Do, but there is no undo path on this "
+                                 "case, so I'm asking first", nudge.proposal)
+
+    def _outcome(self, key: str | None, outcome: str, case_id: str, verified: bool = True) -> None:
+        if self.trust is not None and key is not None:
+            s = self.trust.record(self.user_id, key, outcome, case_id, verified)
+            self.log(f"[trust] {key}: {outcome} -> {s.rung_name} ({s.progress(self.trust.promote_streak)})")
+
+    def _settle_trust(self, now: int, unsaved: bool) -> None:
+        """An accepted write counts as clean only once the undo window has passed untouched and unedited."""
+        p = self._pending
+        if p is None:
+            return
+        key, case, deadline = p
+        if unsaved and self.facts is not None and self.facts.case_id == case:
+            self._pending = None
+            self._outcome(key, "edit", case)
+        elif now >= deadline:
+            self._pending = None
+            self._outcome(key, "accept", case)
 
     def _unsaved_edit(self, facts: CaseFacts | None, saved: str | None, raw: dict) -> bool:
         """True if a saved invoice case's draft/date field now differs from what was there when it was saved."""
@@ -369,10 +437,22 @@ class DeskRuntime:
             "status": self._status[0] if self._status else "",
             "ok": self._status[1] if self._status else True,
             "undo": self._undo is not None,
+            "trust": self._trust_rows(),
         }
         if view != self._view:
             self._view = view
             render(self.page, view)
+
+    def _trust_rows(self) -> list[dict]:
+        if self.trust is None:
+            return []
+        rows = []
+        for s in sorted(self.trust.standings(self.user_id), key=lambda x: x.key):
+            recent = " ".join({"accept": "+", "dismiss": "x", "edit": "~", "undo": "<", "unverified": "?"}.get(h["outcome"], "")
+                              for h in s.history[-5:])
+            rows.append({"say": s.say or s.key, "badge": s.rung_name, "progress": s.progress(self.trust.promote_streak),
+                         "recent": recent})
+        return rows
 
     def _flash(self, text: str, ok: bool = True, ms: int = STATUS_MS) -> None:
         self._status = (text, ok, _now_ms() + ms)
@@ -389,9 +469,10 @@ class DeskRuntime:
         if self.facts is None:
             return
         self.counts["accepts"] += 1
-        self.execute(n.proposal.action, self.facts.case_id)
+        self.execute(n.proposal.action, self.facts.case_id,
+                     rule=None if self._override is not None else self._key(n.proposal))
 
-    def execute(self, action: Action, case_id: str) -> Result:
+    def execute(self, action: Action, case_id: str, rule: str | None = None) -> Result:
         self._flash(f"Working: {action.label}…")
         self._push(self.nudge or Nudge(Mode.SILENT, "working"))
         prior = None
@@ -425,8 +506,22 @@ class DeskRuntime:
             self._screenshot(f"{self.desk}-{case_id}-done.png")
         else:
             self._flash(f"Not done: {result.message}", ok=False)
+        if rule is not None and action.kind != "open_case":
+            self._flush_pending()
+            if not result.ok:
+                self._outcome(rule, "accept", case_id, verified=False)  # the receipt never showed: counts for nothing
+            elif self._undo is not None:
+                self._pending = (rule, case_id, self._undo[3])  # clean only if the 5 s window passes untouched
+            else:
+                self._outcome(rule, "accept", case_id)  # no undo path was offered: nothing left to wait for
         self.tick()
         return result
+
+    def _flush_pending(self) -> None:
+        if self._pending is not None:
+            key, case, _ = self._pending
+            self._pending = None
+            self._outcome(key, "accept", case)
 
     def undo(self) -> Result | None:
         """Ctrl+Z within UNDO_MS of an executed action: restore what was there before, where the desk allows it."""
@@ -440,6 +535,9 @@ class DeskRuntime:
         self._push(self.nudge or Nudge(Mode.SILENT, "undoing"))
         result = undo(self.page, self.desk, action, case_id, prior)
         self.log(f"[undo] {case_id}: {action.label} -> {'OK' if result.ok else 'FAILED'}: {result.message}")
+        if self._pending is not None and self._pending[1] == case_id:
+            self._outcome(self._pending[0], "undo", case_id)  # taken back inside the window: not a clean outcome
+            self._pending = None
         if result.ok:
             self._done.discard(action.label)
             self._dismissed.add(action.label)  # they just took it back: don't offer it straight away again
@@ -453,6 +551,8 @@ class DeskRuntime:
         self.counts["dismissals_case"] += 1
         self.counts["dismissals"] += 1
         n = self.nudge
+        if self._override is None and n is not None and n.mode in (Mode.OFFER, Mode.ASK):
+            self._outcome(self._key(n.proposal), "dismiss", self.facts.case_id if self.facts else "")
         if self._override is not None and self._override.mode is Mode.OFFER:
             self._dismissed.add(self._override.proposal.action.label)  # Esc on the answer's offer: drop it
             self._override = None
@@ -466,6 +566,14 @@ class DeskRuntime:
         if self.facts is None or not text.strip():
             return
         case = self.facts.case_id
+        n = self.nudge
+        if is_confirmation(text) and self._override is None and n is not None and n.mode is Mode.ASK \
+                and n.proposal is not None and n.proposal.action is not None:
+            # "Yes" to a rung-0 question about a concrete action: the person approved it, so carry it out (and count it).
+            self.log(f"[answer] {case}: {text!r} -> yes to '{n.proposal.action.label}'")
+            self.counts["accepts"] += 1
+            self.execute(n.proposal.action, case, rule=self._key(n.proposal))
+            return
         action = answer_to_action(text, self.facts, self._proposal)
         if action is None and not self._reasked:  # none or several readings: ask once more, never guess
             self._reasked = True

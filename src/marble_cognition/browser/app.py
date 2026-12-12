@@ -2,6 +2,7 @@
 
     uv run marble-demo                         # invoice desk, headed, until the window closes
     uv run marble-demo --desk purchase --case P-104
+    uv run marble-demo --trust                 # per-rule trust ladder (Ask / Offer / Do); press T for the trust panel
     uv run marble-demo --smoke                 # headless scripted check of both desks, exit 0/1
 """
 from __future__ import annotations
@@ -135,16 +136,26 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--desk", choices=["invoice", "purchase"], default="invoice")
     ap.add_argument("--case", default="P-104", help="purchase case id (P-101..P-104)")
     ap.add_argument("--smoke", action="store_true", help="headless scripted check of both desks; exit 0/1")
+    ap.add_argument("--trust", action="store_true", help="trust ladder: rules earn Offer then Do from your feedback")
+    ap.add_argument("--trust-file", type=Path, default=None, help="where trust is kept (default data/learned/trust.json)")
+    ap.add_argument("--user", default="default", help="whose trust this is (fictional demo users only)")
     ap.add_argument("--out", type=Path, default=OUT, help="screenshots go here")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):  # Windows consoles can't print "→"/"·" in cp1252
         sys.stdout.reconfigure(errors="replace")
     if args.smoke:
         return smoke(args.out)
+    parts = {}
+    if args.trust:
+        from ..policy import QuietPolicy
+        from ..trust import DEFAULT_PATH, TrustLedger
+
+        ledger = TrustLedger(args.trust_file or DEFAULT_PATH)
+        parts = {"trust": ledger, "user_id": args.user, "policy": QuietPolicy(trust=ledger)}
     with sync_playwright() as pw:
         browser = _launch(pw, headless=False)
         try:
-            rt = open_desk(browser, args.desk, args.case if args.desk == "purchase" else None, out=args.out)
+            rt = open_desk(browser, args.desk, args.case if args.desk == "purchase" else None, out=args.out, **parts)
             print(f"Marble overlay on the {args.desk} desk. Tab accepts, Esc dismisses, ? shows why. "
                   "Close the window to quit.")
             rt.run()
