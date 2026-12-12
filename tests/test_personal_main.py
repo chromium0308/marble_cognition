@@ -1,0 +1,156 @@
+"""Lychee's "main" (docs/NORTH_STAR.md): everything the person did (their own completed episodes, as captured) plus the
+pull requests they merged and kept, in time order. Reverted or closed pull requests never appear. Each entry is a short
+summary (site, routine or step names, time): never a typed value, never anything secret.
+
+Pre-registered before the code (claude/main-is-your-work): own episode in main; merged PR in main; reverted / closed
+PR not; no values or secrets stored; the cap holds; time order; forget everything clears it; old main.json still reads.
+"""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from marble_cognition.personal import brain
+from marble_cognition.personal.contracts import Episode, PageEvent, Target
+from test_personal_app import ORIGIN, Harness, routine
+
+TYPED = "Quarterly numbers for ACME, do not share"
+SECRET = "hunter2-correct-horse"
+
+
+@pytest.fixture(autouse=True)
+def no_llm(monkeypatch):
+    monkeypatch.setenv("MARBLE_LLM_OFF", "1")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+
+def episode(ep_id, start, tab="t9", origin=ORIGIN, names=("Labels", "Filter")):
+    evs = [PageEvent(ts=start, tab_id=tab, url=f"{origin}/issues", origin=origin, kind="navigate")]
+    for i, n in enumerate(names):
+        kind = "input" if n == "Filter" else "click"
+        evs.append(PageEvent(ts=start + 1 + i, tab_id=tab, url=f"{origin}/issues", origin=origin, kind=kind,
+                             target=Target(role="textbox" if kind == "input" else "button", name=n),
+                             value_class="text" if kind == "input" else None, value=TYPED if kind == "input" else None))
+    return Episode(id=ep_id, tab_id=tab, origin=origin, started=start, ended=evs[-1].ts, events=evs)
+
+
+def relearn(h):
+    h.run(h.marble.relearn())
+
+
+def merged_pr(h, episode_id="ep1"):
+    h.pause_after_event(episode=episode_id)
+    h.say("accept")
+    h.tick(after=6)  # past the Revert window: kept
+
+
+def test_your_own_completed_episode_is_in_main(tmp_path):
+    h = Harness(tmp_path, routines=[])
+    h.store.all = [episode("ep-a", h.clock.t - 600)]
+    relearn(h)
+    assert [(m["who"], m["text"]) for m in h.marble._main] == [("you", "github.test: Labels → Filter")]
+    assert h.marble._main[0]["at"] == pytest.approx(h.clock.t - 598)
+    relearn(h)  # learning again does not add it twice
+    assert len(h.marble._main) == 1
+
+
+def test_an_episode_that_a_routine_was_learned_from_is_named_by_the_routine(tmp_path):
+    r = routine().model_copy(update={"evidence": ["ep-a"]})
+    h = Harness(tmp_path, routines=[r])
+    h.store.all = [episode("ep-a", h.clock.t - 600)]
+    relearn(h)
+    assert h.marble._main[-1]["text"] == "github.test: Label new issues 'triage'"
+
+
+def test_the_episode_still_going_on_is_not_in_main_yet(tmp_path):
+    h = Harness(tmp_path, routines=[])
+    h.store.all = [episode("ep-live", h.clock.t - 5)]
+    relearn(h)
+    assert h.marble._main == []
+    h.store.all.append(episode("ep-next", h.clock.t - 2, origin="https://linear.test"))  # moved on in that tab
+    relearn(h)
+    assert [m["text"] for m in h.marble._main] == ["github.test: Labels → Filter"]
+
+
+def test_merged_pull_request_is_in_main_labelled(tmp_path):
+    h = Harness(tmp_path)
+    merged_pr(h)
+    assert [(m["who"], m["text"]) for m in h.marble._main] == [("pr", "Label new issues 'triage'")]
+    h.say("learned")
+    assert h.window.state["main"][0]["who"] == "Lychee PR, merged"
+
+
+def test_reverted_pull_request_never_appears(tmp_path):
+    h = Harness(tmp_path)
+    h.pause_after_event()
+    h.say("accept")
+    h.say("undo")
+    h.tick(after=6)
+    assert h.marble._main == []
+
+
+def test_closed_pull_request_never_appears(tmp_path):
+    h = Harness(tmp_path)
+    h.pause_after_event()
+    h.say("dismiss")
+    h.tick(after=6)
+    assert h.marble._main == []
+
+
+def test_main_is_in_time_order_with_both_kinds_and_shown_newest_first(tmp_path):
+    h = Harness(tmp_path)
+    h.store.all = [episode("ep-a", h.clock.t - 600)]
+    relearn(h)
+    merged_pr(h)
+    h.store.all.append(episode("ep-b", h.clock.t - 300, tab="t8", names=("Close issue",)))  # older than the PR
+    relearn(h)
+    assert [m["who"] for m in h.marble._main] == ["you", "you", "pr"]
+    assert [m["at"] for m in h.marble._main] == sorted(m["at"] for m in h.marble._main)
+    h.say("learned")
+    shown = h.window.state["main"]
+    assert [m["who"] for m in shown] == ["Lychee PR, merged", "you", "you"]
+    assert shown[1]["text"] == "github.test: Close issue"
+    assert all(set(m) == {"who", "text", "tokens"} for m in shown)
+
+
+def test_no_typed_values_or_secrets_are_stored(tmp_path):
+    h = Harness(tmp_path, routines=[])
+    ep = episode("ep-a", h.clock.t - 600)
+    ep.events.append(PageEvent(ts=ep.ended + 1, tab_id="t9", url=f"{ORIGIN}/login", origin=ORIGIN, kind="input",
+                               target=Target(role="textbox", name="Password"), value_class="secret", value=None))
+    ep.events.append(PageEvent(ts=ep.ended + 2, tab_id="t9", url=f"{ORIGIN}/login", origin=ORIGIN, kind="input",
+                               target=Target(role="textbox", name=SECRET), value_class="text", value=SECRET))
+    h.store.all = [ep]
+    relearn(h)
+    raw = (tmp_path / "main.json").read_text(encoding="utf-8")
+    assert TYPED not in raw and "Password" not in raw and "hunter2" not in raw
+    entry = json.loads(raw)[0]
+    assert set(entry) <= {"who", "id", "text", "tokens", "at"}
+    assert entry["text"] == "github.test: Labels → Filter"
+
+
+def test_the_cap_holds(tmp_path):
+    h = Harness(tmp_path, routines=[])
+    h.store.all = [episode(f"ep-{i:03d}", h.clock.t - 10_000 + 100 * i, tab=f"t{i}") for i in range(70)]
+    relearn(h)
+    assert len(h.marble._main) == brain.MAIN_MAX == 50
+    assert h.marble._main[-1]["id"] == "ep-069" and h.marble._main[0]["id"] == "ep-020"
+    assert len(json.loads((tmp_path / "main.json").read_text())) == 50
+    relearn(h)  # the 20 dropped ones do not come back
+    assert len(h.marble._main) == 50 and h.marble._main[0]["id"] == "ep-020"
+
+
+def test_forget_everything_empties_main(tmp_path):
+    h = Harness(tmp_path, routines=[])
+    h.store.all = [episode("ep-a", h.clock.t - 600)]
+    relearn(h)
+    h.say("forget_all_confirm")
+    assert h.marble._main == [] and not (tmp_path / "main.json").exists()
+
+
+def test_an_old_main_json_reads_as_merged_pull_requests(tmp_path):
+    (tmp_path / "main.json").write_text(json.dumps([{"text": "Triage new issues", "tokens": "0 tokens", "at": 5.0}]))
+    h = Harness(tmp_path, routines=[])
+    h.say("learned")
+    assert h.window.state["main"] == [{"who": "Lychee PR, merged", "text": "Triage new issues", "tokens": "0 tokens"}]
