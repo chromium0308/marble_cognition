@@ -53,3 +53,4 @@
 2026-12-12 20:35 UTC | claude builder linear-demo | owner-requested demo: Slack DM → Linear issue (leash), seed, rehearsal, runbook | claude/linear-leash-demo | CLAIMED
 2026-12-12 20:24 UTC | claude builder (personal rehearsal) | rehearse Marble Personal demo headless from origin/main; fix demo-breaking bugs only | claude/personal-rehearsal-fixes | CLAIMED
 2026-12-12 20:48 UTC | claude builder (personal rehearsal) | rehearse Marble Personal demo headless from origin/main; fix demo-breaking bugs only | claude/personal-rehearsal-fixes | DONE PR #89: 4 fixes (brain.py relearn on tab switch + re-check after relearn, app.py no-GUI message, act.py secret-labelled editor refused); 955→960 passed, 4 skipped; awaiting backtest
+2026-12-12 20:55 UTC | claude builder linear-demo | owner-requested demo: Slack DM → Linear issue (leash); rehearsal 14/14 + fallback 10/10, 235 personal tests | claude/linear-leash-demo | DONE PR #90 (Daksh decides)
