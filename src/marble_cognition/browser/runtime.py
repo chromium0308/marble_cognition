@@ -109,6 +109,7 @@ class DeskRuntime:
         self._timing = timing  # a fixed override (tests); otherwise "away" is read from the person's profile: see `timing`
         self.guardrail = guardrail  # may only turn a planned action into a question (gaps.plan_gap)
         self._hidden = False  # the tab is hidden (visibilitychange)
+        self._blurred = False  # the window lost focus (blur): another window or app is in front
         self._gap: dict | None = None  # the person is away / has a review card pending: see _gap_step
         self._taught: dict[str, dict] = {}  # case id -> the habit outcome recorded (final None: waiting for their own Save)
         self._save_clicked = False  # a Save click since the last tick: the field now holds what they ended with
@@ -319,6 +320,8 @@ class DeskRuntime:
             self.tick()
         elif kind == "visibility":
             self._hidden = bool(msg.get("hidden"))
+        elif kind == "focus":
+            self._blurred = not bool(msg.get("focused", True))
         elif kind == "review":
             self.review(str(msg.get("choice", "")))
         elif kind == "reset_trust" and self.trust is not None:
@@ -328,7 +331,7 @@ class DeskRuntime:
         elif kind == "hello":
             self._view = None  # fresh page (reload): repaint
             self._drop_gap()
-            self._hidden = False
+            self._hidden = self._blurred = False
             self._forget_desk()  # a reload starts the desk over
             if self.teach is not None:
                 self.teach.on_hello()
@@ -518,6 +521,11 @@ class DeskRuntime:
         return values != seen[1]
 
     # --- fill in the gaps (docs/LEARN_THE_RULE.md 5.8 section 6, simple form) -----------------------------------------------
+    @property
+    def _away_signal(self) -> bool:
+        """The tab is hidden or the window lost focus: the person is looking at something else."""
+        return self._hidden or self._blurred
+
     def _drop_gap(self) -> None:
         """Forget the pending review: close its hidden branch page and let the tracker leave PAUSED."""
         g, self._gap = self._gap, None
@@ -553,12 +561,12 @@ class DeskRuntime:
                 return state, None
             pre = replace(state, history=list(state.history))
             away = getattr(self.tracker, "away", None)
-            reason = (away(a, self._hidden, self.timing, self._active_since) if callable(away)
-                      else gaps.walked_off(state, a, self._hidden, self.timing, self._active_since))
+            reason = (away(a, self._away_signal, self.timing, self._active_since) if callable(away)
+                      else gaps.walked_off(state, a, self._away_signal, self.timing, self._active_since))
             if reason is None:
                 return state, None
             g = self._gap = {"reason": reason, "case": facts.case_id, "since": a.now_ms, "pre": pre,
-                             "by_tab": self._hidden, "card": None, "returned": False, "branch": None}
+                             "by_tab": self._away_signal, "card": None, "returned": False, "branch": None}
             self.log(f"[gaps] {facts.case_id}: {reason}; carrying on a hidden copy, the desk is not touched")
         paused = replace(state, phase=Phase.PAUSED)
         if g["card"] is None and facts is not None:
@@ -581,7 +589,7 @@ class DeskRuntime:
                              f"{'' if g['card'].kind == 'ready' else '; draft: ' + (g['card'].question or '')}")
         if not g["returned"]:
             newest = max(self.last_key_ms or 0, self.last_pointer_ms or 0)
-            if (not self._hidden) and (g["by_tab"] or newest > g["since"]):
+            if (not self._away_signal) and (g["by_tab"] or newest > g["since"]):
                 g["returned"], self._active_since = True, a.now_ms
         card = g["card"]
         if not g["returned"] or card is None:

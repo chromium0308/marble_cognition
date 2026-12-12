@@ -33,16 +33,21 @@ REMINDER_KEY = "invoice-follow-up:draft_reminder"
 
 
 @pytest.fixture(scope="module")
-def browser():
+def pw():
     from playwright.sync_api import sync_playwright
 
-    with sync_playwright() as pw:
-        try:
-            b = pw.chromium.launch(channel="chrome", headless=True)
-        except Exception as e:
-            pytest.skip(f"Chrome can't launch: {e}")
-        yield b
-        b.close()
+    with sync_playwright() as p:
+        yield p
+
+
+@pytest.fixture(scope="module")
+def browser(pw):
+    try:
+        b = pw.chromium.launch(channel="chrome", headless=True)
+    except Exception as e:
+        pytest.skip(f"Chrome can't launch: {e}")
+    yield b
+    b.close()
 
 
 @pytest.fixture
@@ -172,7 +177,7 @@ def test_while_away_main_has_zero_writes_and_the_branch_holds_the_planned_receip
     away(rt)
     assert desk_dom(rt.page) == main0 and not rt.results  # zero writes while away
     branch = rt._gap["branch"]
-    assert branch is not None and branch.page is not rt.page and len(rt.page.context.pages) == 2
+    assert branch is not None and branch.page.context is not rt.page.context and len(rt.page.context.pages) == 1
     card = rt._gap["card"]
     assert card.kind == "ready" and card.action.kind == "schedule_follow_up"
     # the branch really did the work, on its own copy
@@ -196,11 +201,12 @@ def test_merge_gives_the_receipt_the_persons_own_rules_give_and_feeds_the_ledger
     read_reply(rt)
     away(rt)
     planned = rt._gap["branch"].receipt
+    branch_page = rt._gap["branch"].page
     back(rt)
     rt.page.locator("marble-overlay").get_by_role("button", name="Merge").click()
     assert rt.run(until=lambda: bool(rt.results), timeout_s=5)
     assert rt.results[-1][1].ok and status(rt.page) == f"Status: {planned}"
-    assert rt._gap is None and len(rt.page.context.pages) == 1  # the branch is gone
+    assert rt._gap is None and branch_page.is_closed()  # the branch is gone
     assert standing(L, "alex", "personal:vague_week_monday") == (1, 1) or standing(L, "alex", FOLLOW_KEY) == (1, 1)
     # control: the same person accepting their own offer on the same case gets the same receipt
     ctl, _, _ = rig("alex", trust=False)
@@ -229,11 +235,12 @@ def test_close_leaves_the_desk_byte_for_byte_and_feeds_only_this_persons_ledger(
     read_reply(rt)
     main0 = desk_dom(rt.page)
     away(rt)
+    branch_page = rt._gap["branch"].page
     back(rt)
     rt.page.locator("marble-overlay").get_by_role("button", name="Close").click()
     assert rt.run(until=lambda: rt._gap is None, timeout_s=5)
     assert desk_dom(rt.page) == main0 and not rt.results  # field diff = 0
-    assert len(rt.page.context.pages) == 1
+    assert branch_page.is_closed()
     outcomes = [h["outcome"] for s in L.standings("alex") for h in s.history]
     assert outcomes == ["dismiss"] and L.standings("sam") == []
 
@@ -309,3 +316,82 @@ def test_a_learned_habit_fills_the_branch_and_check_out_plus_own_save_teaches_th
     assert last(rt.profile) == "Cheers,\nSam" and last(store.load("sam")) == "Cheers,\nSam"
     assert [h["outcome"] for s in L.standings("sam") for h in s.history] == ["edit"]
     assert L.standings("alex") == []
+
+
+# --- the person's view is never disturbed while the branch is built ---------------------------------------------------
+def view_state(rt):
+    ctx = rt.page.context
+    return rt.page.evaluate("() => [document.visibilityState, document.hasFocus()]"), ctx.pages.index(rt.page), len(ctx.pages)
+
+
+def test_building_the_branch_changes_neither_visibility_focus_nor_the_active_page(rig, monkeypatch):
+    import marble_cognition.browser.runtime as R
+
+    rt, store, L = rig("alex")
+    read_reply(rt)
+    rt.page.bring_to_front()
+    before = view_state(rt)
+    assert before[0][0] == "visible"
+    # an idle walk-off (no tab or focus signal at all): the plan is built while the tab stays exactly as it was
+    real = R._now_ms
+    monkeypatch.setattr(R, "_now_ms", lambda: real() + 120_000)
+    rt.tick()
+    assert rt.run(until=lambda: rt._gap is not None and rt._gap["card"] is not None, timeout_s=5)
+    assert rt._gap["card"].kind == "ready" and rt._gap["branch"].page.context is not rt.page.context
+    assert view_state(rt) == before  # same visibilityState, same hasFocus, same page index, no extra tab
+
+
+def test_a_blur_alone_is_a_walk_off_and_focus_back_is_a_return(rig):
+    rt, store, L = rig("alex")
+    read_reply(rt)
+    main0 = desk_dom(rt.page)
+    rt.page.evaluate("() => window.dispatchEvent(new Event('blur'))")  # the window lost focus
+    assert rt.run(until=lambda: rt._gap is not None and rt._gap["card"] is not None, timeout_s=5)
+    assert desk_dom(rt.page) == main0 and rt.mode == "silent"
+    rt.page.evaluate("() => window.dispatchEvent(new Event('focus'))")
+    assert rt.run(until=lambda: rt.mode == "review", timeout_s=5)
+    assert desk_dom(rt.page) == main0
+
+
+# --- a real switch-away in a headed window (skips cleanly with no display) ----------------------------------------------
+def _headed_possible() -> bool:
+    import os
+    import sys
+
+    return sys.platform in ("darwin", "win32") or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
+@pytest.mark.skipif(not _headed_possible(), reason="no display: a headed window can't open here")
+def test_headed_really_switching_away_triggers_the_gap_and_the_card_on_return(pw, tmp_path, capsys):
+    if True:
+        try:
+            b = pw.chromium.launch(channel="chrome", headless=False)
+        except Exception as e:
+            pytest.skip(f"headed Chrome can't launch: {e}")
+        try:
+            store = ProfileStore(tmp_path / "profiles")
+            seed(store)
+            rt = open_desk(b, "invoice", out=tmp_path, log=lambda *_: None, user_id="alex", store=store, learn_seeded=False)
+            read_reply(rt, "INV-204 · Fern Workshop")
+            main0 = desk_dom(rt.page)
+            # a real switch: another tab comes to the front and takes focus from the desk. Playwright fakes "focused" for
+            # every page by default (which hid Omen's switch), so turn that emulation off for the desk's own page.
+            rt.page.context.new_cdp_session(rt.page).send("Emulation.setFocusEmulationEnabled", {"enabled": False})
+            other = rt.page.context.new_page()
+            other.goto("about:blank")
+            other.bring_to_front()
+            seen = rt.page.evaluate("() => [document.visibilityState, document.hasFocus()]")
+            with capsys.disabled():
+                print(f"\nheaded harness: desk after another tab is brought to front (headed Chrome, real focus) -> visibility/focus {seen}")
+            assert rt.run(until=lambda: rt._gap is not None and rt._gap["card"] is not None, timeout_s=8), \
+                f"switching to another window did not trigger the gap (desk state {seen})"
+            assert desk_dom(rt.page) == main0 and status(rt.page) == "Status: Open"  # planned on the copy only
+            assert rt._gap["branch"].page.context is not rt.page.context
+            rt.page.bring_to_front()  # back
+            assert rt.run(until=lambda: rt.mode == "review", timeout_s=8)
+            assert rt.page.evaluate("() => document.hasFocus()") is True
+            assert desk_dom(rt.page) == main0
+        finally:
+            for c in list(b.contexts):
+                c.close()
+            b.close()

@@ -63,6 +63,9 @@
 
   // Tab hidden / shown: the runtime uses it to notice that the person walked off mid-case (fill in the gaps).
   document.addEventListener("visibilitychange", () => send({ kind: "visibility", hidden: document.hidden }));
+  // The window lost / regained focus (another window or app in front, which does not always hide the tab).
+  window.addEventListener("blur", (e) => { if (e.target === window) send({ kind: "focus", focused: false }); });
+  window.addEventListener("focus", (e) => { if (e.target === window) send({ kind: "focus", focused: true }); });
 
   // --- capture the person's actions ---------------------------------------------------------------------------------
   const on = (type, fn) => document.addEventListener(type, (e) => { if (!exec && !inOverlay(e)) fn(e); }, true);
