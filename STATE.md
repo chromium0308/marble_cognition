@@ -15,3 +15,10 @@ updated: 2026-12-11 21:15 UTC   by: orchestrator (claude)
 ## Files (path, md5)
 | file | md5 | note |
 |---|---|---|
+
+## E4 demo runner
+- Fact: The current-build runner verifies two accepted actions and a bank-details question that leaves the invoice open. It prints nine skips for the learning arc and creates five captures.
+- Next check-in: independent E4 backtest, then rehearse the recording against the integrated feature lanes.
+- E4 branch: codex/e4-demo, based on main at 38b0e8d.
+| .\docs\DEMO_V2.md | 27fe3c6e686fd5b26eb7c97fe612ecf2 | E4 #58 |
+| .\scripts\demo_v2.py | a07e0b8f01ec76bd8f7d7b3e629de609 | E4 #58 |
