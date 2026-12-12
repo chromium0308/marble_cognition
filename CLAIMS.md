@@ -6,3 +6,4 @@
 2026-12-11 19:35 UTC | claude subagent decider | #4 decider | claude/decider | DONE PR #15
 2026-12-11 19:35 UTC | claude subagent browser | #5 browser runtime + overlay | claude/browser | DONE PR #16
 2026-12-12 09:35 UTC | builder (claude) for chromium | #37 land the learning brief: docs + models.py contract changes | orchestrator/land-learning-brief | CLAIMED
+2026-12-12 09:38 UTC | builder (claude) for chromium | #38 L1 rule language + evaluator + features (learn/rules.py, features.py, evaluate.py) | claude/l1-rules | CLAIMED
