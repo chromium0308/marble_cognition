@@ -187,6 +187,11 @@ class TrustLedger:
         self._log(r, "relearned", "", True)
         self._save()
 
+    def forget(self, user_id: str, key: str) -> None:
+        """Drop one rule's trust (the person asked Marble to forget it)."""
+        if self._users.get(user_id, {}).pop(key, None) is not None:
+            self._save()
+
     def reset(self, user_id: str | None = None) -> None:
         """'Reset trust' (demo reruns): one person's rules, or everyone's."""
         if user_id is None:
