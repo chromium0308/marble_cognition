@@ -113,19 +113,27 @@
   const CSS = `
     :host{all:initial}
     [hidden]{display:none!important}
-    .card{font:15px/1.4 system-ui,sans-serif;color:#192f31;background:#f5f4ed;border:1px solid #adbcb0;
-      border-left:4px solid #bfd383;border-radius:10px;padding:10px 14px;max-width:390px;
-      box-shadow:0 4px 18px rgba(25,47,49,.12)}
-    .card[data-mode=offer],.card[data-mode=ask]{border-left-color:#486057}
-    .card[data-mode=hint] .text{opacity:.6}
-    .brand{font-size:11px;font-weight:700;letter-spacing:.1em;color:#486057;margin-right:8px}
+    .card{
+      --panel:#090e18;--field:#101a2d;--text:#eef5ff;--muted:#a6bbdc;
+      --blue:#79afff;--outline:#6e9ff5;--focus:#b8d7ff;
+      color-scheme:dark;font:15px/1.4 system-ui,sans-serif;color:var(--text);background:var(--panel);
+      border:1px solid #354c72;border-left:4px solid #476aa1;border-radius:10px;padding:10px 14px;
+      max-width:390px;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+    .card[data-mode=offer],.card[data-mode=ask]{border-left-color:var(--blue)}
+    .card[data-mode=hint] .text{color:var(--muted)}
+    .brand{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--blue);margin-right:8px}
     .ask{margin-top:8px;display:flex;gap:6px}
-    input{flex:1;min-width:0;font:inherit;font-size:14px;border:1px solid #799084;border-radius:4px;padding:4px 6px;background:#fff;color:#192f31}
-    button{font:inherit;font-size:13px;border:1px solid #486057;border-radius:6px;padding:4px 10px;background:#eef5e5;color:#14251e;cursor:pointer}
-    button:hover{background:#233e34;color:#fff}
-    .why{margin-top:6px;font-size:13px;color:#486057;font-style:italic}
+    input{flex:1;min-width:0;font:inherit;font-size:14px;border:1px solid var(--outline);border-radius:4px;
+      padding:4px 6px;background:var(--field);color:var(--text)}
+    input::placeholder{color:var(--muted);opacity:1}
+    button{font:inherit;font-size:13px;border:1px solid var(--outline);border-radius:6px;
+      padding:4px 10px;background:#15243d;color:var(--text);cursor:pointer}
+    button.answer{background:#194aa4}
+    button:hover{background:#285ec2}
+    input:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+    .why{margin-top:6px;font-size:13px;color:var(--muted);font-style:italic}
     .status{margin-top:6px;font-size:13px;font-weight:650}
-    .status.ok{color:#3b5f3b}.status.err{color:#a3361b}`;
+    .status.ok{color:#a4c8ff}.status.err{color:#ffb3bb}`;
 
   function mount() {
     if (host || !document.documentElement) return;
