@@ -1,5 +1,11 @@
 # Instructions for AI agents in this repo
 
+> **📌 PINNED NORTH STAR (owner, read first, wins over everything else): [`docs/NORTH_STAR.md`](docs/NORTH_STAR.md).**
+> Lychee **notices** work that can be autocompleted or done while the user is idle → **Leash** optimises tokens and picks
+> the model per task → a **light GPT model** (hackathon OpenAI key, through Leash) autocompletes → Lychee opens a
+> **pull request** showing what it did, and the user **merges** it into their **main** flow of work (git-style).
+> **An LLM connection through Leash is REQUIRED, not optional.**
+
 Follow the framework ([`framework/PRINCIPLES.md`](framework/PRINCIPLES.md), [`framework/standards/`](framework/standards/),
 [`framework/playbooks/hackathons.md`](framework/playbooks/hackathons.md), [`framework/playbooks/ai-agents.md`](framework/playbooks/ai-agents.md)).
 Project rules below override it only where stated.
