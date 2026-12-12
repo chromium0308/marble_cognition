@@ -39,6 +39,7 @@ class PageEvent(BaseModel):
     value_class: ValueClass | None = None  # input/select only
     value: str | None = None  # input/select only; ALWAYS None when value_class == "secret" (passwords, card, OTP, IBAN)
     key: str | None = None  # kind == "key": e.g. "Enter", "Ctrl+S"
+    opaque_navigation: bool = False  # route context was dropped with the URL fragment; never store the fragment
 
 
 class Episode(BaseModel):

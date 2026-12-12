@@ -42,3 +42,5 @@
 2026-12-12 19:22 UTC | Omen subagent | #83 live secret barrier and submit/send risk review fix | daksh/marble-personal-b | DONE pending independent review
 2026-12-12 19:38 UTC | Omen Slack builder | Personal app runtime reversible-only Do (#82); act.py, brain.py, new test_personal_auto_undo.py | t3/marble-personal-app-build | CLAIMED
 2026-12-12 19:42 UTC | Omen Slack builder | Personal app runtime reversible-only Do (#82); act.py, brain.py, test_personal_app.py, test_personal_auto_undo.py | t3/marble-personal-app-build | DONE pending independent review
+2026-12-12 19:39 UTC | Omen (gmail_chrome) | SHA-18 Gmail-style opaque fragment context and composer Enter risk | omen/gmail-route-context | CLAIMED
+2026-12-12 19:41 UTC | Omen (gmail_chrome) | SHA-18 Gmail-style opaque fragment context and composer Enter risk | omen/gmail-route-context | DONE pending independent review
