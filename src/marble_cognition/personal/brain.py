@@ -9,7 +9,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-import string
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -20,7 +19,6 @@ from urllib.parse import urlsplit
 from ..trust import TrustLedger
 from . import act, handoff, population, view
 from . import ladder as llm_ladder
-from .capture import looks_secret
 from .contracts import Episode, LearnedRoutine, PageEvent, Step, Suggestion, Target
 
 USER = "me"
@@ -35,7 +33,6 @@ MUTE_GRACE_S = 1.5  # late reports of Marble's own clicks and navigations
 NAME_PER_RELEARN = 8  # LLM ladder: at most this many new routines or branches named per relearn (one call each)
 MAIN_MAX = 50  # "main" keeps the last 50 entries: what the person did and the pull requests they merged
 MAIN_STEPS = 4  # step names in one "you" entry of main
-LABEL_MAX_CHARS, LABEL_MAX_WORDS = 30, 4  # longer names are page content, not a UI label: main shows the step type
 _ARM = "window.__marbleUndoArmed = {}"
 
 
@@ -895,17 +892,12 @@ class Marble:
                 latest[ep.tab_id] = ep
         seen = {m.get("id") for m in self._main}
         oldest = _main_key(self._main[0]) if len(self._main) >= MAIN_MAX else (float("-inf"), "")
-        # Every value typed (or message received) in anything captured: a value typed in one episode must not show up
-        # as a button name in another. In memory only, never written anywhere.
-        typed = sorted({" ".join(e.value.split()).casefold() for ep in episodes for e in ep.events
-                        if e.value and e.value.strip()})
-        self._typed = typed
         new = []
         for ep in episodes:
             if ep.id in seen or (round(ep.ended, 1), ep.id) < oldest or \
                     (latest.get(ep.tab_id) is ep and now - ep.ended <= gap):
                 continue  # already in main, already capped out, or still going on
-            text = _your_summary(ep, typed)
+            text = _your_summary(ep)
             if text:
                 new.append({"who": "you", "id": ep.id, "text": text, "tokens": "", "at": round(ep.ended, 1)})
         if new:
@@ -998,7 +990,7 @@ class Marble:
             self.window.render(state)
 
 
-def _your_summary(ep: Episode, typed: list[str] | None = None) -> str:
+def _your_summary(ep: Episode) -> str:
     """"linear.test: 5 steps (3 clicks, 2 fields)": the site and counts of step kinds. Safe by construction: no
     page-derived text at all (no button, option, menu, aria-label or field names, no titles, no values)."""
     return _shape(ep.origin, [e.kind for e in ep.events])
@@ -1016,31 +1008,6 @@ def _shape(origin: str, kinds: list[str]) -> str:
         return ""
     parts = ", ".join(f"{c} {_KIND_WORDS[k][c != 1]}" for k, c in counts.items())
     return f"{view._site(origin)}: {n} step{'' if n == 1 else 's'} ({parts})"
-
-
-def _step_label(kind: str, target: Target | None, key: str | None, value_class: str | None,
-                typed: list[str]) -> str:
-    """One step of main, or "" to leave it out."""
-    if kind in ("navigate", "message") or value_class == "secret" or looks_secret(target):
-        return ""
-    name = " ".join(((target.name if target else "") or (key if kind == "key" else "") or "").split())
-    if not name or any(_contains_value(name.casefold(), v) for v in typed):
-        return ""
-    role = (target.role if target else "") or ""
-    if role == "link" or len(name) > LABEL_MAX_CHARS or len(name.split()) > LABEL_MAX_WORDS:
-        return f"{kind} {role}".strip()
-    return name
-
-
-def _contains_value(name: str, value: str) -> bool:
-    """Does a (casefolded) step name show a typed value? Values of 3+ characters: any overlap. Shorter ones ("42",
-    "$5", "C#") would match almost any name as a substring, so they count when they are a whole token of the name:
-    split on whitespace, compared raw and with surrounding punctuation stripped."""
-    if len(value) >= 3:
-        return value in name or name in value
-    tokens = name.split()
-    bare = value.strip(string.punctuation)
-    return name == value or value in tokens or (bool(bare) and bare in {t.strip(string.punctuation) for t in tokens})
 
 
 def _main_key(m: dict) -> tuple[float, str]:

@@ -173,6 +173,24 @@ def test_no_typed_values_or_secrets_are_stored(tmp_path):
     assert set(h.marble._main[0]) == {"who", "id", "text", "tokens", "at"}
 
 
+def test_no_episode_is_dropped_because_of_message_or_typed_text(tmp_path):
+    """Regression (#96 round 3, E): a cross-episode text filter dropped ordinary labels and whole episodes."""
+    msg = "Hey, can you check the Labels, Filter by triage, then Close issue and Save. Also Create a new project."
+    h = Harness(tmp_path, routines=[])
+    t = h.clock.t - 2000
+    slack = "https://app.slack.test"
+    m = PageEvent(ts=t + 1, tab_id="ts", url=f"{slack}/x", origin=slack, kind="message",
+                  target=Target(role="message", name="Shaurya"), value_class="text", value=msg)
+    typed = PageEvent(ts=t + 2, tab_id="ts", url=f"{slack}/x", origin=slack, kind="input",
+                      target=Target(role="textbox", name="Message"), value_class="text", value="Save")
+    h.store.all = [Episode(id="ep-m", tab_id="ts", origin=slack, started=t + 1, ended=t + 2, events=[m, typed]),
+                   episode("ep-g", t + 900, tab="tg", names=("Labels", "Close issue", "Save"))]
+    relearn(h)
+    assert [(m["id"], m["text"]) for m in h.marble._main] == [("ep-m", "app.slack.test: 1 step (1 field)"),
+                                                             ("ep-g", "github.test: 3 steps (3 clicks)")]
+    assert not hasattr(brain, "_contains_value") and not hasattr(h.marble, "_typed")
+
+
 def test_the_cap_holds(tmp_path):
     h = Harness(tmp_path, routines=[])
     h.store.all = [episode(f"ep-{i:03d}", h.clock.t - 10_000 + 100 * i, tab=f"t{i}") for i in range(70)]
