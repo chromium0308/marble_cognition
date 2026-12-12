@@ -362,11 +362,11 @@ def test_merged_joins_main_and_revert_does_not(monkeypatch, tmp_path):
     h.tick(after=4.5)
     h.say("accept")
     h.tick(after=6)
-    assert [m["text"] for m in h.marble._main] == ["github.test: Labels → Filter"]  # never the title
+    assert [m["text"] for m in h.marble._main] == ["github.test: 2 steps (1 click, 1 field)"]  # never the title
     h.say("learned")
-    assert h.window.state["main"] == [{"who": "Lychee PR, merged", "text": "github.test: Labels → Filter",
+    assert h.window.state["main"] == [{"who": "Lychee PR, merged", "text": "github.test: 2 steps (1 click, 1 field)",
                                        "tokens": "0 tokens"}]
-    assert json.loads((tmp_path / "main.json").read_text())[0]["text"] == "github.test: Labels → Filter"
+    assert json.loads((tmp_path / "main.json").read_text())[0]["text"] == "github.test: 2 steps (1 click, 1 field)"
 
 
 # --- tier 1b: a messy Slack message -> issue fields ----------------------------------------------------------------

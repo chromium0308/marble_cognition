@@ -1,9 +1,11 @@
 """Lychee's "main" (docs/NORTH_STAR.md): everything the person did (their own completed episodes, as captured) plus the
 pull requests they merged and kept, in time order. Reverted or closed pull requests never appear. Each entry is a short
-summary (site, routine or step names, time): never a typed value, never anything secret.
+summary built only from structure (site host, counts of step kinds, time): no page-derived text at all, so never a typed
+value, a message, a title or anything secret (#96 round 3: safe by construction, not by filtering).
 
 Pre-registered before the code (claude/main-is-your-work): own episode in main; merged PR in main; reverted / closed
-PR not; no values or secrets stored; the cap holds; time order; forget everything clears it; old main.json still reads.
+PR not; no page text, values or secrets stored; the cap holds; time order; forget everything clears it; an old
+main.json is dropped, not shown.
 """
 from __future__ import annotations
 
@@ -45,11 +47,15 @@ def merged_pr(h, episode_id="ep1"):
     h.tick(after=6)  # past the Revert window: kept
 
 
+YOURS = "github.test: 2 steps (1 click, 1 field)"
+PR = "github.test: 2 steps (1 click, 1 field)"
+
+
 def test_your_own_completed_episode_is_in_main(tmp_path):
     h = Harness(tmp_path, routines=[])
     h.store.all = [episode("ep-a", h.clock.t - 600)]
     relearn(h)
-    assert [(m["who"], m["text"]) for m in h.marble._main] == [("you", "github.test: Labels → Filter")]
+    assert [(m["who"], m["text"]) for m in h.marble._main] == [("you", YOURS)]
     assert h.marble._main[0]["at"] == pytest.approx(h.clock.t - 598)
     relearn(h)  # learning again does not add it twice
     assert len(h.marble._main) == 1
@@ -57,12 +63,11 @@ def test_your_own_completed_episode_is_in_main(tmp_path):
 
 def test_a_routine_title_that_quotes_typed_values_never_reaches_main(tmp_path):
     """Regression (#96 backtest): a learned routine's title quotes values ("type '...' in 'Vendor'")."""
-    leaky = f"Type '{TYPED}' in 'Filter'"
-    r = routine(title=leaky).model_copy(update={"evidence": ["ep-a"]})
+    r = routine(title=f"Type '{TYPED}' in 'Filter'").model_copy(update={"evidence": ["ep-a"]})
     h = Harness(tmp_path, routines=[r])
     h.store.all = [episode("ep-a", h.clock.t - 600)]
     relearn(h)
-    assert h.marble._main[-1]["text"] == "github.test: Labels → Filter"
+    assert h.marble._main[-1]["text"] == YOURS
     raw = (tmp_path / "main.json").read_text(encoding="utf-8")
     assert TYPED not in raw and "Type '" not in raw
 
@@ -74,25 +79,29 @@ def test_the_episode_still_going_on_is_not_in_main_yet(tmp_path):
     assert h.marble._main == []
     h.store.all.append(episode("ep-next", h.clock.t - 2, origin="https://linear.test"))  # moved on in that tab
     relearn(h)
-    assert [m["text"] for m in h.marble._main] == ["github.test: Labels → Filter"]
+    assert [m["text"] for m in h.marble._main] == [YOURS]
 
 
 def test_merged_pull_request_is_in_main_labelled(tmp_path):
     h = Harness(tmp_path)
     merged_pr(h)
-    assert [(m["who"], m["text"]) for m in h.marble._main] == [("pr", "github.test: Labels → Filter")]
+    assert [(m["who"], m["text"]) for m in h.marble._main] == [("pr", PR)]
     h.say("learned")
     assert h.window.state["main"][0]["who"] == "Lychee PR, merged"
 
 
-def test_a_merged_pr_never_stores_its_title_or_values(tmp_path):
-    """Regression (#96 re-backtest D): the merged PR's routine title quotes typed values."""
-    h = Harness(tmp_path, routines=[routine(title=f"Type '{TYPED}' in 'Filter'")])
-    h.learner.routines[0].steps[1].value = TYPED
+def test_a_merged_pr_never_stores_its_title_names_or_values(tmp_path):
+    """Regression (#96 re-backtest D, round 3): the title quotes typed values; step names are page text."""
+    from marble_cognition.personal.contracts import Step
+
+    r = routine(title=f"Type '{TYPED}' in 'Filter'")
+    r.steps.append(Step(kind="click", target=Target(role="link", name="Nightjar Q3 budget thread")))
+    r.steps[1].value = TYPED
+    h = Harness(tmp_path, routines=[r])
     merged_pr(h)
     raw = (tmp_path / "main.json").read_text(encoding="utf-8")
-    assert h.marble._main[-1]["text"] == "github.test: Labels → Filter"
-    assert TYPED not in raw and "Type '" not in raw
+    assert h.marble._main[-1]["text"] == "github.test: 3 steps (2 clicks, 1 field)"
+    assert TYPED not in raw and "Type '" not in raw and "Nightjar" not in raw and "Labels" not in raw
 
 
 def test_reverted_pull_request_never_appears(tmp_path):
@@ -124,86 +133,44 @@ def test_main_is_in_time_order_with_both_kinds_and_shown_newest_first(tmp_path):
     h.say("learned")
     shown = h.window.state["main"]
     assert [m["who"] for m in shown] == ["Lychee PR, merged", "you", "you"]
-    assert shown[1]["text"] == "github.test: Close issue"
+    assert shown[1]["text"] == "github.test: 1 step (1 click)"
     assert all(set(m) == {"who", "text", "tokens"} for m in shown)
 
 
+@pytest.mark.parametrize("role, name", [
+    ("button", "Nightjar budget cut approved"), ("button", "Ship Nightjar Friday"), ("option", "Fix login crash"),
+    ("menuitem", "Dana's raise is 8%"), ("link", "Can you file the Q3 vendor invoice bug for Dana"),
+    ("button", "Labels"), ("textbox", "Vendor"),
+])
+def test_no_page_text_at_all_is_stored(tmp_path, role, name):
+    """Regression (#96 round 3, A1): short page text in buttons, options, menus and links was stored verbatim."""
+    h = Harness(tmp_path, routines=[])
+    t = h.clock.t - 600
+    evs = [PageEvent(ts=t, tab_id="ts", url="https://app.slack.test/x", origin="https://app.slack.test", kind="navigate"),
+           PageEvent(ts=t + 1, tab_id="ts", url="https://app.slack.test/x", origin="https://app.slack.test",
+                     kind="click", target=Target(role=role, name=name))]
+    h.store.all = [Episode(id="ep-s", tab_id="ts", origin="https://app.slack.test", started=t, ended=t + 1, events=evs)]
+    relearn(h)
+    assert h.marble._main[0]["text"] == "app.slack.test: 1 step (1 click)"
+    assert name not in (tmp_path / "main.json").read_text(encoding="utf-8")
+
+
 def test_no_typed_values_or_secrets_are_stored(tmp_path):
+    """Includes one word of a multi-word typed value (#96 round 3, C1) and short values with punctuation."""
     h = Harness(tmp_path, routines=[])
     ep = episode("ep-a", h.clock.t - 600)
-    ep.events.append(PageEvent(ts=ep.ended + 1, tab_id="t9", url=f"{ORIGIN}/login", origin=ORIGIN, kind="input",
-                               target=Target(role="textbox", name="Password"), value_class="secret", value=None))
-    ep.events.append(PageEvent(ts=ep.ended + 2, tab_id="t9", url=f"{ORIGIN}/login", origin=ORIGIN, kind="input",
-                               target=Target(role="textbox", name=SECRET), value_class="text", value=SECRET))
+    extra = [("input", "Password", "secret", None), ("input", SECRET, "text", SECRET), ("click", "Quarterly", None, None),
+             ("input", "Amount", "text", "$5"), ("click", "Pay $5", None, None), ("select", "Seat", "text", "B")]
+    for i, (kind, name, vclass, value) in enumerate(extra):
+        ep.events.append(PageEvent(ts=ep.ended + 1 + i, tab_id="t9", url=f"{ORIGIN}/x", origin=ORIGIN, kind=kind,
+                                   target=Target(role="textbox", name=name), value_class=vclass, value=value))
     h.store.all = [ep]
     relearn(h)
     raw = (tmp_path / "main.json").read_text(encoding="utf-8")
-    assert TYPED not in raw and "Password" not in raw and "hunter2" not in raw
-    entry = json.loads(raw)[0]
-    assert set(entry) <= {"who", "id", "text", "tokens", "at"}
-    assert entry["text"] == "github.test: Labels → Filter"
-
-
-def _clicks(h, origin, clicks, tab="ts"):
-    t = h.clock.t - 600
-    evs = [PageEvent(ts=t, tab_id=tab, url=f"{origin}/x", origin=origin, kind="navigate")]
-    evs += [PageEvent(ts=t + 1 + i, tab_id=tab, url=f"{origin}/x", origin=origin, kind="click",
-                      target=Target(role=role, name=name)) for i, (role, name) in enumerate(clicks)]
-    h.store.all.append(Episode(id=f"ep-{tab}", tab_id=tab, origin=origin, started=t, ended=evs[-1].ts, events=evs))
-
-
-def test_links_and_long_names_are_page_content_so_only_the_step_type_is_kept(tmp_path):
-    """Regression (#96 re-backtest A): capture names a link by its text: a chat message, an issue title."""
-    h = Harness(tmp_path, routines=[])
-    _clicks(h, "https://app.slack.test", [("link", "Can you file the Q3 vendor invoice bug"), ("button", "Reply")])
-    _clicks(h, "https://linear.test", [("link", "LEA-12"), ("", "Budget alert fires twice when a call is retried"),
-                                       ("button", "A very long button name over thirty")], tab="tl")
-    relearn(h)
-    assert [m["text"] for m in h.marble._main] == ["app.slack.test: click link → Reply",
-                                                   "linear.test: click link → click → click button"]
-    raw = (tmp_path / "main.json").read_text(encoding="utf-8")
-    assert "invoice" not in raw and "Budget" not in raw and "LEA-12" not in raw and "thirty" not in raw
-
-
-def test_short_typed_values_are_filtered_too(tmp_path):
-    """Regression (#96 backtest): values under 3 characters skipped the filter."""
-    h = Harness(tmp_path, routines=[])
-    ep = episode("ep-a", h.clock.t - 600, names=("Labels",))
-    for i, (name, value) in enumerate([("Qty", "42"), ("42", None), ("Pay 42 now", None), ("Seat", "B"),
-                                       ("B", None), ("Book", None)]):
-        ep.events.append(PageEvent(ts=ep.ended + 1 + i, tab_id="t9", url=f"{ORIGIN}/x", origin=ORIGIN,
-                                   kind="input" if value else "click", target=Target(role="button", name=name),
-                                   value_class="text" if value else None, value=value))
-    h.store.all = [ep]
-    relearn(h)
-    assert h.marble._main[0]["text"] == "github.test: Labels → Qty → Seat → Book"  # "Labels" kept: "b" is no word
-    raw = (tmp_path / "main.json").read_text(encoding="utf-8")
-    assert "42" not in raw and "→ B " not in raw
-
-
-@pytest.mark.parametrize("value, name", [("$5", "Pay $5"), ("C#", "Learn C#"), ("+1", "Vote +1"),
-                                         ("7%", "Discount 7%"), ("$5", "Pay (5)")])
-def test_short_values_with_punctuation_are_filtered(tmp_path, value, name):
-    """Regression (#96 re-backtest B): \\w+ tokens never matched "$5", "C#", "+1" or "7%"."""
-    h = Harness(tmp_path, routines=[])
-    ep = episode("ep-a", h.clock.t - 600, names=("Labels",))
-    ep.events += [PageEvent(ts=ep.ended + 1, tab_id="t9", url=f"{ORIGIN}/x", origin=ORIGIN, kind="input",
-                            target=Target(role="textbox", name="Amount"), value_class="text", value=value),
-                  PageEvent(ts=ep.ended + 2, tab_id="t9", url=f"{ORIGIN}/x", origin=ORIGIN, kind="click",
-                            target=Target(role="button", name=name))]
-    h.store.all = [ep]
-    relearn(h)
-    assert h.marble._main[0]["text"] == "github.test: Labels → Amount"
-
-
-def test_a_value_typed_in_another_episode_is_filtered_too(tmp_path):
-    """Regression (#96 re-backtest C): only values typed in the same episode were filtered."""
-    h = Harness(tmp_path, routines=[])
-    h.store.all = [episode("ep-1", h.clock.t - 900, tab="t1", names=("Filter",)),  # types TYPED into Filter
-                   episode("ep-2", h.clock.t - 600, tab="t2", names=("Labels", "Quarterly numbers"))]
-    relearn(h)
-    assert [m["text"] for m in h.marble._main] == ["github.test: Filter", "github.test: Labels"]
-    assert "Quarterly" not in (tmp_path / "main.json").read_text(encoding="utf-8")
+    for leak in (TYPED, "Quarterly", "Password", "hunter2", "Pay", "$5", "Seat", "Labels", "Filter"):
+        assert leak not in raw
+    assert h.marble._main[0]["text"] == "github.test: 8 steps (3 clicks, 4 fields, 1 choice)"
+    assert set(h.marble._main[0]) == {"who", "id", "text", "tokens", "at"}
 
 
 def test_the_cap_holds(tmp_path):
@@ -212,7 +179,6 @@ def test_the_cap_holds(tmp_path):
     relearn(h)
     assert len(h.marble._main) == brain.MAIN_MAX == 50
     assert h.marble._main[-1]["id"] == "ep-069" and h.marble._main[0]["id"] == "ep-020"
-    assert len(json.loads((tmp_path / "main.json").read_text())) == 50
     relearn(h)  # the 20 dropped ones do not come back
     assert len(h.marble._main) == 50 and h.marble._main[0]["id"] == "ep-020"
 
@@ -238,15 +204,9 @@ def test_forget_everything_empties_main(tmp_path):
     assert h.marble._main == [] and not (tmp_path / "main.json").exists()
 
 
-def test_an_old_main_json_reads_as_merged_pull_requests(tmp_path):
-    (tmp_path / "main.json").write_text(json.dumps([{"text": "Triage new issues", "tokens": "0 tokens", "at": 5.0}]))
-    h = Harness(tmp_path, routines=[])
-    h.say("learned")
-    assert h.window.state["main"] == [{"who": "Lychee PR, merged", "text": "Triage new issues", "tokens": "0 tokens"}]
-
-
-def test_a_created_handoff_issue_is_in_main_without_the_message_text(tmp_path):
-    """Regression (#96 re-backtest D): "Created in Linear: <title from the Slack message>" put Slack text in main."""
+def test_a_created_handoff_issue_is_in_main_without_any_page_text(tmp_path):
+    """Regression (#96 re-backtest D): "Created in Linear: <title from the Slack message>" put Slack text in main.
+    Round 3: hosts only, not the site names read from page titles."""
     from marble_cognition.personal.contracts import Suggestion
     from marble_cognition.personal.handoff import Handoff
 
@@ -265,11 +225,12 @@ def test_a_created_handoff_issue_is_in_main_without_the_message_text(tmp_path):
 
     h = Harness(tmp_path, routines=[])
     ho = Handoff(rule_id="ho_x", sender="Shaurya", source_origin="https://app.slack.test", origin="https://linear.test",
-                 start_url="https://linear.test/leash/team/LEA/active", steps=[], support=2, site_name="Linear",
+                 start_url="https://linear.test/leash/team/LEA/active", steps=[], support=2, site_name="Linear Nightjar",
                  source_name="Slack")
     h.marble.handoffs = [ho]
     s = Suggestion(routine=ho.routine(), episode_id="ep-h", confidence=1.0, question="?", steps=[])
     h.run(h.marble._verify({"page": Page(), "s": s, "title": title, "site": ho.site, "at": h.clock.t}))
-    assert [(m["who"], m["text"]) for m in h.marble._main] == [("pr", "Created in Linear from a Slack message")]
+    assert [(m["who"], m["text"]) for m in h.marble._main] == [
+        ("pr", "Created an issue in linear.test from a message in app.slack.test")]
     raw = (tmp_path / "main.json").read_text(encoding="utf-8")
-    assert "Budget" not in raw and "Shaurya" not in raw
+    assert "Budget" not in raw and "Shaurya" not in raw and "Nightjar" not in raw

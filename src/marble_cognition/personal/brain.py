@@ -687,9 +687,11 @@ class Marble:
         text = f"Created and checked: {title}" if ok else f"I couldn't see '{title}' on the page. Please check it."
         self._shown = None
         if ok:
+            # Hosts only: never the title (Slack text) or the site names read from page titles.
             h = next((x for x in self.handoffs if x.rule_id == s.routine.rule_id), None)
-            source = f" from a {h.source_site} message" if h else ""
-            self._to_main(f"Created in {a.get('site') or 'the tracker'}{source}", None)  # never the title: Slack text
+            where = view._site(h.origin) if h else "the tracker"
+            source = f" from a message in {view._site(h.source_origin)}" if h else ""
+            self._to_main(f"Created an issue in {where}{source}", None)
         self._done = _Done(s, page, [], self.clock() + view.UNDO_S, text, False, earns=False)
 
     # --- acting --------------------------------------------------------------------------------------------------------
@@ -909,19 +911,12 @@ class Marble:
         if new:
             self._main_add(new)
 
-    def _pr_summary(self, s: Suggestion) -> str:
-        """A merged pull request in main: site and the short labels of its steps, like a "you" entry. Never the
-        routine's title (it quotes typed values) and never a step's value."""
-        values = {" ".join(st.value.split()).casefold() for st in s.steps if st.value and st.value.strip()}
-        typed = sorted(values | set(getattr(self, "_typed", [])))
-        labels: list[str] = []
-        for st in s.steps:
-            label = _step_label(st.kind, st.target, None, None, typed)
-            if label and label not in labels:
-                labels.append(label)
-        more = " …" if len(labels) > MAIN_STEPS else ""
-        steps = " → ".join(labels[:MAIN_STEPS]) + more if labels else f"{len(s.steps)} steps"
-        return f"{view._site(s.routine.origin)}: {steps}"
+    @staticmethod
+    def _pr_summary(s: Suggestion) -> str:
+        """A merged pull request in main: site and counts of its step kinds, like a "you" entry. Safe by
+        construction: never the routine's title, a step's value or any name from the page."""
+        site = view._site(s.routine.origin)
+        return _shape(s.routine.origin, [st.kind for st in s.steps]) or f"{site}: {len(s.steps)} steps"
 
     def _main_add(self, entries: list[dict]) -> None:
         merged = sorted(self._main + entries, key=_main_key)[-MAIN_MAX:]
@@ -1004,22 +999,23 @@ class Marble:
 
 
 def _your_summary(ep: Episode, typed: list[str] | None = None) -> str:
-    """"github.test: Labels → Filter": the site and short UI labels of what was clicked or filled in, never what was
-    typed. Safe by construction: a name is used only when it is a short label (a button, a field's label); links and
-    long names are page content (a chat message, an issue title), so they become just the step type ("click link").
-    Never a routine title (it can quote typed values). Secret fields, arrived messages and names showing a typed
-    value are left out."""
-    if typed is None:
-        typed = [" ".join(v.split()).casefold() for v in (e.value for e in ep.events) if v and v.strip()]
-    names: list[str] = []
-    for e in ep.events:
-        label = _step_label(e.kind, e.target, e.key, e.value_class, typed)
-        if label and label not in names:
-            names.append(label)
-    if not names:
+    """"linear.test: 5 steps (3 clicks, 2 fields)": the site and counts of step kinds. Safe by construction: no
+    page-derived text at all (no button, option, menu, aria-label or field names, no titles, no values)."""
+    return _shape(ep.origin, [e.kind for e in ep.events])
+
+
+_KIND_WORDS = {"click": ("click", "clicks"), "input": ("field", "fields"), "select": ("choice", "choices"),
+               "key": ("key press", "key presses"), "submit": ("submit", "submits")}
+
+
+def _shape(origin: str, kinds: list[str]) -> str:
+    """Site + counts of the person's step kinds. Navigation and arrived messages are not steps; "" if none."""
+    counts = {k: kinds.count(k) for k in _KIND_WORDS if k in kinds}
+    n = sum(counts.values())
+    if not n:
         return ""
-    more = " …" if len(names) > MAIN_STEPS else ""
-    return f"{view._site(ep.origin)}: {' → '.join(names[:MAIN_STEPS])}{more}"
+    parts = ", ".join(f"{c} {_KIND_WORDS[k][c != 1]}" for k, c in counts.items())
+    return f"{view._site(origin)}: {n} step{'' if n == 1 else 's'} ({parts})"
 
 
 def _step_label(kind: str, target: Target | None, key: str | None, value_class: str | None,
