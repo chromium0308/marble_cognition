@@ -60,7 +60,7 @@ class _Shown:
     state: dict
     options: list = field(default_factory=list)  # "choose": one Suggestion per choice
     sticky: bool = False  # a handoff question: the person working in the page does not withdraw it
-    tokens: str | None = None  # LLM ladder on: what this window cost ("0 tokens", "~312 tokens · <model> via Leash")
+    tokens: str | None = None  # LLM ladder on: what this window cost ("0 tokens", "Leash · model: <m> · 312 tokens")
 
 
 @dataclass
@@ -73,6 +73,7 @@ class _Done:
     can_undo: bool
     earns: bool  # not undone by the deadline = one clean outcome
     tokens: str | None = None
+    merged: bool = False  # a pull request done in full: joins "main" unless reverted before the deadline
 
 
 @dataclass
@@ -126,6 +127,9 @@ class Marble:
         self._metered: set[str] = set()  # rule_ids whose LLM cost has been shown once
         self._naming: asyncio.Future | None = None
         self._run_usage: Any = None
+        self._extract_queue: deque = deque()  # (event, page): messages from a known sender that didn't parse cleanly
+        self._extracting: asyncio.Future | None = None
+        self._main: list[dict] = self._read_main()  # git's main: the pull requests the person merged
 
     # --- from capture and the page -----------------------------------------------------------------------------------
     def muted(self, tab_id: str, ts: float | None = None) -> bool:
@@ -183,6 +187,7 @@ class Marble:
         since = now - self._learned_at
         if since >= RELEARN_EVERY_S or (self._relearn_due and since >= RELEARN_MIN_GAP_S):
             await self.relearn()
+        self._start_extract()
         self._show_handoff()
         await self._consider()
         await self._drain()  # whatever was pressed while Marble was busy
@@ -277,7 +282,16 @@ class Marble:
             usage = (self._llm.get(rule_id) or self._branch_llm.get(rule_id) or (None, None))[1]
             if usage is not None and consume:
                 self._metered.add(rule_id)
-        return llm_ladder.label(usage)
+        return self.ladder.meter(usage)
+
+    def announce(self) -> None:
+        """At startup: say whether Lychee is connected to Leash. Never silent (docs/NORTH_STAR.md)."""
+        if not self.ladder.active:
+            return
+        self.log(llm_ladder.startup_line(self.ladder))
+        if not self.ladder.connected:
+            self._shown = _Shown("hint", None, None, self.clock(),
+                                 view.notice("Not connected to Leash. I'll use only what I've learned here."))
 
     async def _consider(self) -> None:
         """The person has paused: is there something worth saying?"""
@@ -444,26 +458,51 @@ class Marble:
         if self.paused or self.muted(event.tab_id, event.ts):
             return
         try:
+            # Tier 1b: a message from a sender Lychee files for, that doesn't read cleanly -> the model extracts the
+            # fields (in the background, see _extract). Only messages a learned handoff is waiting for are ever sent.
+            if (self.ladder.active and "handoff" in self.ladder.tiers and not handoff.parsed_cleanly(event.value)
+                    and handoff.expects(self.handoffs, event)):
+                self._extract_queue.append((event, page))
+                return
             hit = handoff.suggest_handoff(self.handoffs, event)
         except Exception as e:
             self.log(f"[handoff] {type(e).__name__}: {e}")
             return
         if hit is None or hit[0].rule_id in self._forgotten:
             return
-        self._handoff_pending = (hit[0], hit[1], page, handoff.message_fields(event.value))
+        self._handoff_pending = (hit[0], hit[1], page, handoff.message_fields(event.value), None)
+
+    def _start_extract(self) -> None:
+        if self._extract_queue and (self._extracting is None or self._extracting.done()):
+            event, page = self._extract_queue.popleft()
+            self._extracting = asyncio.ensure_future(self._extract(event, page))
+
+    async def _extract(self, event: PageEvent, page: Any) -> None:
+        fields, usage = handoff.message_fields(event.value), None
+        try:
+            got, usage = await asyncio.to_thread(self.ladder.extract, event.value or "")
+            if got:  # grounded in the message (llm_assist.grounded_fields); explicit Priority:/Label: lines still count
+                fields = {**{k: v for k, v in fields.items() if k in ("priority", "label")}, **got}
+            hit = handoff.suggest_handoff(self.handoffs, event, fields=fields)
+        except Exception as e:  # noqa: BLE001
+            self.log(f"[handoff] {type(e).__name__}: {e}")
+            return
+        if hit is not None and hit[0].rule_id not in self._forgotten and not self.paused:
+            self._handoff_pending = (hit[0], hit[1], page, fields, usage)
 
     def _show_handoff(self) -> None:
         if self._handoff_pending is None or self.paused or self._done or self._learned is not None:
             return
         if self._shown and self._shown.kind not in ("hint",):
             return
-        h, s, page, fields = self._handoff_pending
+        h, s, page, fields, usage = self._handoff_pending
         self._handoff_pending = None
         self.ledger.configure(USER, h.rule_id, never_auto=True, demos=h.support, say=s.routine.title)
         # Always an Offer, never Do: creating the issue publishes it, so the person presses the final write.
         self._shown = _Shown("offer", s, page, self.clock(),
-                             view.handoff_window(s, h.site, fields.get("title", ""), handoff.explain_text(h)),
-                             sticky=True, options=[h, fields], tokens=self._meter(None))
+                             view.handoff_window(s, h.site, fields, handoff.explain_text(h), sender=h.sender,
+                                                 source=h.source_site, topic=handoff.topic(h)),
+                             sticky=True, options=[h, fields], tokens=self.ladder.meter(usage))
 
     def _dest_page(self, h: handoff.Handoff, near: Any) -> Any:
         for p in reversed(list(near.context.pages)):
@@ -481,7 +520,7 @@ class Marble:
         started = self.clock()
         self._muted[tab] = (started, float("inf"))
         self._render(view.doing(s.routine.title))
-        n, error = 0, ""
+        n, error, created = 0, "", False
         self._running = True
         try:
             await page.bring_to_front()
@@ -497,6 +536,9 @@ class Marble:
                         await page.wait_for_load_state("load")
                     await self.perform(page, step)
                 n += 1
+            if handoff.MERGE_CREATES and h.commit is not None:  # the owner's switch: Merge also presses Create
+                await self.perform(page, h.commit)
+                created = True
         except Exception as e:  # a target not found on the live site: fall back to the prefill address
             error = str(e).splitlines()[0] if str(e) else type(e).__name__
             self.log(f"[handoff] step {n + 1} failed ({error}); using the prefill address")
@@ -513,7 +555,13 @@ class Marble:
             if not tab:
                 self._muted.pop("", None)
         commit = (h.commit.target.name if h.commit and h.commit.target else "") or "Create"
-        self._awaiting = {"page": page, "commit": commit, "title": fields.get("title", ""), "s": s, "at": self.clock()}
+        if created and not error:
+            self._shown = None
+            await self._verify({"page": page, "commit": commit, "title": fields.get("title", ""), "s": s,
+                                "at": self.clock(), "site": h.site})
+            return
+        self._awaiting = {"page": page, "commit": commit, "title": fields.get("title", ""), "s": s, "at": self.clock(),
+                          "site": h.site}
         n_fields = 2 if error else handoff.filled_fields(h, s.steps)
         self._shown = _Shown("stop", s, page, self.clock(),
                              view.handoff_paused(n_fields, h.sender, commit, bool(error)), sticky=True)
@@ -547,6 +595,8 @@ class Marble:
         self.ledger.record(USER, s.routine.rule_id, "accept", s.episode_id, verified=ok)
         text = f"Created and checked: {title}" if ok else f"I couldn't see '{title}' on the page. Please check it."
         self._shown = None
+        if ok:
+            self._to_main(f"Created in {a.get('site') or 'the tracker'}: {title}", None)
         self._done = _Done(s, page, [], self.clock() + view.UNDO_S, text, False, earns=False)
 
     # --- acting --------------------------------------------------------------------------------------------------------
@@ -604,13 +654,12 @@ class Marble:
                 return False
         if error and not n:
             return False  # nothing was touched
-        text = f"Stopped after {n} of {total}: {error}" if error else f"Done: {s.routine.title}"
+        text = f"Stopped after {n} of {total}: {error}" if error else f"Merged: {s.routine.title}"
         can_undo = self._on_origin(page.url, s) and (all(u is not None for u in undos) if not error else any(undos))
         if not error and not can_undo:
             self.ledger.configure(USER, s.routine.rule_id, never_auto=True)
         self._done = _Done(s, page, [u for u in undos if u], self.clock() + view.UNDO_S, text, bool(can_undo),
-                           earns=earns and not error,
-                           tokens=llm_ladder.label(run_usage) if self.ladder.active else None)
+                           earns=earns and not error, tokens=self.ladder.meter(run_usage), merged=not error)
         if can_undo:
             await self._arm(page, True)
         return not error
@@ -625,6 +674,8 @@ class Marble:
     async def _finish(self) -> None:
         d, self._done = self._done, None
         await self._arm(d.page, False)
+        if d.merged:
+            self._to_main(d.text.removeprefix("Merged: "), d.tokens)
         if d.earns:
             self.ledger.record(USER, d.suggestion.routine.rule_id, "accept", d.suggestion.episode_id)
 
@@ -725,10 +776,33 @@ class Marble:
         self._write_forgotten()
         self.routines, self._shown, self._done, self._fresh = [], None, None, False
         self.handoffs, self._handoff_pending, self._awaiting = [], None, None
+        self._main = []
+        self._to_main_reset()
         self._handled.clear()
         self._hinted.clear()
         self._withdrawn.clear()
         self._learned = {"confirm": False}
+
+    def _to_main(self, text: str, tokens: str | None) -> None:
+        self._main = (self._main + [{"text": text, "tokens": tokens or "", "at": round(self.clock(), 1)}])[-30:]
+        try:
+            Path(self.home).mkdir(parents=True, exist_ok=True)
+            (Path(self.home) / "main.json").write_text(json.dumps(self._main), encoding="utf-8")
+        except OSError:
+            pass
+
+    def _to_main_reset(self) -> None:
+        try:
+            (Path(self.home) / "main.json").unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    def _read_main(self) -> list[dict]:
+        try:
+            data = json.loads((Path(self.home) / "main.json").read_text(encoding="utf-8"))
+            return [m for m in data if isinstance(m, dict)][-30:] if isinstance(data, list) else []
+        except (OSError, ValueError, TypeError):
+            return []
 
     def _read_forgotten(self) -> list[str]:
         try:
@@ -745,14 +819,18 @@ class Marble:
         state = self._state_base()
         tokens = self._done.tokens if self._done is not None and self._learned is None else \
             self._shown.tokens if self._shown is not None and self._learned is None and self._done is None else None
-        return {**state, "tokens": tokens} if tokens else state
+        if tokens:
+            state = {**state, "tokens": tokens}
+        if self.ladder.active and not self.ladder.connected:
+            state = {**state, "leash": llm_ladder.NOT_CONNECTED}  # the dot and the cards say so, always
+        return state
 
     def _state_base(self) -> dict:
         routine = None
         if self._learned is not None:
             state = view.learned(self.routines + [h.routine() for h in self.handoffs],
                                  lambda rule: self.ledger.standing(USER, rule).rung,
-                                 self._learned["confirm"], self.paused)
+                                 self._learned["confirm"], self.paused, main=self._main)
         elif self._done is not None:
             d = self._done
             routine = d.suggestion.routine

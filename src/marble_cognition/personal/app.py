@@ -80,6 +80,7 @@ async def agent(pw: Any, window: Any, home: Path, stop: threading.Event, parts: 
         await watch_activity(context, marble.activity)
         await capture.start()
         ready(marble)
+        marble.announce()  # connected to Leash or not: said at startup, never silent
         await marble.relearn()
         while not (stop.is_set() or marble.quit or closed.is_set()):
             await marble.tick()

@@ -23,6 +23,9 @@ from pydantic import BaseModel, Field
 from .contracts import Episode, LearnedRoutine, PageEvent, Step, Suggestion, Target
 from .routines import _segments, _step_from
 
+# The owner's switch (one place): False = Merge fills the form and the person presses Create themselves (the pause
+# before the write). True = Merge also presses Create; the person's Merge is then the consent to publish.
+MERGE_CREATES = False
 WINDOW_S = 900.0  # a filing that starts more than 15 minutes after the message is not about it
 MIN_SUPPORT = 2
 MSG = "{{message.%s}}"
@@ -64,6 +67,15 @@ def message_fields(text: str | None) -> dict[str, str]:
     if desc:
         out["description"] = desc
     return out
+
+
+def parsed_cleanly(text: str | None) -> bool:
+    """Perception: can ``message_fields`` read this without guessing? The labelled form, or a short first line (the
+    title) followed by more lines. Anything else is what the LLM ladder's tier 1b is for."""
+    lines = [ln.strip() for ln in (text or "").replace("\r", "").split("\n") if ln.strip()]
+    if any((m := _LABELLED.match(ln)) and m.group(1).lower() == "title" for ln in lines):
+        return True
+    return len(lines) >= 2 and len(lines[0]) <= 80
 
 
 def _norm(s: str | None) -> str:
@@ -266,10 +278,17 @@ def fill(h: Handoff, fields: dict[str, str]) -> list[Step]:
     return out
 
 
-def suggest_handoff(handoffs: list[Handoff], event: PageEvent) -> tuple[Handoff, Suggestion] | None:
+def expects(handoffs: list[Handoff], event: PageEvent) -> bool:
+    """A learned handoff is waiting for this sender on this site (only such messages may ever reach a model)."""
+    return bool(event.kind == "message" and event.value and event.target) and any(
+        h.sender.casefold() == event.target.name.casefold() and h.source_origin == event.origin for h in handoffs)
+
+
+def suggest_handoff(handoffs: list[Handoff], event: PageEvent,
+                    fields: dict[str, str] | None = None) -> tuple[Handoff, Suggestion] | None:
     if event.kind != "message" or not event.value or not event.target:
         return None
-    fields = message_fields(event.value)
+    fields = message_fields(event.value) if fields is None else fields
     if "title" not in fields:
         return None
     for h in handoffs:

@@ -130,7 +130,7 @@ _LONG_NUMBER = re.compile(r"\b\d{4,}\b")  # codes, account and order numbers; "#
 SECRET_NAME = "[secret field]"
 
 # Every key any prompt payload may contain (the regression test checks the real request against this set).
-# "message" only ever carries a chat message, and only under its own opt-in (LYCHEE_LLM_HANDOFF=1, ladder.py).
+# "message" only ever carries a chat message, and only for a sender a learned handoff waits for (ladder.py, tier "handoff").
 ALLOWED_KEYS = frozenset({"kind", "role", "name", "tag", "target", "value_class", "key", "fills_a_value",
                           "support", "trigger", "steps", "risky_so_far", "routine", "step",
                           "candidates", "outline", "recent", "message", "options"})
@@ -533,7 +533,7 @@ class LLMAssist:
             tmp = self.spend_path.with_suffix(".tmp")
             doc = {"usd": round(self.spent_usd() + usd, 6)}
             if tokens or self.spent_tokens():
-                doc["tokens"] = self.spent_tokens() + int(tokens)  # what the window's "~N tokens" add up to
+                doc["tokens"] = self.spent_tokens() + int(tokens)  # what the window's token counts add up to
             tmp.write_text(_dump(doc), encoding="utf-8")
             os.replace(tmp, self.spend_path)
         except OSError:

@@ -58,7 +58,8 @@ class Window:
 
     def render(self, state: dict) -> None:
         self.states.append({"t": round(time.time(), 2), **{k: state.get(k) for k in
-                            ("kind", "caption", "title", "quote", "why", "accept", "tag", "text", "body", "rows")}})
+                            ("kind", "caption", "title", "quote", "why", "accept", "tag", "text", "body", "rows",
+                                                "diff", "dismiss_label", "tokens", "leash")}})
 
     def last(self) -> dict:
         return self.states[-1] if self.states else {}
@@ -129,10 +130,17 @@ async def rehearse(out: Path, headed: bool, fallback: bool = False) -> list[tupl
         ok = await until(marble, lambda: win.last().get("kind") == "offer")
         st = win.last()
         check("corner window opens on its own when the DM arrives", ok, f"{time.monotonic() - t0:.1f}s")
-        check("copy", st.get("title") == "Shaurya has sent you an issue regarding Leash, do you want to create one "
-              "in Linear?", st.get("title", ""))
-        check("offer: caption, quote, button", st.get("caption") == "Next step" and st.get("accept") == "Create in Linear"
-              and st.get("quote") == "Budget alert fires twice when a call is retried", json.dumps(st)[:160])
+        check("copy", st.get("title") == "Lychee opened a pull request to create it in Linear: Merge?",
+              st.get("title", ""))
+        diff = {d.get("field"): (d.get("before"), d.get("after")) for d in st.get("diff") or []}
+        check("pull request: subtitle, diff, Merge / Close",
+              st.get("caption") == "Pull request" and st.get("accept") == "Merge" and st.get("dismiss_label") == "Close"
+              and st.get("quote") == "From Shaurya's Slack message about Leash"
+              and diff.get("Title") == ("(empty)", "Budget alert fires twice when a call is retried")
+              and diff.get("Priority") == ("(empty)", "High") and diff.get("Label") == ("(empty)", "Bug")
+              and set(diff) == {"Title", "Description", "Priority", "Label"}, json.dumps(st)[:200])
+        check("cost line", st.get("tokens") in (None, "0 tokens", "Not connected to Leash")
+              or str(st.get("tokens", "")).startswith("Leash · model: "), str(st.get("tokens")))
         await chat.screenshot(path=str(out / "2_message_arrived.png"))
 
         win.on_action({"kind": "accept"})  # Tab

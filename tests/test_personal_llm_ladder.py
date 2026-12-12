@@ -77,17 +77,20 @@ def harness(tmp_path, **kw):
 
 
 # --- flags and the Leash gate ---------------------------------------------------------------------------------------
-@pytest.mark.parametrize("raw,handoff,want", [
-    ("", "", set()), ("0", "", set()), ("1", "", {"name"}), ("on", "", {"name"}),
-    ("all", "", {"name", "locate", "next"}), ("name,locate", "", {"name", "locate"}), ("handoff", "", set()),
-    ("", "1", {"handoff"}), ("all", "1", {"name", "locate", "next", "handoff"}), ("bogus", "", set()),
+ALL = {"name", "handoff", "locate", "next"}
+
+
+@pytest.mark.parametrize("raw,want", [
+    ("", ALL), ("1", ALL), ("all", ALL), ("on", ALL), ("0", set()), ("off", set()),
+    ("name,handoff", {"name", "handoff"}), ("locate next", {"locate", "next"}), ("bogus", set()),
 ])
-def test_tiers_from_env(raw, handoff, want):
-    assert L.tiers_from_env({"LYCHEE_LLM": raw, "LYCHEE_LLM_HANDOFF": handoff}) == want
+def test_tiers_from_env_on_by_default(raw, want):
+    assert L.tiers_from_env({"LYCHEE_LLM": raw}) == want
 
 
-def test_marble_llm_off_beats_every_flag():
-    assert L.tiers_from_env({"LYCHEE_LLM": "all", "LYCHEE_LLM_HANDOFF": "1", "MARBLE_LLM_OFF": "1"}) == set()
+def test_marble_llm_off_is_the_kill_switch():
+    assert L.tiers_from_env({"LYCHEE_LLM": "all", "MARBLE_LLM_OFF": "1"}) == set()
+    assert L.tiers_from_env({"MARBLE_LLM_OFF": "1"}) == set()
 
 
 @pytest.mark.parametrize("url,ok", [
@@ -99,14 +102,42 @@ def test_leash_problem(url, ok):
     assert (L.leash_problem({"OPENAI_BASE_URL": url}) == "") is ok
 
 
-def test_off_by_default_no_tokens_in_any_state(tmp_path):
+def test_kill_switch_is_exactly_the_old_window(monkeypatch, tmp_path):
+    monkeypatch.setenv("MARBLE_LLM_OFF", "1")
     h = harness(tmp_path)
     assert h.marble.ladder is L.OFF and not h.marble.ladder.active
+    h.marble.announce()
     h.pause_after_event()
     h.say("accept")
     h.tick(after=6)
-    assert h.window.states and all("tokens" not in s for s in h.window.states)
+    assert h.window.states and all("tokens" not in s and "leash" not in s for s in h.window.states)
     assert h.marble._llm == {} and h.marble._naming is None
+
+
+def test_on_by_default_but_not_connected_says_so(tmp_path):
+    logs = []
+    h = Harness(tmp_path)  # nothing set: no Leash URL, no key
+    h.marble.log = logs.append
+    h.marble.ladder.log = logs.append
+    assert h.marble.ladder.active and not h.marble.ladder.connected
+    h.marble.announce()
+    h.tick()
+    assert h.kind == "hint" and "Not connected to Leash" in h.window.state["text"]
+    assert h.window.state["leash"] == "Not connected to Leash"
+    assert any("NOT connected to Leash" in line for line in logs)
+    h.tick(after=7)
+    assert h.kind == "presence" and h.window.state["leash"] == "Not connected to Leash"  # the dot keeps saying it
+    h.pause_after_event()
+    assert h.kind == "ask" and h.window.state["tokens"] == "Not connected to Leash"
+    h.say("accept")
+    assert h.window.state["tokens"] == "Not connected to Leash"
+
+
+def test_startup_line_when_connected(monkeypatch, tmp_path):
+    ladder_on(monkeypatch, tmp_path, FakeClient())
+    monkeypatch.setenv("MARBLE_LLM_MODEL", "auto")
+    line = L.startup_line(L.from_env())
+    assert line.startswith("Lychee: connected to Leash at " + LEASH) and "model auto" in line
 
 
 @pytest.mark.parametrize("base", [None, "https://api.openai.com/v1", "http://192.168.1.4:4141/v1"])
@@ -120,7 +151,7 @@ def test_not_leash_means_no_call_and_one_reason(monkeypatch, tmp_path, base):
     assert len(logs) == 1 and "not calling any model" in logs[0].lower()
     h.pause_after_event()
     assert h.window.state["title"] == "Label new issues 'triage' like the last 5?"  # the learner's own words
-    assert h.window.state["tokens"] == "0 tokens"
+    assert h.window.state["tokens"] == "Not connected to Leash" and h.window.state["leash"] == "Not connected to Leash"
 
 
 # --- tier 1a: names, questions, risky only ON -------------------------------------------------------------------------
@@ -132,7 +163,7 @@ def test_new_routine_is_named_once_and_the_window_shows_its_tokens(monkeypatch, 
     assert h.marble.routines[0].title == "Triage new issues" and h.marble.routines[0].rule_id == "r1"
     h.pause_after_event()
     assert h.kind == "ask" and h.window.state["title"] == "Want me to label it 'triage'?"
-    assert h.window.state["tokens"] == f"~1,100 tokens · {ANSWERED} via Leash"
+    assert h.window.state["tokens"] == f"Leash · model: {ANSWERED} · 1,100 tokens"
     assert assist.spent_tokens() == 1100
     assert json.loads(assist.spend_path.read_text())["tokens"] == 1100
     h.say("accept")
@@ -154,7 +185,7 @@ def test_cache_hit_in_a_new_process_costs_nothing(monkeypatch, tmp_path):
     h = harness(tmp_path)
     assert client.calls == [] and h.marble.routines[0].title == "Triage new issues"
     h.pause_after_event()
-    assert h.window.state["tokens"] == "0 tokens · cached"
+    assert h.window.state["tokens"] == f"Leash · model: {ANSWERED} · 0 tokens · cached"
 
 
 def test_model_can_pin_risky_on(monkeypatch, tmp_path):
@@ -184,7 +215,7 @@ def test_bad_or_failing_answers_leave_the_learners_words(monkeypatch, tmp_path):
     assert h.marble.routines[0].title == "Label new issues 'triage'"
     h.pause_after_event()
     assert h.window.state["title"] == "Label new issues 'triage' like the last 5?"
-    assert h.window.state["tokens"].startswith("~1,100 tokens")  # tokens were spent, so they are shown
+    assert h.window.state["tokens"].endswith(" · 1,100 tokens")  # tokens were spent, so they are shown
 
 
 def test_gateway_down_is_quiet(monkeypatch, tmp_path):
@@ -225,7 +256,7 @@ def test_branch_question_comes_from_the_model_with_its_tokens(monkeypatch, tmp_p
     assert set(sent) == {"trigger", "options"} and len(sent["options"]) == 2
     h.pause_after_event()
     assert h.kind == "ask" and h.window.state["title"] == "Which label do new bugs get?"
-    assert h.window.state["tokens"] == f"~1,100 tokens · {ANSWERED} via Leash"
+    assert h.window.state["tokens"] == f"Leash · model: {ANSWERED} · 1,100 tokens"
 
 
 # --- privacy: allow-list, redaction, prompt size ---------------------------------------------------------------------
@@ -302,3 +333,143 @@ def test_describe_is_one_call_not_two():
     r = routine()
     both = _size(A.plan_name_routine(r)) + _size(A.plan_classify_risky(r.steps[-1], r))
     assert _size(A.plan_describe_routine(r)) < both
+
+
+# --- the pull request window and main --------------------------------------------------------------------------------
+def test_offer_is_a_pull_request_with_a_diff(monkeypatch, tmp_path):
+    from marble_cognition.trust import OFFER
+
+    ladder_on(monkeypatch, tmp_path, FakeClient())
+    h = harness(tmp_path)
+    h.earn(OFFER)
+    h.pause_after_event()
+    st = h.window.state
+    assert st["kind"] == "offer" and st["title"] == "Lychee opened a pull request: Triage new issues"
+    assert st["accept"] == "Merge" and st["dismiss_label"] == "Close"
+    assert st["diff"] == [{"field": "click", "after": "Labels"}, {"field": "Filter", "after": "triage"}]
+
+
+def test_merged_joins_main_and_revert_does_not(monkeypatch, tmp_path):
+    ladder_on(monkeypatch, tmp_path, FakeClient())
+    h = harness(tmp_path)
+    h.pause_after_event()
+    h.say("accept")
+    assert h.window.state["undo_label"] == "Revert" and h.window.state["text"] == "Merged: Triage new issues"
+    h.say("undo")  # Revert inside the window: not part of main
+    h.tick(after=6)
+    assert h.marble._main == []
+    h.event(episode="ep2")
+    h.tick(after=4.5)
+    h.say("accept")
+    h.tick(after=6)
+    assert [m["text"] for m in h.marble._main] == ["Triage new issues"]
+    h.say("learned")
+    assert h.window.state["main"] == [{"text": "Triage new issues", "tokens": "0 tokens"}]
+    assert json.loads((tmp_path / "main.json").read_text())[0]["text"] == "Triage new issues"
+
+
+# --- tier 1b: a messy Slack message -> issue fields ----------------------------------------------------------------
+SLACK = "https://slack.test"
+MESSY = ("hey can you file this, the budget alert fires twice when a call is retried after a 429. "
+         "pretty urgent, it's a bug. ping me at jane.doe@example.com")
+
+
+def _handoff():
+    from marble_cognition.personal.handoff import Handoff
+
+    steps = [Step(kind="click", target=Target(role="button", name="New issue")),
+             Step(kind="input", target=Target(role="textbox", name="Issue title"), value="{{message.title}}"),
+             Step(kind="input", target=Target(role="textbox", name="Add description"), value="{{message.description}}")]
+    return Handoff(rule_id="ho_x", sender="Shaurya", source_origin=SLACK, origin=ORIGIN, start_url=f"{ORIGIN}/leash/team",
+                   steps=steps, commit=Step(kind="click", target=Target(role="button", name="Create issue")), support=3,
+                   evidence=["m1", "m2", "m3"], site_name="Linear", source_name="Slack")
+
+
+def _message(h, text, sender="Shaurya"):
+    e = PageEvent(ts=h.clock.t, tab_id="slack", url=f"{SLACK}/dm", origin=SLACK, kind="message",
+                  target=Target(role="message", name=sender), value=text)
+    h.marble.on_event(e, h.page)
+    h.tick()
+    if h.marble._extracting is not None:
+        h.run(h.marble._extracting)
+    h.tick()
+
+
+def _handoff_harness(monkeypatch, tmp_path, client):
+    ladder_on(monkeypatch, tmp_path, client)
+    h = harness(tmp_path, routines=[])
+    h.marble.handoffs = [_handoff()]
+    client.calls.clear()
+    return h
+
+
+def test_messy_message_is_extracted_into_a_pull_request(monkeypatch, tmp_path):
+    out = A.MessageOut(title="Budget alert fires twice when a call is retried",
+                       description="the budget alert fires twice when a call is retried after a 429.",
+                       priority="urgent", label="bug")
+    client = FakeClient({"MessageOut": out})
+    h = _handoff_harness(monkeypatch, tmp_path, client)
+    _message(h, MESSY)
+    assert len(client.calls) == 1 and "jane.doe" not in client.sent() and "[email]" in client.sent()
+    st = h.window.state
+    assert st["title"] == "Lychee opened a pull request to create it in Linear: Merge?"
+    assert st["quote"] == "From Shaurya's Slack message about Leash"
+    rows = {d["field"]: (d["before"], d["after"]) for d in st["diff"]}
+    assert rows["Title"] == ("(empty)", "Budget alert fires twice when a call is retried")
+    assert rows["Priority"] == ("(empty)", "urgent") and rows["Label"] == ("(empty)", "bug")
+    assert st["tokens"] == f"Leash · model: {ANSWERED} · 1,100 tokens"
+    filled = {s.target.name: s.value for s in h.marble._shown.suggestion.steps if s.kind == "input"}
+    assert filled["Issue title"] == "Budget alert fires twice when a call is retried"
+
+
+def test_invented_values_are_dropped_or_refused(monkeypatch, tmp_path):
+    out = A.MessageOut(title="Budget alert fires twice", description="", priority="P0", label="infra")
+    h = _handoff_harness(monkeypatch, tmp_path, FakeClient({"MessageOut": out}))
+    _message(h, MESSY)
+    rows = {d["field"] for d in h.window.state["diff"]}
+    assert rows == {"Title"}  # "P0" and "infra" are not in the message: never guessed
+    made_up = A.MessageOut(title="Database migration failed overnight", description="", priority="", label="")
+    assert A.grounded_fields(made_up.model_dump(), MESSY) is None
+
+
+def test_clean_messages_and_strangers_make_no_call(monkeypatch, tmp_path):
+    client = FakeClient({"MessageOut": A.MessageOut(title="x", description="", priority="", label="")})
+    h = _handoff_harness(monkeypatch, tmp_path, client)
+    _message(h, "Title: Gateway returns 502\nDescription: after 30s\nPriority: High")
+    assert client.calls == [] and h.window.state["tokens"] == "0 tokens"  # learned: the local parser reads it
+    h.say("dismiss")
+    _message(h, MESSY, sender="Someone else")
+    assert client.calls == []  # no learned handoff waits for this sender: the message never leaves the machine
+
+
+def test_not_connected_falls_back_to_the_local_parser(monkeypatch, tmp_path):
+    client = FakeClient()
+    h = _handoff_harness(monkeypatch, tmp_path, client)
+    monkeypatch.delenv("OPENAI_BASE_URL")
+    h.marble.ladder._status = None
+    _message(h, MESSY)
+    assert client.calls == [] and h.window.state["tokens"] == "Not connected to Leash"
+    assert h.window.state["diff"][0]["after"].startswith("hey can you file this")  # local values only
+
+
+# --- Slack -> Linear demo with the ladder ON (fake client) ----------------------------------------------------------
+def test_linear_demo_rehearsal_with_the_ladder_on(monkeypatch, tmp_path):
+    import asyncio
+    import importlib.util
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    client = FakeClient({"MessageOut": A.MessageOut(title="unused", description="", priority="", label="")})
+    ladder_on(monkeypatch, tmp_path, client)
+    spec = importlib.util.spec_from_file_location("linear_demo_rehearse", root / "scripts" / "linear_demo_rehearse.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    try:
+        checks = asyncio.run(mod.rehearse(tmp_path / "out", headed=False, fallback=False))
+    except Exception as e:  # pragma: no cover
+        if "Executable doesn't exist" in str(e) or "channel" in str(e):
+            pytest.skip(f"Chrome can't launch: {e}")
+        raise
+    bad = [(c, d) for c, ok, d in checks if not ok]
+    assert not bad, bad
+    assert [c["text_format"].__name__ for c in client.calls].count("MessageOut") == 0  # the demo message is clean
