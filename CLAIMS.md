@@ -5,3 +5,4 @@
 2026-12-11 19:35 UTC | claude subagent policy | #3 policy | claude/policy | DONE PR #14
 2026-12-11 19:35 UTC | claude subagent decider | #4 decider | claude/decider | DONE PR #15
 2026-12-11 19:35 UTC | claude subagent browser | #5 browser runtime + overlay | claude/browser | DONE PR #16
+2026-12-12 09:30 UTC | claude subagent l11 | #46 L11 learned reply classifier (data script, trainer, learn/text.py, guardrail tripwire) | claude/l11-classifier | CLAIMED
