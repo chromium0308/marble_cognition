@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Northwind · #bugs · Slack (fictional)</title>
+<meta
+  http-equiv="Content-Security-Policy"
+  content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+/>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; display: flex; background: #fff; color: #1d1c1d;
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  #sidebar { width: 240px; flex: none; background: #3f0e40; color: #cfc3cf; padding: 14px 0; }
+  #sidebar h1 { margin: 0 16px 14px; font-size: 18px; color: #fff; }
+  #sidebar .section { margin: 14px 16px 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #a58ba6; }
+  #sidebar ul { list-style: none; margin: 0; padding: 0; }
+  #sidebar li { padding: 3px 16px; }
+  #sidebar li.active { background: #1164a3; color: #fff; font-weight: 600; }
+  #sidebar .me { margin: 18px 16px 0; font-size: 13px; color: #a58ba6; }
+  #main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  header.top { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid #ddd; }
+  header.top h2 { margin: 0; font-size: 17px; }
+  header.top .topic { color: #616061; font-size: 13px; flex: 1; }
+  header.top .date { color: #616061; font-size: 13px; }
+  button {
+    font: inherit; font-size: 13px; padding: 5px 11px; background: #fff; color: #1d1c1d;
+    border: 1px solid #b5b3b5; border-radius: 6px; cursor: pointer;
+  }
+  button:hover:enabled { background: #f4ede4; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: #007a5a; border-color: #007a5a; color: #fff; }
+  button.primary:hover:enabled { background: #006b4f; }
+  button.link { border-color: transparent; background: none; color: #1264a3; padding: 2px 6px; }
+  button.link:hover:enabled { background: #e8f5fa; }
+  #body { flex: 1; display: flex; min-height: 0; }
+  #channel { flex: 1; min-width: 0; overflow-y: auto; padding: 8px 20px 20px; }
+  .daymark { text-align: center; color: #616061; font-size: 12px; margin: 10px 0; }
+  article.msg { padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; }
+  article.msg:hover { background: #f8f8f8; }
+  article.msg.selected { background: #fff8e1; border-color: #f2d98a; }
+  article.msg.new { animation: fresh 1.6s ease-out; }
+  @keyframes fresh { from { background: #e3f4ee; } to { background: transparent; } }
+  .msg-head { display: flex; align-items: baseline; gap: 8px; }
+  .msg-author { font-weight: 700; }
+  .msg-time { color: #616061; font-size: 12px; }
+  .msg-text { margin: 2px 0 4px; }
+  .msg-actions { display: flex; gap: 4px; align-items: center; }
+  .reply-count { color: #1264a3; font-size: 12px; margin-left: 6px; }
+  #thread { width: 360px; flex: none; border-left: 1px solid #ddd; display: flex; flex-direction: column; background: #fff; }
+  #thread[hidden] { display: none; }
+  #thread header { padding: 10px 16px; border-bottom: 1px solid #ddd; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+  #thread .scroll { flex: 1; overflow-y: auto; padding: 10px 16px; }
+  #thread .root { padding-bottom: 10px; border-bottom: 1px solid #eee; margin-bottom: 8px; }
+  .reply { padding: 6px 0; }
+  .reply .reply-author { font-weight: 700; }
+  .reply .reply-time { color: #616061; font-size: 12px; margin-left: 6px; }
+  .reply .reply-text { margin: 1px 0 3px; white-space: pre-wrap; }
+  #thread .composer { padding: 10px 16px; border-top: 1px solid #ddd; }
+  #thread label { display: block; font-size: 12px; color: #616061; margin-bottom: 3px; }
+  #thread textarea { width: 100%; min-height: 64px; font: inherit; padding: 6px 8px; border: 1px solid #b5b3b5; border-radius: 6px; resize: vertical; }
+  #thread .composer .row { display: flex; justify-content: flex-end; margin-top: 6px; }
+  #slack-toast {
+    position: fixed; left: 260px; bottom: 18px; background: #1d1c1d; color: #fff; padding: 8px 14px;
+    border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .15s; pointer-events: none;
+  }
+  #slack-toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<nav id="sidebar" aria-label="Workspace">
+  <h1>Northwind</h1>
+  <div class="section">Channels</div>
+  <ul>
+    <li># general</li>
+    <li class="active"># bugs</li>
+    <li># releases</li>
+    <li># design</li>
+    <li># random</li>
+  </ul>
+  <div class="section">Direct messages</div>
+  <ul>
+    <li>Priya Raman</li>
+    <li>Hana Okafor</li>
+    <li>Dev Patel (you)</li>
+  </ul>
+  <div class="me">Fictional workspace. Mon 7 Dec 2026.</div>
+</nav>
+<div id="main">
+  <header class="top">
+    <h2># bugs</h2>
+    <span class="topic">Report problems with the Northwind shop here</span>
+    <span class="date">Monday, December 7, 2026</span>
+    <button id="deliver" type="button">Deliver next message</button>
+  </header>
+  <div id="body">
+    <main id="channel" aria-label="Messages in #bugs">
+      <div class="daymark">Today · Monday, December 7</div>
+      <div id="messages"></div>
+    </main>
+    <aside id="thread" aria-label="Thread" hidden>
+      <header><span>Thread</span><button type="button" id="close-thread" class="link">Close</button></header>
+      <div class="scroll">
+        <div class="root" id="thread-root"></div>
+        <div id="replies"></div>
+      </div>
+      <div class="composer">
+        <label for="reply-text">Reply</label>
+        <textarea id="reply-text" placeholder="Reply to thread"></textarea>
+        <div class="row"><button type="button" id="send-reply" class="primary">Send reply</button></div>
+      </div>
+    </aside>
+  </div>
+</div>
+<div id="slack-toast" role="status"></div>
+<script>
+  // Inline copy of messages.json (single source of truth; a test keeps them identical).
+  const DATA = /*MESSAGES*/{"date": "2026-12-07", "permalink_base": "https://northwind.slack.test/archives/bugs/p", "seed": [{"id": "M-1", "author": "Priya Raman", "time": "08:41", "text": "Morning all. Release 2.4 goes out at 10:00 today, changelog is in the wiki."}, {"id": "M-2", "author": "Tomas Lindqvist", "time": "09:12", "text": "Checkout button does nothing on Safari since this morning. Steps: 1) add any item to cart 2) click Checkout 3) nothing happens. Worked yesterday."}, {"id": "M-3", "author": "Hana Okafor", "time": "09:20", "text": "Standup moved to 10:30 because of the release. Same room."}], "queue": [{"id": "M-4", "author": "Marcus Webb", "time": "10:47", "text": "Checkout page freezes on Firefox since the 2.4 release. Steps: 1) open the cart with 2+ items 2) click Place order 3) spinner never stops. Works fine in Chrome."}, {"id": "M-5", "author": "Priya Raman", "time": "11:03", "text": "lunch at 1?"}, {"id": "M-6", "author": "Sofia Duarte", "time": "11:30", "text": "Search returns no results on Android for anything with an umlaut after today's release. Steps: 1) open the app 2) type 'Küche' in the search bar 3) empty list. Worked yesterday."}]}/*END*/;
+
+  const ME = "Dev Patel";
+  const el = (id) => document.getElementById(id);
+  const msgs = [];            // {id, author, time, text, permalink, replies: [{id, author, text, time}]}
+  const queue = DATA.queue.slice();
+  let openId = null, nextReply = 1, nextMsg = 7, clock = 11 * 60 + 40, toastTimer = null;
+
+  const permalink = (id) => DATA.permalink_base + id.slice(2);
+  const stamp = () => { clock += 1; return String(Math.floor(clock / 60)).padStart(2, "0") + ":" + String(clock % 60).padStart(2, "0"); };
+
+  function mk(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function btn(text, cls, onclick) {
+    const b = mk("button", cls, text);
+    b.type = "button";
+    b.addEventListener("click", onclick);
+    return b;
+  }
+  function toast(text) {
+    const t = el("slack-toast");
+    t.textContent = text;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+
+  function add(m, fresh) {
+    const rec = { id: m.id, author: m.author, time: m.time, text: m.text, permalink: permalink(m.id), replies: [] };
+    msgs.push(rec);
+    const a = mk("article", "msg" + (fresh ? " new" : ""));
+    a.dataset.msgId = rec.id;
+    a.dataset.permalink = rec.permalink;
+    const head = mk("div", "msg-head");
+    head.append(mk("span", "msg-author", rec.author), mk("span", "msg-time", rec.time));
+    const actions = mk("div", "msg-actions");
+    actions.append(
+      btn("Open thread " + rec.id, "link", () => openThread(rec.id)),
+      btn("Copy link " + rec.id, "link", () => copyLink(rec.id)),
+      mk("span", "reply-count")
+    );
+    a.append(head, mk("div", "msg-text", rec.text), actions);
+    el("messages").append(a);
+    if (fresh) el("channel").scrollTop = el("channel").scrollHeight;
+    return rec;
+  }
+  const find = (id) => msgs.find((m) => m.id === id);
+  const article = (id) => document.querySelector('article.msg[data-msg-id="' + id + '"]');
+
+  function copyLink(id) {
+    window.__slack.clipboard = find(id).permalink;
+    toast("Link copied");
+  }
+
+  function renderThread() {
+    const th = el("thread");
+    document.querySelectorAll("article.msg").forEach((a) => a.classList.toggle("selected", a.dataset.msgId === openId));
+    if (!openId) { th.hidden = true; return; }
+    const m = find(openId);
+    th.hidden = false;
+    const root = el("thread-root");
+    root.replaceChildren();
+    const head = mk("div", "msg-head");
+    head.append(mk("span", "msg-author", m.author), mk("span", "msg-time", m.time));
+    root.append(head, mk("div", "msg-text", m.text));
+    const list = el("replies");
+    list.replaceChildren();
+    for (const r of m.replies) {
+      const row = mk("div", "reply");
+      row.dataset.replyId = r.id;
+      const h = mk("div");
+      h.append(mk("span", "reply-author", r.author), mk("span", "reply-time", r.time));
+      row.append(h, mk("div", "reply-text", r.text), btn("Delete reply " + r.id, "link", () => deleteReply(r.id)));
+      list.append(row);
+    }
+  }
+  function refreshCounts() {
+    for (const m of msgs) {
+      const c = article(m.id).querySelector(".reply-count");
+      c.textContent = m.replies.length ? m.replies.length + (m.replies.length === 1 ? " reply" : " replies") : "";
+    }
+  }
+  function openThread(id) { openId = id; renderThread(); el("reply-text").focus(); }
+
+  function sendReply() {
+    const ta = el("reply-text"), text = ta.value.trim();
+    if (!openId || !text) return null;
+    const r = { id: "R-" + nextReply++, author: ME, text, time: stamp() };
+    find(openId).replies.push(r);
+    ta.value = "";
+    renderThread(); refreshCounts();
+    return r.id;
+  }
+  function deleteReply(rid) {
+    for (const m of msgs) {
+      const i = m.replies.findIndex((r) => r.id === rid);
+      if (i >= 0) { m.replies.splice(i, 1); break; }
+    }
+    renderThread(); refreshCounts();
+  }
+  function deliverNext() {
+    const m = queue.shift();
+    el("deliver").disabled = queue.length === 0;
+    if (!m) return null;
+    add(m, true);
+    return m.id;
+  }
+
+  window.__slack = {
+    clipboard: "",
+    messages: () => msgs.map((m) => ({ id: m.id, author: m.author, time: m.time, text: m.text, permalink: m.permalink, replies: m.replies.length })),
+    replies: (id) => { const m = find(id); return m ? m.replies.map((r) => ({ ...r })) : []; },
+    deliverNext,
+    post: ({ author, text }) => {
+      const id = "M-" + nextMsg++;
+      add({ id, author: author || "Someone", time: stamp(), text: String(text || "") }, true);
+      return id;
+    },
+    openThreadId: () => openId,
+  };
+
+  DATA.seed.forEach((m) => add(m, false));
+  el("deliver").addEventListener("click", deliverNext);
+  el("send-reply").addEventListener("click", sendReply);
+  el("close-thread").addEventListener("click", () => { openId = null; renderThread(); });
+</script>
+</body>
+</html>
