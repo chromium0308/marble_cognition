@@ -59,7 +59,11 @@ def test_tab_in_a_desk_focused_jira_field_does_not_file(rig):
     assert n_issues(rt) == before and rt.flow is not None and rt.mode == "preview" and not rt.results
 
 
-def test_typing_u_in_a_desk_focused_reply_box_does_not_undo(rig):
+def test_typing_u_in_a_desk_focused_reply_box_does_not_undo(rig, monkeypatch):
+    # this test spends real seconds typing between filing and clicking Undo; on a slow CI runner that outlived the
+    # 5 s undo window, so the Undo click found nothing to undo. Widen the window for this test only.
+    import marble_cognition.lychee.runtime as R
+    monkeypatch.setattr(R, "UNDO_MS", 60_000)
     rt = rig
     mid = to_preview(rt)
     rt.slack.keyboard.press("Tab")
