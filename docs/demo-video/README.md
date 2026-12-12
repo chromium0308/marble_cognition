@@ -1,10 +1,10 @@
 # Demo video: what we're recording
 
-Hi Daksh. This folder is the plan for the Marble Personal demo video (one scenario, about 2 minutes). We record it on your computer, in your Linear workspace **leash**.
+Hi Daksh. This folder is the plan for the Lychee demo video (one scenario, about 2 minutes). We record it on your computer, in your Linear workspace **leash**.
 
 | File | What's in it |
 |---|---|
-| [scenario-1-slack-to-linear.md](scenario-1-slack-to-linear.md) | Shaurya sends you an issue on Slack. Marble offers to create it in Linear and fills it in. You press Create. |
+| [scenario-1-slack-to-linear.md](scenario-1-slack-to-linear.md) | Shaurya sends you an issue on Slack. Lychee offers to create it in Linear and fills it in. You press Create. |
 | [shot-list.md](shot-list.md) | Shot-by-shot timings, plus the recording checklist and fallback plan. |
 
 **Labels used in these files:**
@@ -16,5 +16,7 @@ Hi Daksh. This folder is the plan for the Marble Personal demo video (one scenar
 - Scenario 1: the flow is a FACT. The exact Slack message is a SUGGESTION until Shaurya confirms it.
 - **FACT: there is no scenario 2.** The video shows only scenario 1 (Shaurya's call, 12 Dec, because of time).
 - Code for scenario 1 is being built on `claude/linear-leash-demo`. Runbook: `docs/DEMO_LINEAR.md` on that branch, once it lands.
+
+**Name:** the product is **Lychee**. Marble is the company that ran the challenge. The `marble` command in code stays as it is.
 
 Deadline is about 22:00 UTC. All data on screen is fictional: no real customers, emails, keys or account numbers.
