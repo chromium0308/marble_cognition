@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "workflow_id": "slack-bug-to-jira",
+  "rollout_id": "seed-04",
+  "provenance": "synthetic",
+  "recording": null,
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "events": [
+    {
+      "t_ms": 0,
+      "node_id": "read",
+      "target": "Open thread H-4",
+      "type": "click",
+      "app": "slack",
+      "value": null,
+      "x": 430,
+      "y": 212
+    },
+    {
+      "t_ms": 3659,
+      "node_id": "read",
+      "target": "Copy link H-4",
+      "type": "click",
+      "app": "slack",
+      "value": null,
+      "x": 905,
+      "y": 242
+    },
+    {
+      "t_ms": 5907,
+      "node_id": "open",
+      "target": "Create issue",
+      "type": "click",
+      "app": "jira",
+      "value": null,
+      "x": 1118,
+      "y": 96
+    },
+    {
+      "t_ms": 8994,
+      "node_id": "fill",
+      "target": "Summary",
+      "type": "type",
+      "app": "jira",
+      "value": "Login loops back to the sign-in page on iOS"
+    },
+    {
+      "t_ms": 14417,
+      "node_id": "fill",
+      "target": "Steps to reproduce",
+      "type": "type",
+      "app": "jira",
+      "value": "1. Open the app on an iPhone\n2. Enter valid credentials\n3. Tap Sign in"
+    },
+    {
+      "t_ms": 18806,
+      "node_id": "fill",
+      "target": "Component",
+      "type": "select",
+      "app": "jira",
+      "value": "Accounts"
+    },
+    {
+      "t_ms": 24243,
+      "node_id": "fill",
+      "target": "Labels",
+      "type": "type",
+      "app": "jira",
+      "value": "ios, regression"
+    },
+    {
+      "t_ms": 27706,
+      "node_id": "fill",
+      "target": "Slack link",
+      "type": "type",
+      "app": "jira",
+      "value": "https://northwind.slack.test/archives/bugs/h4"
+    },
+    {
+      "t_ms": 30425,
+      "node_id": "priority",
+      "target": "Priority",
+      "type": "select",
+      "app": "jira",
+      "value": "P1"
+    },
+    {
+      "t_ms": 33134,
+      "node_id": "create",
+      "target": "Create",
+      "type": "click",
+      "app": "jira",
+      "value": null,
+      "x": 688,
+      "y": 702
+    },
+    {
+      "t_ms": 35844,
+      "node_id": "create",
+      "target": "Created SHOP-87",
+      "type": "observe",
+      "app": "jira",
+      "value": "https://northwind.jira.test/browse/SHOP-87"
+    },
+    {
+      "t_ms": 38447,
+      "node_id": "reply",
+      "target": "Reply",
+      "type": "type",
+      "app": "slack",
+      "value": "Filed SHOP-87: https://northwind.jira.test/browse/SHOP-87"
+    },
+    {
+      "t_ms": 42000,
+      "node_id": "reply",
+      "target": "Send reply",
+      "type": "click",
+      "app": "slack",
+      "value": null,
+      "x": 1002,
+      "y": 668
+    }
+  ],
+  "source": {
+    "msg_id": "H-4",
+    "author": "Tomas Lindqvist",
+    "text": "Login sends users straight back to the sign-in page on iOS after the new release. This is a regression and nobody on iPhone can get into their account.\nSteps to reproduce:\n1. Open the app on an iPhone\n2. Enter valid credentials\n3. Tap Sign in",
+    "permalink": "https://northwind.slack.test/archives/bugs/h4"
+  },
+  "result": {
+    "ticket": "SHOP-87",
+    "url": "https://northwind.jira.test/browse/SHOP-87",
+    "fields": {
+      "summary": "Login loops back to the sign-in page on iOS",
+      "steps": "1. Open the app on an iPhone\n2. Enter valid credentials\n3. Tap Sign in",
+      "component": "Accounts",
+      "labels": [
+        "ios",
+        "regression"
+      ],
+      "priority": "P1",
+      "link": "https://northwind.slack.test/archives/bugs/h4"
+    },
+    "reply": "Filed SHOP-87: https://northwind.jira.test/browse/SHOP-87"
+  }
+}

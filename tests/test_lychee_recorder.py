@@ -1,0 +1,200 @@
+import json
+import logging
+import shutil
+from pathlib import Path
+
+import pytest
+
+from marble_cognition.lychee.recipe import Recipe, RecipeStore
+from marble_cognition.lychee.recorder import LiveEvent, Recorder
+from marble_cognition.lychee.validate import LYCHEE_DATA, validate_tree
+
+SEEDS = LYCHEE_DATA / "slack-bug-to-jira" / "rollouts"
+MSG = {"msg_id": "M-2", "author": "Ana", "permalink": "https://northwind.slack.test/archives/bugs/p2",
+       "text": "Checkout button does nothing on Safari.\n1. Add item\n2. Click Place order. Regression since Tuesday."}
+URL = "https://northwind.jira.test/browse/SHOP-101"
+
+
+def ev(app, typ, target, t, value=None, **kw):
+    return {"app": app, "type": typ, "target": target, "t_ms": 1_000_000 + t, "value": value, **kw}
+
+
+def script(with_source=True, mid="M-2"):
+    s = [ev("slack", "click", f"Open thread {mid}", 0, x=400, y=200, msg_id=mid)]
+    if with_source:
+        s.append(ev("slack", "observe", f"Message {mid}", 50, json.dumps(MSG)))
+    s += [
+        ev("slack", "focus", "Reply", 100),
+        ev("jira", "click", "Create issue", 2000, x=1100, y=90),
+        ev("jira", "type", "Summary", 5000, "Checkout butt"),
+        ev("jira", "type", "Summary", 5200, "Checkout button does nothing on Safari"),
+        ev("jira", "type", "Steps to reproduce", 9000, "1. Add item\n2. Click Place order"),
+        ev("jira", "select", "Component", 11000, "Checkout"),
+        ev("jira", "type", "Labels", 13000, "Safari, Regression , safari"),
+        ev("jira", "type", "Slack link", 15000, MSG["permalink"]),
+        ev("jira", "select", "Priority", 18000, "P2"),
+        ev("jira", "click", "Create", 20000, x=700, y=5000),  # y outside the viewport: clamped
+        ev("jira", "observe", "Created SHOP-101", 20300, URL),
+        ev("slack", "type", "Reply", 24000, f"Filed SHOP-101: {URL}"),
+        ev("slack", "click", "Send reply", 26000, x=1000, y=660),
+    ]
+    return s
+
+
+def run(events, rec=None):
+    rec = rec or Recorder()
+    out = [r for e in events if (r := rec.feed(e))]
+    return rec, out
+
+
+def test_scripted_run_yields_one_recipe():
+    rec, out = run(script())
+    assert len(out) == 1
+    r = out[0]
+    assert r.workflow_id == "slack-bug-to-jira" and r.ticket == "SHOP-101" and r.provenance == "live"
+    assert r.source == MSG
+    assert r.fields == {"summary": "Checkout button does nothing on Safari",
+                        "steps": "1. Add item\n2. Click Place order", "component": "Checkout",
+                        "labels": ["safari", "regression"], "priority": "P2", "link": MSG["permalink"]}
+    assert r.reply == f"Filed SHOP-101: {URL}"
+    assert r.duration_ms == 26000
+    assert r.steps[0] == {"app": "slack", "type": "click", "target": "Open thread M-2"}
+    assert all(s["type"] != "observe" for s in r.steps)
+    assert rec.stage == "idle"
+    nodes = [e["node_id"] for e in rec.last_rollout["events"]]
+    assert nodes == ["read", "open", "fill", "fill", "fill", "fill", "fill", "priority", "create", "create",
+                     "reply", "reply"]
+    assert nodes.count("fill") == 5  # Summary keystrokes were coalesced
+
+
+def test_rollout_shape_and_validates(tmp_path):
+    rec, _ = run(script())
+    ro = rec.last_rollout
+    assert ro["events"][0]["t_ms"] == 0 and ro["provenance"] == "consented-human"
+    assert all(0 <= e["y"] < ro["viewport"]["height"] for e in ro["events"] if e["type"] == "click")
+    wf = tmp_path / "slack-bug-to-jira"
+    (wf / "rollouts").mkdir(parents=True)
+    shutil.copy(LYCHEE_DATA / "slack-bug-to-jira" / "workflow.json", wf / "workflow.json")
+    (wf / "rollouts" / f"{ro['rollout_id']}.json").write_text(json.dumps(ro))
+    assert "OK" in validate_tree(wf)
+
+
+def test_seeds_validate_and_load():
+    assert "OK: 1 Workflow(s), 4 rollout(s)" in validate_tree(LYCHEE_DATA)
+    recipes = RecipeStore([SEEDS]).all()
+    assert [r.recipe_id for r in recipes] == ["seed-01", "seed-02", "seed-03", "seed-04"]
+    assert all(r.provenance == "synthetic" and r.source["msg_id"].startswith("H-") for r in recipes)
+    assert all(30_000 <= r.duration_ms <= 60_000 for r in recipes)
+    checkout = [r for r in recipes if r.fields["component"] == "Checkout"]
+    assert sorted(r.fields["priority"] for r in checkout) == ["P1", "P2"]
+    assert sorted(r.fields["priority"] for r in recipes) == ["P1", "P1", "P2", "P2"]
+
+
+def test_seed_replay_reproduces_recipe():
+    for path in sorted(SEEDS.glob("*.json")):
+        ro = json.loads(path.read_text())
+        rec = Recorder(provenance="synthetic", rollout_id=ro["rollout_id"])
+        rec.set_source(ro["source"])
+        got = None
+        for e in ro["events"]:
+            got = rec.feed({**e, "t_ms": 5_000 + e["t_ms"]}) or got
+        assert got is not None
+        assert got.to_dict() == Recipe.from_rollout(ro).to_dict()
+
+
+def test_labels_and_summary_derive_from_message():
+    for r in RecipeStore([SEEDS]).all():
+        text = r.source["text"]
+        assert r.fields["steps"] in text
+        assert ("regression" in r.fields["labels"]) == ("regression" in text.lower())
+
+
+def test_abandoned_run_restarts():
+    s = script(mid="M-3")
+    prefix = [ev("slack", "click", "Open thread M-1", -5000, msg_id="M-1"),
+              ev("jira", "click", "Create issue", -3000, x=10, y=10),
+              ev("jira", "type", "Summary", -2000, "wrong bug")]
+    rec, out = run(prefix + s)
+    assert rec.restarts == 1 and len(out) == 1
+    assert out[0].fields["summary"] == "Checkout button does nothing on Safari"
+    assert out[0].source["msg_id"] == "M-3"
+    assert out[0].duration_ms == 26000
+
+
+def test_cancel_keeps_read_and_clears_form():
+    events = script()
+    i = next(n for n, e in enumerate(events) if e["target"] == "Summary")
+    events[i:i] = [ev("jira", "type", "Summary", 2500, "junk"), ev("jira", "click", "Cancel", 2600, x=5, y=5),
+                   ev("jira", "click", "Create issue", 2700, x=1100, y=90)]
+    _, out = run(events)
+    assert len(out) == 1 and out[0].fields["summary"].startswith("Checkout")
+    assert [s["target"] for s in out[0].steps].count("Create issue") == 1
+
+
+def test_rejected_create_is_not_recorded():
+    events = script()
+    i = next(n for n, e in enumerate(events) if e["target"] == "Summary")
+    events[i:i] = []  # create without summary first
+    events.insert(i, ev("jira", "click", "Create", 2500, x=700, y=700))
+    _, out = run(events)
+    assert len(out) == 1 and [s["target"] for s in out[0].steps].count("Create") == 1
+
+
+def test_no_source_event_is_graceful():
+    rec, out = run(script(with_source=False))
+    r = out[0]
+    assert r.source == {"msg_id": "M-2", "author": "", "text": "", "permalink": MSG["permalink"]}
+    assert r.fields["link"] == MSG["permalink"]
+
+
+def test_source_before_open_and_bad_source():
+    rec = Recorder()
+    rec.feed(ev("slack", "observe", "Message M-2", -10, json.dumps(MSG)))
+    rec.feed(ev("slack", "observe", "Message M-2", -5, "not json"))
+    rec.feed(ev("slack", "click", "Open thread M-2", 0))
+    assert rec.source == MSG
+
+
+def test_reply_without_key_does_not_complete():
+    events = script()
+    events[-2] = ev("slack", "type", "Reply", 24000, "on it")
+    rec, out = run(events)
+    assert out == [] and rec.stage == "created"
+
+
+def test_malformed_events_ignored():
+    bad = [None, 5, "x", {}, {"app": "mail", "type": "click", "target": "x", "t_ms": 1},
+           {"app": "slack", "type": "hover", "target": "x", "t_ms": 1},
+           {"app": "slack", "type": "click", "target": "  ", "t_ms": 1},
+           {"app": "slack", "type": "click", "target": "Open thread M-2", "t_ms": "soon"},
+           {"app": "slack", "type": "click", "target": 7, "t_ms": 1}]
+    assert all(LiveEvent.from_raw(b) is None for b in bad)
+    rec = Recorder()
+    assert [rec.feed(b) for b in bad] == [None] * len(bad)
+    junk = [{"app": "jira", "type": "type", "target": "Summary", "t_ms": 1, "value": "x"}]
+    events = script()
+    events[2:2] = bad + junk
+    _, out = run(events)
+    assert len(out) == 1 and out[0].ticket == "SHOP-101"
+
+
+def test_from_raw_normalises():
+    e = LiveEvent.from_raw({"app": "slack", "type": "click", "target": " Open thread M-2 ", "t_ms": 12.6,
+                            "x": 3.4, "y": "no", "value": 5, "msg_id": "bogus"})
+    assert (e.t_ms, e.x, e.y, e.value, e.msg_id, e.target) == (13, 3, None, None, None, "Open thread M-2")
+
+
+def test_json_roundtrip_and_store(tmp_path, caplog):
+    rec, out = run(script())
+    r = out[0]
+    assert Recipe.from_json(r.to_json()) == r
+    assert Recipe.from_json(r.to_dict()) == r
+    store = RecipeStore([tmp_path])
+    paths = store.save(r, rec.last_rollout, tmp_path)
+    assert len(paths) == 2
+    (tmp_path / "broken.json").write_text("{nope")
+    (tmp_path / "other.json").write_text(json.dumps({"hello": 1}))
+    with caplog.at_level(logging.WARNING):
+        got = RecipeStore([tmp_path, tmp_path / "missing"]).all()
+    assert got == [r] and "broken.json" in caplog.text and "other.json" in caplog.text
+    assert RecipeStore([tmp_path]).save(r, None, tmp_path / "sub")[0].name.endswith(".recipe.json")

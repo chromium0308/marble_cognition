@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "workflow_id": "slack-bug-to-jira",
+  "title": "File a Slack bug report as a Jira ticket",
+  "nodes": [
+    { "id": "read", "label": "Read bug report in Slack" },
+    { "id": "open", "label": "Open Create issue in Jira" },
+    { "id": "fill", "label": "Fill ticket fields" },
+    { "id": "priority", "label": "Choose priority" },
+    { "id": "create", "label": "Create issue" },
+    { "id": "reply", "label": "Reply in Slack with the link" }
+  ],
+  "edges": [
+    { "from": "read", "to": "open" },
+    { "from": "open", "to": "fill" },
+    { "from": "fill", "to": "priority", "condition": null },
+    { "from": "priority", "to": "create" },
+    { "from": "create", "to": "reply" }
+  ],
+  "open_question": "Which priority should this bug get when similar past bug reports were filed with different priorities?"
+}
