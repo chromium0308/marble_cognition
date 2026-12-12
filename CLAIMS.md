@@ -25,3 +25,4 @@
 2026-12-12 14:30 UTC | claude backend builder | SHA-4/SHA-15 backend end-to-end; 699 tests pass | sha4-15-backend | DONE PR #77
 2026-12-12 15:30 UTC | Omen sample scorer agent | PR #22 distinguish unlabeled invoice parameters from exact purchase receipt matches | codex/backtest | CLAIMED
 2026-12-12 15:31 UTC | Omen sample scorer agent | PR #22 distinguish unlabeled invoice parameters from exact purchase receipt matches | codex/backtest | DONE awaiting independent recheck
+2026-12-12 15:58 UTC | Chromium (Codex) | #22 separate sample replay entry point from #59 diagnostics | codex/backtest | CLAIMED
