@@ -33,3 +33,4 @@
 2026-12-12 18:02 UTC | claude builder (glass corners) | Marble Glass: clean rounded corners (clip WebView2 children, drop acrylic) | fix/glass-clean-corners | CLAIMED
 2026-12-12 18:15 UTC | claude builder (glass corners) | Marble Glass lychee palette + clean rounded corners | fix/glass-clean-corners | DONE
 2026-12-12 18:50 UTC | claude builder C (Marble Personal) | personal/act.py + app.py + `marble` command | t3/marble-personal-app-build | CLAIMED
+2026-12-12 18:46 UTC | claude builder A (personal) | Marble Personal A: capture owner's Chrome actions (personal/capture.py, capture.js, EpisodeStore) | marble-personal-a | CLAIMED
