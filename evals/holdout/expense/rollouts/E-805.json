@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "workflow_id": "expense-claims",
+  "rollout_id": "E-805",
+  "provenance": "synthetic",
+  "recording": null,
+  "viewport": {
+    "width": 1200,
+    "height": 750
+  },
+  "case": {
+    "id": "E-805",
+    "employee": "Otis Fenwick",
+    "category": "client entertainment",
+    "amount": 74.0,
+    "currency": "EUR",
+    "policy_limit": 150.0,
+    "receipt_attached": true,
+    "receipt_amount": 74.0,
+    "days_since_expense": 3,
+    "note": "Dinner with the Juniper Loom account team"
+  },
+  "events": [
+    {
+      "t_ms": 500,
+      "node_id": "claim",
+      "type": "click",
+      "target": "Open claim",
+      "x": 142,
+      "y": 184
+    },
+    {
+      "t_ms": 1400,
+      "node_id": "receipt",
+      "type": "click",
+      "target": "Check receipt",
+      "x": 372,
+      "y": 184
+    },
+    {
+      "t_ms": 2300,
+      "node_id": "policy",
+      "type": "click",
+      "target": "Check policy limit",
+      "x": 602,
+      "y": 184
+    },
+    {
+      "t_ms": 3200,
+      "node_id": "decide",
+      "type": "observe",
+      "target": "Choose where the claim should go"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "workflow_id": "expense-claims",
+  "rollout_id": "E-804",
+  "provenance": "synthetic",
+  "recording": null,
+  "viewport": {
+    "width": 1200,
+    "height": 750
+  },
+  "case": {
+    "id": "E-804",
+    "employee": "Leona Marsh",
+    "category": "travel",
+    "amount": 42.0,
+    "currency": "EUR",
+    "policy_limit": 100.0,
+    "receipt_attached": true,
+    "receipt_amount": 24.0,
+    "days_since_expense": 5,
+    "note": "Rail ticket for the warehouse visit"
+  },
+  "events": [
+    {
+      "t_ms": 500,
+      "node_id": "claim",
+      "type": "click",
+      "target": "Open claim",
+      "x": 142,
+      "y": 184
+    },
+    {
+      "t_ms": 1400,
+      "node_id": "receipt",
+      "type": "click",
+      "target": "Check receipt",
+      "x": 372,
+      "y": 184
+    },
+    {
+      "t_ms": 2300,
+      "node_id": "policy",
+      "type": "click",
+      "target": "Check policy limit",
+      "x": 602,
+      "y": 184
+    },
+    {
+      "t_ms": 3200,
+      "node_id": "decide",
+      "type": "observe",
+      "target": "Choose where the claim should go"
+    }
+  ]
+}
