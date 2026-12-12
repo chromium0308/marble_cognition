@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "workflow_id": "expense-claims",
+  "title": "Check an expense claim",
+  "nodes": [
+    { "id": "claim", "label": "Open claim" },
+    { "id": "receipt", "label": "Check receipt" },
+    { "id": "policy", "label": "Check policy limit" },
+    { "id": "decide", "label": "Choose where the claim should go" },
+    { "id": "verify", "label": "Read receipt line" }
+  ],
+  "edges": [
+    { "from": "claim", "to": "receipt" },
+    { "from": "receipt", "to": "policy" },
+    { "from": "policy", "to": "decide", "condition": null },
+    { "from": "decide", "to": "verify" }
+  ],
+  "open_question": "Which queue should this claim go to when its receipt, amount or category differs from earlier claims?"
+}
