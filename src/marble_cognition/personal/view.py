@@ -101,3 +101,25 @@ def learned(routines: list[LearnedRoutine], rung_of, confirm: bool, paused: bool
             "title": f"{n} routine{'' if n == 1 else 's'} learned" if n else "Nothing learned yet",
             "rows": [{"id": r.rule_id, "text": r.title, "count": r.support,
                       "badge": "Offer only" if r.risky else RUNG_NAMES[rung_of(r.rule_id)]} for r in routines]}
+
+
+
+def handoff_window(s: Suggestion, site: str, issue_title: str, why: str) -> dict[str, Any]:
+    """A message just arrived that the person usually files elsewhere. Always an Offer: creating it publishes."""
+    return {"kind": "offer", "caption": "Next step", "case": "", "title": s.question, "quote": issue_title,
+            "why": why, "accept": f"Create in {site}", "tag": "Offer"}
+
+
+def handoff_explain(title: str, text: str) -> dict[str, Any]:
+    return {"title": title, "rung": ASK, "text": text,
+            "reason": "Creating an issue publishes it, so I fill it in and you press Create.", "rows": [], "case": "",
+            "guardrail": GUARDRAIL, "tag": "Your trust"}
+
+
+def handoff_paused(n_fields: int, sender: str, commit: str, used_prefill: bool) -> dict[str, Any]:
+    word = commit.split()[0] if commit else "Create"
+    title = f"Filled {n_fields} field{'' if n_fields == 1 else 's'} from {sender}'s message. Review and press {word}."
+    body = ("I opened the new-issue form from its address with the title and description" if used_prefill
+            else "I stopped before") + f" '{commit}'. I won't press it."
+    return {"kind": "stop", "case": "", "title": title, "quote": "", "body": body, "tag": "Paused before write",
+            "open_label": "Show me"}

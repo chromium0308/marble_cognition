@@ -351,4 +351,66 @@
       ? describe(el) : null;
     send({ kind: "key", key, target });
   }, true);
+
+  // --- chat messages that ARRIVE after load (Slack-like DOM: data-qa attributes; several fallbacks) -----------------
+  // Only messages added after this script started count; history already on the page is marked seen and never sent.
+  (() => {
+    const MSG_SEL = '[data-qa="message_container"], [data-qa="virtual-list-item"] [data-qa="message_content"], ' +
+                    '.c-message_kit__message, [data-marble-message]';
+    const SENDER_SEL = '[data-qa="message_sender_name"], [data-qa="message_sender"], .c-message__sender_button, ' +
+                       '[data-marble-sender]';
+    const TEXT_SEL = '[data-qa="message-text"], .p-rich_text_section, .c-message_kit__blocks, [data-marble-text]';
+    const seen = new WeakSet();
+    let lastSender = "";
+    const markAll = (root) => {
+      for (const el of root.querySelectorAll ? root.querySelectorAll(MSG_SEL) : []) seen.add(el);
+    };
+    const textOf = (el) => {
+      const parts = [...el.querySelectorAll(TEXT_SEL)].filter((t) => !t.parentElement.closest(TEXT_SEL));
+      const t = parts.length ? parts.map((p) => p.innerText).join("\n") : "";
+      return (t || "").replace(/ /g, " ").trim().slice(0, 2000);
+    };
+    const senderOf = (el) => {
+      const s = el.querySelector(SENDER_SEL);
+      if (s && s.innerText.trim()) return s.innerText.trim().slice(0, 80);
+      // Slack groups consecutive messages: later ones carry no sender. Walk back to the last named one.
+      let prev = el.closest('[data-qa="virtual-list-item"], [role="listitem"]') || el;
+      for (let i = 0; i < 30 && prev; i++) {
+        prev = prev.previousElementSibling;
+        const n = prev && prev.querySelector && prev.querySelector(SENDER_SEL);
+        if (n && n.innerText.trim()) return n.innerText.trim().slice(0, 80);
+      }
+      return lastSender;
+    };
+    const report = (el) => {
+      if (seen.has(el)) return;
+      seen.add(el);
+      setTimeout(() => {  // let the message render its text
+        const text = textOf(el);
+        const sender = senderOf(el);
+        if (!text || !sender) return;
+        lastSender = sender;
+        send({ kind: "message", ts: Date.now() / 1000, title: document.title,
+               target: { role: "message", name: sender, tag: el.tagName.toLowerCase(), selector: "", href: "" },
+               value: text });
+      }, 300);
+    };
+    const start = () => {
+      if (!document.body) return setTimeout(start, 200);
+      markAll(document);
+      // Slack renders history lazily for a few seconds after load: anything in that window is history too.
+      const settledAt = Date.now() + 3000;
+      new MutationObserver((muts) => {
+        for (const m of muts) for (const n of m.addedNodes) {
+          if (n.nodeType !== 1) continue;
+          const found = n.matches(MSG_SEL) ? [n] : [...n.querySelectorAll(MSG_SEL)];
+          for (const el of found) {
+            if (Date.now() < settledAt || el.closest('[aria-busy="true"]')) { seen.add(el); continue; }
+            report(el);
+          }
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    };
+    start();
+  })();
 })();

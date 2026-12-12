@@ -17,7 +17,7 @@ from typing import Any, Awaitable, Callable
 from urllib.parse import urlsplit
 
 from ..trust import TrustLedger
-from . import act, view
+from . import act, handoff, view
 from .contracts import LearnedRoutine, PageEvent, Step, Suggestion
 
 USER = "me"
@@ -56,6 +56,7 @@ class _Shown:
     at: float
     state: dict
     options: list = field(default_factory=list)  # "choose": one Suggestion per choice
+    sticky: bool = False  # a handoff question: the person working in the page does not withdraw it
 
 
 @dataclass
@@ -107,6 +108,9 @@ class Marble:
         self._relearn_due = False
         self._rendered = ""
         self._branches: list[Any] = []  # places where the person picks different things: ask which
+        self.handoffs: list[handoff.Handoff] = []  # a message on one site -> filed on another (learned)
+        self._handoff_pending: tuple | None = None  # (Handoff, Suggestion, page, fields) waiting to be shown
+        self._awaiting: dict | None = None  # filled in, paused before the person's own commit click
 
     # --- from capture and the page -----------------------------------------------------------------------------------
     def muted(self, tab_id: str, ts: float | None = None) -> bool:
@@ -116,15 +120,19 @@ class Marble:
         return self.paused or since <= ts <= until
 
     def on_event(self, event: PageEvent, page: Any) -> None:
+        if event.kind == "message":
+            self._on_message(event, page)
+            return
         if self.muted(event.tab_id, event.ts):
             return
+        self._check_commit(event, page)
         previous = self._tabs.get(page)
         if previous and (previous[1] != event.origin or event.ts - previous[2] > EPISODE_GAP_S):
             self._relearn_due = True  # that episode is over
         self._tabs[page] = (event.tab_id, event.origin, event.ts)
         self._page, self._tab, self._fresh = page, event.tab_id, True
         self._last_input = max(self._last_input, event.ts)
-        if self._shown and self._shown.page is page and event.ts > self._shown.at:
+        if self._shown and self._shown.page is page and event.ts > self._shown.at and not self._shown.sticky:
             self._withdraw()
 
     def activity(self, page: Any, kind: str) -> None:
@@ -136,7 +144,7 @@ class Marble:
         if page in self._tabs:
             self._page, self._tab = page, self._tabs[page][0]
         # Scrolling to read is not "no thanks".
-        if kind != "wheel" and self._shown and self._shown.page is page:
+        if kind != "wheel" and self._shown and self._shown.page is page and not self._shown.sticky:
             self._withdraw()
 
     def on_action(self, msg: dict) -> None:
@@ -154,6 +162,7 @@ class Marble:
         since = now - self._learned_at
         if since >= RELEARN_EVERY_S or (self._relearn_due and since >= RELEARN_MIN_GAP_S):
             await self.relearn()
+        self._show_handoff()
         await self._consider()
         await self._drain()  # whatever was pressed while Marble was busy
         self._render()
@@ -163,6 +172,8 @@ class Marble:
         try:
             episodes = self.store.episodes()
             routines = await asyncio.to_thread(self.learner.learn, episodes)
+            self.handoffs = [h for h in await asyncio.to_thread(handoff.learn_handoffs, self.store.events())
+                             if h.rule_id not in self._forgotten]
             self._branches = await asyncio.to_thread(self.learner.ambiguous, episodes)
         except Exception as e:  # a learner bug must not take the app down
             self.log(f"[learn] {type(e).__name__}: {e}")
@@ -260,6 +271,105 @@ class Marble:
         address = urlsplit(url)
         origin = f"{address.scheme}://{address.netloc}"
         return address.scheme in ("http", "https") and bool(address.netloc) and origin == s.routine.origin
+
+    # --- handoffs: a message arrives here, the work happens on another site -------------------------------------------
+    def _on_message(self, event: PageEvent, page: Any) -> None:
+        if self.paused or self.muted(event.tab_id, event.ts):
+            return
+        try:
+            hit = handoff.suggest_handoff(self.handoffs, event)
+        except Exception as e:
+            self.log(f"[handoff] {type(e).__name__}: {e}")
+            return
+        if hit is None or hit[0].rule_id in self._forgotten:
+            return
+        self._handoff_pending = (hit[0], hit[1], page, handoff.message_fields(event.value))
+
+    def _show_handoff(self) -> None:
+        if self._handoff_pending is None or self.paused or self._done or self._learned is not None:
+            return
+        if self._shown and self._shown.kind not in ("hint",):
+            return
+        h, s, page, fields = self._handoff_pending
+        self._handoff_pending = None
+        self.ledger.configure(USER, h.rule_id, never_auto=True, demos=h.support, say=s.routine.title)
+        # Always an Offer, never Do: creating the issue publishes it, so the person presses the final write.
+        self._shown = _Shown("offer", s, page, self.clock(),
+                             view.handoff_window(s, h.site, fields.get("title", ""), handoff.explain_text(h)),
+                             sticky=True, options=[h, fields])
+
+    def _dest_page(self, h: handoff.Handoff, near: Any) -> Any:
+        for p in reversed(list(near.context.pages)):
+            if not p.is_closed() and self._on_origin(p.url, Suggestion(routine=h.routine(), episode_id="", confidence=0,
+                                                                        question="", steps=[])):
+                return p
+        return None
+
+    async def _run_handoff(self, shown: _Shown) -> None:
+        s = shown.suggestion
+        h, fields = shown.options
+        self._handled.add((s.routine.rule_id, s.episode_id))
+        page = self._dest_page(h, shown.page) or await shown.page.context.new_page()
+        tab = self._tabs.get(page, ("",))[0]
+        started = self.clock()
+        self._muted[tab] = (started, float("inf"))
+        self._render(view.doing(s.routine.title))
+        n, error = 0, ""
+        try:
+            await page.bring_to_front()
+            if not s.steps or s.steps[0].kind != "navigate":
+                await act.perform(page, Step(kind="navigate", url=h.start_url))
+            for step in s.steps:
+                await self.perform(page, step)
+                n += 1
+        except Exception as e:  # a target not found on the live site: fall back to the prefill address
+            error = str(e).splitlines()[0] if str(e) else type(e).__name__
+            self.log(f"[handoff] step {n + 1} failed ({error}); using the prefill address")
+            try:
+                await page.goto(handoff.prefill_url(h, fields))
+                await page.wait_for_load_state("load")
+            except Exception as e2:
+                error = f"{error}; prefill also failed: {e2}".splitlines()[0]
+                self._shown = _Shown("failed", s, page, self.clock(), view.stopped(error, n, len(s.steps)))
+                return
+        finally:
+            self._muted[tab] = (started, self.clock() + MUTE_GRACE_S)
+            if not tab:
+                self._muted.pop("", None)
+        commit = (h.commit.target.name if h.commit and h.commit.target else "") or "Create"
+        self._awaiting = {"page": page, "commit": commit, "title": fields.get("title", ""), "s": s, "at": self.clock()}
+        n_fields = 2 if error else handoff.filled_fields(h, s.steps)
+        self._shown = _Shown("stop", s, page, self.clock(),
+                             view.handoff_paused(n_fields, h.sender, commit, bool(error)), sticky=True)
+
+    def _check_commit(self, event: PageEvent, page: Any) -> None:
+        a = self._awaiting
+        if not a or a["page"] is not page or event.kind not in ("click", "submit", "key"):
+            return
+        name = (event.target.name if event.target else "") or ""
+        if name.casefold() != a["commit"].casefold() and (event.key or "").casefold() not in ("ctrl+enter", "cmd+enter"):
+            return
+        self._awaiting = None
+        task = asyncio.ensure_future(self._verify(a))
+        self._verifying = task
+
+    async def _verify(self, a: dict) -> None:
+        page, s, title = a["page"], a["s"], a["title"]
+        ok = False
+        for _ in range(20):
+            try:
+                ok = bool(title) and await page.get_by_text(title, exact=False).count() > 0 and \
+                    await page.evaluate("t => !document.activeElement || !document.activeElement.isContentEditable"
+                                        " || !document.activeElement.innerText.includes(t)", title)
+            except Exception:
+                ok = False
+            if ok:
+                break
+            await asyncio.sleep(0.25)
+        self.ledger.record(USER, s.routine.rule_id, "accept", s.episode_id, verified=ok)
+        text = f"Created and checked: {title}" if ok else f"I couldn't see '{title}' on the page. Please check it."
+        self._shown = None
+        self._done = _Done(s, page, [], self.clock() + view.UNDO_S, text, False, earns=False)
 
     # --- acting --------------------------------------------------------------------------------------------------------
     async def _run(self, s: Suggestion, page: Any, *, earns: bool = True, automatic: bool = False) -> None:
@@ -374,7 +484,10 @@ class Marble:
             self._shown = None
             if self._done:
                 await self._finish()
-            await self._run(shown.suggestion, shown.page)
+            if shown.suggestion.routine.rule_id.startswith("ho_"):
+                await self._run_handoff(shown)
+            else:
+                await self._run(shown.suggestion, shown.page)
         elif kind == "dismiss" and shown:
             self._shown = None
             self._handled.add((shown.suggestion.routine.rule_id, shown.suggestion.episode_id))
@@ -407,6 +520,7 @@ class Marble:
         self._write_forgotten()
         self.ledger.forget(USER, rule_id)
         self.routines = [r for r in self.routines if r.rule_id != rule_id]
+        self.handoffs = [h for h in self.handoffs if h.rule_id != rule_id]
         if self._shown and self._shown.suggestion.routine.rule_id == rule_id:
             self._shown = None
 
@@ -416,6 +530,7 @@ class Marble:
         self._forgotten.clear()
         self._write_forgotten()
         self.routines, self._shown, self._done, self._fresh = [], None, None, False
+        self.handoffs, self._handoff_pending, self._awaiting = [], None, None
         self._handled.clear()
         self._hinted.clear()
         self._withdrawn.clear()
@@ -435,7 +550,8 @@ class Marble:
     def _state(self) -> dict:
         routine = None
         if self._learned is not None:
-            state = view.learned(self.routines, lambda rule: self.ledger.standing(USER, rule).rung,
+            state = view.learned(self.routines + [h.routine() for h in self.handoffs],
+                                 lambda rule: self.ledger.standing(USER, rule).rung,
                                  self._learned["confirm"], self.paused)
         elif self._done is not None:
             d = self._done
@@ -445,6 +561,10 @@ class Marble:
             routine, state = self._shown.suggestion.routine, self._shown.state
         else:
             state = view.presence(self.paused)
+        if routine is not None and routine.rule_id.startswith("ho_"):
+            h = next((x for x in self.handoffs if x.rule_id == routine.rule_id), None)
+            explain = view.handoff_explain(routine.title, handoff.explain_text(h)) if h else view.explain()
+            return {**state, "personal": True, "paused": self.paused, "explain": explain}
         if routine is not None and routine.rule_id.startswith("amb_"):
             routine = None
         standing = self.ledger.standing(USER, routine.rule_id) if routine else None
