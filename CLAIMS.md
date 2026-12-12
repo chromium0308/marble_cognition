@@ -45,3 +45,4 @@
 2026-12-12 19:39 UTC | Omen (gmail_chrome) | SHA-18 Gmail-style opaque fragment context and composer Enter risk | omen/gmail-route-context | CLAIMED
 2026-12-12 19:41 UTC | Omen (gmail_chrome) | SHA-18 Gmail-style opaque fragment context and composer Enter risk | omen/gmail-route-context | DONE pending independent review
 2026-12-12 20:24 UTC | claude builder (personal rehearsal) | rehearse Marble Personal demo headless from origin/main; fix demo-breaking bugs only | claude/personal-rehearsal-fixes | CLAIMED
+2026-12-12 20:48 UTC | claude builder (personal rehearsal) | rehearse Marble Personal demo headless from origin/main; fix demo-breaking bugs only | claude/personal-rehearsal-fixes | DONE PR #89: 4 fixes (brain.py relearn on tab switch + re-check after relearn, app.py no-GUI message, act.py secret-labelled editor refused); 955→960 passed, 4 skipped; awaiting backtest
