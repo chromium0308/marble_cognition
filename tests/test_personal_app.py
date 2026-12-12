@@ -438,3 +438,30 @@ def test_pause_rhythm_is_learned_when_there_is_enough_to_learn_from():
     assert pause_after([episode(4.0, 50)]) == 6.0
     assert pause_after([episode(0.2, 50)]) == 2.5
     assert pause_after([episode(60.0, 50)]) == 4.0  # idle stretches are not the rhythm of the work
+
+
+def test_moving_to_a_new_tab_relearns_so_the_third_time_is_asked(tmp_path):
+    """Demo path: the routine is done in one tab, then again in a new tab. Before the fix, nothing was learned for
+    up to RELEARN_EVERY_S (180 s) because only an origin change or a 90 s gap in the same tab made relearning due."""
+    h = Harness(tmp_path, routines=[])
+    h.event()
+    h.tick(after=1)
+    h.learner.routines = [routine()]  # what the learner finds once it sees the finished episode
+    h.page = FakePage()  # the person opens another tab
+    h.event(episode="ep2", tab="t2")
+    h.tick(after=1)
+    h.tick(after=10)
+    assert [r.rule_id for r in h.marble.routines] == ["r1"] and h.kind == "ask"
+    h.loop.close()
+
+
+def test_a_routine_learned_after_the_pause_is_still_asked(tmp_path):
+    """The pause can come before the (throttled) relearn; once the routine is learned, Marble looks again."""
+    h = Harness(tmp_path, routines=[])
+    h.pause_after_event()
+    assert h.kind == "presence"
+    h.learner.routines = [routine()]
+    h.run(h.marble.relearn())
+    h.tick()
+    assert h.kind == "ask"
+    h.loop.close()

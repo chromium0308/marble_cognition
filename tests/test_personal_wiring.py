@@ -149,3 +149,27 @@ def test_activity_script_reports_the_person_but_not_marble():
             await browser.close()
 
     asyncio.run(body())
+
+
+def test_no_window_system_fails_with_a_message_not_a_traceback(tmp_path, capsys):
+    class Hook:
+        def __iadd__(self, handler):
+            return self
+
+    class Events:
+        def __init__(self):
+            self.loaded, self.closed = Hook(), Hook()
+
+    class Window:
+        events = Events()
+
+    class NoGuiWebview:
+        def create_window(self, *a, **kw):
+            return Window()
+
+        def start(self, func):
+            raise RuntimeError("You must have either QT or GTK with Python extensions installed")
+
+    args = app.parser().parse_args(["--home", str(tmp_path), "--no-tray"])
+    assert app.run(args, NoGuiWebview()) == 1
+    assert "can't open the Lychee window" in capsys.readouterr().err

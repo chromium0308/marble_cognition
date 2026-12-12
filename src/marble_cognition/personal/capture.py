@@ -107,6 +107,21 @@ def looks_secret(target: Target | None) -> bool:
     return bool(SECRET_WORDS.search(_words(target.name) + " " + _words(target.selector)))
 
 
+MESSAGE_MAX = 2000
+_SECRETISH_TEXT = re.compile(r"pass ?(word|code)\s*[:=]|\botp\b|\bcvv\b|\biban\b|\b(?:\d[ -]?){13,19}\b|"
+                             r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,}", re.I)
+
+
+def message_value(text: Any) -> tuple[str | None, str | None]:
+    """(value_class, value) for an arrived chat message: clipped text, or ("secret", None) if it looks like one."""
+    if not isinstance(text, str) or not text.strip():
+        return None, None
+    text = text.strip()[:MESSAGE_MAX]
+    if _SECRETISH_TEXT.search(text):
+        return "secret", None
+    return "text", text
+
+
 # --- store ----------------------------------------------------------------------------------------------------------
 class EpisodeStore:
     """Append-only local event log, grouped into episodes per tab (split on a new origin or an idle gap)."""
@@ -269,7 +284,9 @@ class Capture:
             kind = payload.get("kind")
             if kind in ("input", "select") and (value_class == "secret" or looks_secret(target)):
                 value_class, value = "secret", None
-            if kind not in ("input", "select"):
+            if kind == "message":
+                value_class, value = message_value(value)
+            elif kind not in ("input", "select"):
                 value_class, value = None, None
             ev = PageEvent(ts=float(payload.get("ts") or time.time()), tab_id=self.tab_id(page), url=url,
                            origin=origin, title=str(payload.get("title") or "")[:200], kind=kind, target=target,

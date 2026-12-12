@@ -20,6 +20,9 @@ PAGES = {
         <button>Twin</button><button>Twin</button>
         <a href="/other">Next page</a><p id="out"></p>
         <input id="k" aria-label="Search" onkeydown="if(event.key==='Enter')document.title='searched'">""",
+    "/editor": """<span id="cc-label">Card number</span>
+        <div id="cc" role="textbox" contenteditable="true" aria-labelledby="cc-label"></div>
+        <div id="notes" role="textbox" contenteditable="true" aria-label="Notes"></div>""",
     "/other": "<h1>Other</h1>",
     "/moved": "<script>location.replace('/login')</script>",
     "/login": "<h1>Sign in</h1>",
@@ -289,3 +292,47 @@ def test_field_undo_never_writes_to_a_replacement_page(go):
         assert await page.input_value("#t") == "old title"
 
     go(body)
+
+
+def test_a_rich_text_editor_labelled_card_number_is_never_filled(go):
+    """Regression (PR #84 backtest): secret refusal only knew <input type=password> and autocomplete. A
+    contenteditable named "Card number" by its label was typed into, by hand-approved and automatic runs alike."""
+    from marble_cognition.personal.act import can_replay_with_undo
+
+    async def body(page):
+        await page.goto(f"{BASE}/editor")
+        card = step("input", selector="#cc", value="4111 1111 1111 1111")  # the label is only on the page
+        for automatic in (False, True):
+            with pytest.raises(ActError, match="never fill|can't prove"):
+                await perform(page, card, automatic=automatic)
+        assert await page.inner_text("#cc") == ""
+        assert not await can_replay_with_undo(page, [card])
+        notes = step("input", "textbox", "Notes", value="call back")  # an ordinary editor still works
+        undo = await perform(page, notes)
+        assert (await page.inner_text("#notes")).strip() == "call back"
+        await undo()
+
+    go(body)
+
+
+def test_fill_refuses_an_editor_whose_label_reads_secret_without_a_browser():
+    """The same guard, on a fake element, so it is enforced where Chrome can't launch."""
+    from marble_cognition.personal import act
+
+    class Editor:
+        filled = False
+
+        async def evaluate(self, script):
+            if script == act._SECRET_JS:
+                return False  # not an <input type=password>, no autocomplete hint
+            if script == act._LABEL_JS:
+                return "Card number"
+            raise AssertionError("nothing else should run before the refusal")
+
+        async def fill(self, *_a, **_k):
+            self.filled = True
+
+    editor = Editor()
+    with pytest.raises(ActError, match="never fill"):
+        asyncio.run(act._fill(None, editor, step("input", selector="#cc", value="4111"), 100, lambda: None))
+    assert not editor.filled
