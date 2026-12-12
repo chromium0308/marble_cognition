@@ -16,10 +16,8 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 /* The window is the shape: fixed widths, no outer shadow (the OS window is clipped to the radius). */
 #stage .mg-win, #stage .mg-pill { max-width: none; }
 body.host #stage .mg-glass { box-shadow: var(--shadow-highlight); -webkit-backdrop-filter: none; backdrop-filter: none; }
-body.host.solid #stage .mg-glass { background: var(--glass-strong); }
-/* Acrylic already blurs and tints what is behind: the kit's warm tint goes on top, lightened. */
-body.host.acrylic #stage .mg-glass { background: #6b645e33; }
-body.host.acrylic #stage .mg-glass.solid { background: #2a2522b3; }
+/* No blur behind the OS window (it would square off the corners), so the kit's no-blur fill. */
+body.host #stage .mg-glass { background: var(--glass-strong); }
 
 #stage .mg-head .caption { cursor: pointer; }
 #stage .mg-btn:disabled { opacity: .45; cursor: default; }

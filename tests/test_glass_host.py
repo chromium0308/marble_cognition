@@ -1,4 +1,4 @@
-"""The OS window, without opening one: docking and region maths, the acrylic/strong-glass choice, the pywebview host
+"""The OS window, without opening one: docking and region maths, no system backdrop, the pywebview host
 driven through a fake ``webview`` module, and the ``marble-glass`` command."""
 from __future__ import annotations
 
@@ -38,23 +38,14 @@ def test_if_windows_keeps_the_window_bigger_than_the_shape_the_corner_stays_dock
     assert win_glass.anchor((1874, 994, 30, 30), (120, 40), region) == ((1784, 984), (90, 10, 121, 41, 30, 30))
 
 
-def test_the_tint_is_packed_as_abgr():
-    assert win_glass.gradient(0x2A, 0x25, 0x22, 0x40) == 0x4022252A
-
-
 class FakeOS:
-    def __init__(self, acrylic=True, backdrop=True):
-        self.ok = {"acrylic": acrylic, "backdrop": backdrop}
+    def __init__(self):
         self.calls: list[tuple] = []
         self.front = 0
 
-    def acrylic(self, hwnd, tint):
-        self.calls.append(("acrylic", hwnd))
-        return self.ok["acrylic"]
-
-    def backdrop(self, hwnd):
-        self.calls.append(("backdrop", hwnd))
-        return self.ok["backdrop"]
+    def no_backdrop(self, hwnd):
+        self.calls.append(("no_backdrop", hwnd))
+        return True
 
     def scale(self, hwnd):
         return 1.0
@@ -69,32 +60,13 @@ class FakeOS:
         return self.front
 
 
-@pytest.mark.parametrize("acrylic,backdrop,transparency,expected,tried", [
-    (True, True, True, "acrylic", ["acrylic"]),
-    (False, True, True, "acrylic", ["acrylic", "backdrop"]),  # the backdrop only if the accent fails
-    (False, False, True, "solid", ["acrylic", "backdrop"]),
-    (True, True, False, "solid", []),  # Windows "Transparency effects" is off
-])
-def test_acrylic_first_then_backdrop_then_glass_strong(acrylic, backdrop, transparency, expected, tried):
-    os_ = FakeOS(acrylic, backdrop)
-    assert win_glass.apply_glass(os_, 7, transparency) == expected
-    assert [c[0] for c in os_.calls] == tried
-
-
-def test_no_windows_no_effect():
-    assert win_glass.apply_glass(None, 7, True) == "solid"
+def test_the_only_glass_effect_is_switching_the_system_backdrop_off():
+    os_ = FakeOS()
+    win_glass.apply_glass(os_, 7)
+    assert os_.calls == [("no_backdrop", 7)]  # no acrylic and no frame extension: both square off the corners
+    win_glass.apply_glass(None, 7)  # not Windows: nothing to do
     if sys.platform != "win32":
-        assert win_glass.system() is None and win_glass.transparency_enabled() is False
-
-
-def test_transparency_setting_is_read_from_the_registry_value():
-    assert win_glass.transparency_enabled(read=lambda: 1) is True
-    assert win_glass.transparency_enabled(read=lambda: 0) is False
-
-    def missing():
-        raise OSError
-
-    assert win_glass.transparency_enabled(read=missing) is True  # Windows' default is on
+        assert win_glass.system() is None
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
@@ -107,7 +79,7 @@ def test_the_win32_calls_work_on_a_window_that_is_never_shown():
     create.restype = wintypes.HWND
     hwnd = create(0, "STATIC", "marble test", 0x80000000, 0, 0, 50, 50, None, None, None, None)  # WS_POPUP, not visible
     try:
-        assert win_glass.apply_glass(os_, hwnd, True) == "acrylic"
+        win_glass.apply_glass(os_, hwnd)
         box = win_glass.dock(os_.work_area(), 360, 280, os_.scale(hwnd))
         os_.place(hwnd, box, win_glass.region_box(box[2], box[3], 28, os_.scale(hwnd)))
         rect, region = wintypes.RECT(), wintypes.RECT()
@@ -181,13 +153,14 @@ def test_the_window_is_frameless_on_top_transparent_and_loads_the_local_ui():
 
 def test_state_waits_for_the_page_and_the_size_message_docks_and_rounds_the_window():
     webview, os_ = FakeWebview(), FakeOS()
-    host = WebviewWindow(webview, os_=os_, hwnd_of=lambda w: 7, transparency=lambda: True)
+    host = WebviewWindow(webview, os_=os_, hwnd_of=lambda w: 7)
     host.create()
     window = webview.windows[0]
     host.render({"kind": "presence", "variant": "dot"})
     assert window.scripts == []
     window.events.loaded.fire()
-    assert any('setGlass("acrylic")' in s for s in window.scripts)
+    assert "window.marble.setGlass()" in window.scripts
+    assert os_.calls == [("no_backdrop", 7)]
     assert any(s.startswith("window.marble.render(") and json.loads(s[len("window.marble.render("):-1])["variant"] == "dot" for s in window.scripts)
     api = window.kwargs["js_api"]
     api.send({"kind": "size", "w": 360, "h": 280, "r": 28})
@@ -196,7 +169,7 @@ def test_state_waits_for_the_page_and_the_size_message_docks_and_rounds_the_wind
 
 def test_other_messages_reach_the_sink_and_focus_is_the_foreground_window():
     webview, os_ = FakeWebview(), FakeOS()
-    host = WebviewWindow(webview, os_=os_, hwnd_of=lambda w: 7, transparency=lambda: False)
+    host = WebviewWindow(webview, os_=os_, hwnd_of=lambda w: 7)
     got = []
     host.on_action = got.append
     host.create()
