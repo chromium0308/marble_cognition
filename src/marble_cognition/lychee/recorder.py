@@ -116,6 +116,9 @@ class _Segment:
         self.create_t = 0  # event time of the Create click
         self.created_t = 0  # event time of the receipt
         self.other_open: LiveEvent | None = None  # another thread opened while created
+        self.last_open: LiveEvent | None = None  # original thread reopened while created
+        self.detour = False  # another thread was opened while created, then we came back
+        self.sent = False  # a reply was sent from the original thread
 
 
 class Recorder:
@@ -207,12 +210,12 @@ class Recorder:
                 seg.thread = mid
                 return  # flipping back to Slack to copy the link: same run
             if mid == seg.msg_id and seg.stage == _CREATED:
-                seg.thread, seg.other_open = mid, None
+                seg.thread, seg.other_open, seg.last_open = mid, None, ev
                 self._record(seg, ev, "reply")
                 return
             if seg.stage == _CREATED:  # ticket exists: keep the run, wait for the reply in the original thread
                 seg.thread = mid
-                seg.other_open = ev
+                seg.other_open, seg.detour = ev, True
                 return
             self.restarts += 1
             log.info("recorder: %s abandoned, restarting on %s", seg.msg_id, mid)
@@ -221,12 +224,16 @@ class Recorder:
         self._record(seg, ev, "read")
 
     def _slack(self, seg: _Segment, ev: LiveEvent, label: str) -> Recipe | None:
-        if ev.msg_id and (seg.stage == _CREATED or label in ("reply", "send reply")):
-            seg.thread = ev.msg_id  # the runtime says which thread this event happened in
-        in_thread = seg.thread == seg.msg_id
+        thread = seg.thread
+        if ev.msg_id:
+            if label in ("reply", "send reply"):
+                thread = ev.msg_id  # where this reply happened; only an Open thread click moves the run
+            elif seg.stage == _CREATED:
+                seg.thread = thread = ev.msg_id  # the runtime says which thread this event happened in
+        in_thread = thread == seg.msg_id
         if ev.type == "type" and label == "reply":
             if in_thread:
-                seg.reply_text, seg.reply_msg = ev.value or "", seg.thread
+                seg.reply_text, seg.reply_msg = ev.value or "", thread
                 if seg.stage == _CREATED:
                     self._record(seg, ev, "reply")
                     seg.reply_ev = None
@@ -239,6 +246,7 @@ class Recorder:
                 self._record(seg, ev, "read")
             return None
         if ev.type == "click" and label == "send reply" and in_thread:
+            seg.sent = True
             if seg.reply_ev is not None:
                 self._record(seg, seg.reply_ev, "reply")
                 seg.reply_ev = None
@@ -250,8 +258,14 @@ class Recorder:
 
     def _jira(self, seg: _Segment, ev: LiveEvent, label: str) -> Recipe | None:
         if seg.stage == _CREATED:
-            if ev.type == "click" and label == "create issue" and seg.thread != seg.msg_id:
+            if ev.type == "click" and label == "create issue" and (
+                    seg.thread != seg.msg_id or not (seg.sent or seg.detour)):
                 return self._restart_created(seg, ev, label)
+            m = _CREATED_RE.match(label) if ev.type == "observe" else None
+            if m and not seg.sent and m.group(1).upper() != seg.key:  # a second ticket: the first run is abandoned
+                self.restarts += 1
+                log.info("recorder: %s created but a second ticket appeared, abandoned", seg.msg_id)
+                self._seg = None
             return None
         if ev.type == "observe":
             m = _CREATED_RE.match(label)
@@ -265,7 +279,10 @@ class Recorder:
             if label == "create issue" and seg.stage == _READ:
                 seg.stage = _FILL
                 self._record(seg, ev, "open")
-            elif label == "create" and seg.stage == _FILL:
+            elif label == "create" and (seg.stage == _FILL or (
+                    seg.stage == _CREATING and ev.t_ms - seg.create_t > LATE_EDIT_MS)):
+                if seg.stage == _CREATING:
+                    del seg.events[seg.create_idx:]  # the earlier Create was rejected (no toast): this click replaces it
                 seg.stage = _CREATING
                 seg.create_idx, seg.create_t = len(seg.events), ev.t_ms
                 self._record(seg, ev, "create")
@@ -290,11 +307,11 @@ class Recorder:
     def _restart_created(self, seg: _Segment, ev: LiveEvent, label: str) -> Recipe | None:
         """A new run starts while an unfinished created run waits for its reply: abandon it, follow the open thread."""
         mid = seg.thread
-        opener = seg.other_open or LiveEvent("slack", ev.t_ms, "click", f"Open thread {mid}", msg_id=mid)
+        opener = (seg.other_open if mid != seg.msg_id else seg.last_open) or LiveEvent("slack", ev.t_ms, "click", f"Open thread {mid}", msg_id=mid)
         self.restarts += 1
         log.info("recorder: %s created but never replied, abandoned for new run on %s", seg.msg_id, mid)
         new = self._seg = _Segment(mid, opener.t_ms)
-        new.source = self._pending_source.pop(mid, None)
+        new.source = self._pending_source.pop(mid, None) or (seg.source if mid == seg.msg_id else None)
         self._record(new, opener, "read")
         return self._jira(new, ev, label)
 
