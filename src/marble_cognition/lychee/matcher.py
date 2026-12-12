@@ -26,6 +26,7 @@ __all__ = ["Ask", "Fill", "LearnedModel", "Match", "RecipeLike", "is_task", "lea
 Message = dict[str, Any]
 
 # The component options the Jira desk offers; appended to a component Ask after the ones learned from runs.
+NO_LABELS = "(none)"  # last option of every labels Ask; the runtime may show it as "(no labels)". Answering it = empty labels
 DESK_COMPONENTS = ("Checkout", "Search", "Accounts", "Payments", "Notifications")
 
 
@@ -82,7 +83,8 @@ class Match:
         open_fields = self.missing(answers)
         for a in self.asks:
             if a.field not in open_fields:
-                params[a.field] = _as_text(answers[a.field])
+                ans = _as_text(answers[a.field])
+                params[a.field] = "" if a.field == "labels" and ans == NO_LABELS else ans
         question = " ".join(a.question for a in self.asks if a.field in open_fields) or None
         return Proposal(
             action=Action(kind="file_ticket", params=params, label="File as SHOP bug"),
@@ -464,8 +466,12 @@ def _infer_labels(model: LearnedModel, text: str) -> tuple[Fill | None, Ask | No
         if base and ", ".join(base) not in options:
             options.append(", ".join(base))
         n = len(sets)
-        why = ("Only one past run carries this wording" if n == 1 else f"Your {n} past runs with this wording disagree")
-        question = f"Which labels? {' / '.join(options)}? {why}."
+        why = "Only one past run had this wording." if n == 1 else f"Your {n} past runs with this wording disagree."
+        if len(options) == 1:
+            question = f"Add label{'s' if ',' in options[0] else ''} '{options[0]}'? {why}"
+        else:
+            question = f"Which labels? {' / '.join(options)}? {why}"
+        options.append(NO_LABELS)
         return None, Ask("labels", options, question, dict(sorted(counts.items())))
     if not base:
         return None, None

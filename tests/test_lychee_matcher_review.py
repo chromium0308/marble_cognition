@@ -35,10 +35,10 @@ def test_1_label_seen_in_one_run_is_an_ask_not_a_fill():
     m = match(msg, [mk("a", SINCE, "Checkout", "P1", ["regression", "hotfix"]), mk("b", "Checkout page error", "Checkout", "P1", [])])
     assert "labels" not in m.fields  # the single run's labels do not ride along
     ask = ask_of(m, "labels")
-    assert ask.options == ["regression, hotfix"] and ask.counts == {"regression, hotfix": 1}
-    assert "Only one past run" in ask.question
+    assert ask.options == ["regression, hotfix", "(none)"] and ask.counts == {"regression, hotfix": 1}
+    assert ask.question == "Add labels 'regression, hotfix'? Only one past run had this wording."
     one = match(msg, [mk("a", SINCE, "Checkout", "P1", ["regression", "urgent"])])
-    assert "labels" not in one.fields and ask_of(one, "labels").options == ["regression, urgent"]
+    assert "labels" not in one.fields and ask_of(one, "labels").options == ["regression, urgent", "(none)"]
 
 
 def test_1_two_runs_tie_a_label_and_literal_labels_still_fill(recipes):
@@ -58,12 +58,12 @@ def test_2_disagreeing_labels_ask():
     m = match({"text": "Checkout broken on Chrome since the 2.5 release"}, runs)
     assert "labels" not in m.fields
     ask = ask_of(m, "labels")
-    assert ask.options == ["regression"] and ask.counts == {"none": 1, "regression": 1}
+    assert ask.options == ["regression", "(none)"] and ask.counts == {"none": 1, "regression": 1}
     # options are complete label strings, so labels named in the message are kept
     runs[0] = mk("a", SINCE + " on Chrome", "Checkout", "P1", ["chrome", "regression"])
     runs[1] = mk("b", "Checkout broken on Chrome since yesterday", "Checkout", "P1", ["chrome"])
     ask = ask_of(match({"text": "Checkout broken on Chrome since the 2.5 release"}, runs), "labels")
-    assert ask.options == ["chrome", "chrome, regression"]
+    assert ask.options == ["chrome", "chrome, regression", "(none)"]
 
 
 # 3 -------------------------------------------------------------------------------------------------------------------
