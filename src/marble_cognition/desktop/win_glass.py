@@ -1,28 +1,19 @@
-"""The Windows side of the glass: real acrylic blur behind the window, 28px corners, docked bottom-right.
+"""The Windows side of the glass: see-through corners, the 28px region, docked bottom-right.
 
-Acrylic first through ``SetWindowCompositionAttribute`` (ACCENT_ENABLE_ACRYLICBLURBEHIND), because it stays blurred
-while the window is unfocused and Marble almost never has focus; ``DWMWA_SYSTEMBACKDROP_TYPE`` only if that fails (it
-goes flat when inactive); else the kit's ``glass-strong`` fill, also when Windows "Transparency effects" is off.
+No blur: acrylic and the DWM system backdrops fill the whole window rectangle and ignore both the window region and the
+page's transparency, so they show square corners behind the rounded glass. The window is pywebview's transparent one
+with the backdrop switched off, painted with the kit's ``glass-strong`` fill. pywebview itself asks for Mica on a
+dark-themed Windows, so the backdrop is switched off again every time the window is placed.
 
-The maths and the choice are pure; ``system()`` is the thin ctypes layer and is None anywhere but Windows.
+The maths is pure; ``system()`` is the thin ctypes layer and is None anywhere but Windows.
 """
 from __future__ import annotations
 
 import ctypes
 import math
 import sys
-from typing import Callable
 
 INSET = 16  # --space-4, in CSS px
-_PERSONALIZE = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-
-
-def gradient(r: int, g: int, b: int, a: int) -> int:
-    """A tint as the accent policy wants it: 0xAABBGGRR."""
-    return (a << 24) | (b << 16) | (g << 8) | r
-
-
-TINT = gradient(0x2A, 0x25, 0x22, 0x40)  # a light warm tint; the kit's glass paints on top
 
 
 def dock(work: tuple[int, int, int, int], w: int, h: int, scale: float = 1.0) -> tuple[int, int, int, int]:
@@ -49,43 +40,10 @@ def anchor(box, actual: tuple[int, int], region):
     return (x - dx, y - dy), (left + dx, top + dy, right + dx, bottom + dy, ew, eh)
 
 
-def _registry_value() -> int:
-    import winreg
-
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _PERSONALIZE) as key:
-        return winreg.QueryValueEx(key, "EnableTransparency")[0]
-
-
-def transparency_enabled(read: Callable[[], int] | None = None) -> bool:
-    """Windows' "Transparency effects" switch. On by default; always off where there is no Windows."""
-    if read is None:
-        if sys.platform != "win32":
-            return False
-        read = _registry_value
-    try:
-        return bool(read())
-    except OSError:
-        return True
-
-
-def apply_glass(os_, hwnd: int, transparency: bool) -> str:
-    """Blur behind the window. -> "acrylic", or "solid" for the kit's glass-strong."""
-    if os_ is None or not transparency:
-        return "solid"
-    return "acrylic" if os_.acrylic(hwnd, TINT) or os_.backdrop(hwnd) else "solid"
-
-
-class _AccentPolicy(ctypes.Structure):
-    _fields_ = [("state", ctypes.c_int), ("flags", ctypes.c_int), ("gradient", ctypes.c_uint32),
-                ("animation", ctypes.c_int)]
-
-
-class _CompositionData(ctypes.Structure):
-    _fields_ = [("attribute", ctypes.c_int), ("data", ctypes.c_void_p), ("size", ctypes.c_size_t)]
-
-
-class _Margins(ctypes.Structure):
-    _fields_ = [("left", ctypes.c_int), ("right", ctypes.c_int), ("top", ctypes.c_int), ("bottom", ctypes.c_int)]
+def apply_glass(os_, hwnd: int) -> None:
+    """Nothing behind the page, so what is outside the glass shape is the desktop."""
+    if os_ is not None:
+        os_.no_backdrop(hwnd)
 
 
 class _Rect(ctypes.Structure):
@@ -108,23 +66,9 @@ class Win32:
         self.user32.GetForegroundWindow.restype = wintypes.HWND
         self.dwm.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
 
-    def acrylic(self, hwnd: int, tint: int) -> bool:
-        try:
-            set_attribute = self.user32.SetWindowCompositionAttribute
-        except AttributeError:
-            return False
-        set_attribute.argtypes = [ctypes.c_void_p, ctypes.POINTER(_CompositionData)]
-        policy = _AccentPolicy(4, 2, tint, 0)  # ACCENT_ENABLE_ACRYLICBLURBEHIND, all borders
-        data = _CompositionData(19, ctypes.cast(ctypes.pointer(policy), ctypes.c_void_p), ctypes.sizeof(policy))
-        return bool(set_attribute(hwnd, ctypes.byref(data)))  # 19 = WCA_ACCENT_POLICY
-
-    def backdrop(self, hwnd: int) -> bool:
-        margins = _Margins(-1, -1, -1, -1)
-        self.dwm.DwmExtendFrameIntoClientArea(ctypes.c_void_p(hwnd), ctypes.byref(margins))
-        for attribute, value in ((20, 1), (38, 3)):  # dark mode; DWMWA_SYSTEMBACKDROP_TYPE = transient (acrylic)
-            v = ctypes.c_int(value)
-            result = self.dwm.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(v), ctypes.sizeof(v))
-        return result == 0
+    def no_backdrop(self, hwnd: int) -> bool:
+        none = ctypes.c_int(1)  # DWMSBT_NONE; 38 = DWMWA_SYSTEMBACKDROP_TYPE (Windows 11 22H2+)
+        return self.dwm.DwmSetWindowAttribute(hwnd, 38, ctypes.byref(none), ctypes.sizeof(none)) == 0
 
     def scale(self, hwnd: int) -> float:
         try:
@@ -140,6 +84,7 @@ class Win32:
     def place(self, hwnd: int, box: tuple[int, int, int, int], region: tuple[int, ...]) -> None:
         """Move, size and re-round in one go, without taking focus from the person."""
         x, y, w, h = box
+        self.no_backdrop(hwnd)
         self.user32.SetWindowPos(hwnd, ctypes.c_void_p(-1), x, y, w, h, 0x0010)  # HWND_TOPMOST, SWP_NOACTIVATE
         r = _Rect()
         self.user32.GetWindowRect(ctypes.c_void_p(hwnd), ctypes.byref(r))

@@ -412,10 +412,8 @@
       apply(next);
     },
     toggleWhy,
-    setGlass(mode) {
-      document.body.classList.add("host");
-      document.body.classList.toggle("acrylic", mode === "acrylic");
-      document.body.classList.toggle("solid", mode !== "acrylic");
+    setGlass() {
+      document.body.classList.add("host");  // inside the OS window: the no-blur fill, no outer shadow
     },
     resize: () => paint(),
     state: () => ({ state, local }),
