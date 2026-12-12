@@ -13,7 +13,8 @@ scripts, and talks to them through one binding. Paths are under `src/marble_cogn
 | `browser.teach.TeachController.per_user(root)` | Teach mode, passed as `teach=` (purchase desk) |
 | `scripts/demo_v2.py`, `scripts/trust_pack.py` | Scripted recording shots; earns trust rungs into a given `--trust-file` |
 
-`marble-eval` is listed in `pyproject.toml` but its module (`evals.py`) is not on main yet (PR #22).
+`uv run marble-eval` scores the offline learning gates; `uv run marble-eval replay-samples` replays the bundled sample rollouts
+and writes `out/backtest.json`.
 
 ## The bridge
 

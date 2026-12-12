@@ -1,3 +1,4 @@
+import json
 from dataclasses import replace
 
 from marble_cognition import sample_replay as evals
@@ -34,3 +35,12 @@ def test_replay_measures_only_labeled_sample_parameters(monkeypatch):
         None,
         None,
     ]
+
+
+def test_marble_eval_replay_samples_runs_the_sample_replay(monkeypatch, tmp_path, capsys):
+    from marble_cognition.evals import main
+
+    monkeypatch.setattr(evals, "REPO", tmp_path)
+    assert main(["replay-samples"]) == 0
+    report = json.loads((tmp_path / "out" / "backtest.json").read_text(encoding="utf-8"))
+    assert report["overall"]["rollouts"] == 6
