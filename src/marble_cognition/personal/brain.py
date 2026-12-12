@@ -172,12 +172,17 @@ class Marble:
         try:
             episodes = self.store.episodes()
             routines = await asyncio.to_thread(self.learner.learn, episodes)
-            self.handoffs = [h for h in await asyncio.to_thread(handoff.learn_handoffs, self.store.events())
-                             if h.rule_id not in self._forgotten]
             self._branches = await asyncio.to_thread(self.learner.ambiguous, episodes)
         except Exception as e:  # a learner bug must not take the app down
             self.log(f"[learn] {type(e).__name__}: {e}")
             return
+        try:  # cross-site handoffs need the raw event stream; a failure here must not stop per-site learning
+            events = self.store.events() if hasattr(self.store, "events") else []
+            self.handoffs = [h for h in await asyncio.to_thread(handoff.learn_handoffs, events)
+                             if h.rule_id not in self._forgotten]
+        except Exception as e:
+            self.log(f"[handoff] {type(e).__name__}: {e}")
+            self.handoffs = []
         self._pause_s = pause_after(episodes)
         self.routines = [r for r in routines if r.rule_id not in self._forgotten
                          and not any(handoff.covers(h, r) for h in self.handoffs)]
