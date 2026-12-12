@@ -12,3 +12,4 @@
 2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L5 Lychee macOS menu-bar on/off toggle (SwiftUI) | lychee-menubar | CLAIMED
 2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L6 Lychee 3-min demo runbook + fallback screenshots | lychee-runbook | CLAIMED
 2026-12-12 02:25 UTC | Omen | Independent reader only: PR24 (7642058625,7642063121), PR27 (7642236572), PR28 (7642282884), PR29 (7642314367) | omen/daksh-review-01 | CLAIMED
+2026-12-12 02:27 UTC | Omen | Independent reviews: PR24 (7642058625,7642063121), PR27 (7642236572), PR28 (7642282884), PR29 (7642314367) | omen/daksh-review-01 | DONE #28 approved; changes requested on #24, #27, #29
