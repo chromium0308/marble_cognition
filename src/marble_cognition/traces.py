@@ -10,6 +10,8 @@ from .models import UIEvent
 REPO = Path(__file__).resolve().parents[2]
 UPSTREAM = REPO / "upstream" / "make-it-hackathon"
 DATA = UPSTREAM / "data"
+LOCAL_DATA = REPO / "data"  # our own workflows, same layout (the submodule is read-only)
+EXPENSE = "expense-claims"
 
 
 @dataclass(frozen=True)
@@ -99,6 +101,18 @@ def load_all(data_root: Path = DATA) -> dict[str, tuple[Workflow, list[Rollout]]
         wf = load_workflow(wf_file.parent)
         result[wf.id] = (wf, load_rollouts(wf_file.parent))
     return result
+
+
+def load_by_id(workflow_id: str) -> tuple[Workflow, list[Rollout]]:
+    """One workflow and its rollouts, wherever it lives: Marble's data or ours. KeyError if neither has it."""
+    for root in (DATA, LOCAL_DATA):
+        if (folder := root / workflow_id).joinpath("workflow.json").is_file():
+            return load_workflow(folder), load_rollouts(folder)
+    raise KeyError(workflow_id)
+
+
+def expense_cases() -> list[dict]:
+    return json.loads((REPO / "desks" / "expense" / "cases.json").read_text(encoding="utf-8"))
 
 
 def invoice_cases() -> list[dict]:
