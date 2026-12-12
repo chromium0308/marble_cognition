@@ -28,3 +28,10 @@ Lanes (one branch + PR each, `Closes #n`, 9b loop; ranked in `QUEUE.md`):
 | `src/marble_cognition/decider.py` | 99cd0e44c9872edfa01b74cad19a7d95 | #37 (md5 of the committed LF text) |
 | `gates.tsv` | cf1d1b0585fe7c330d920fc3c30d2bcb | #37 (md5 of the committed LF text) |
 | `tests/test_contracts.py` | 5883a5c64c0696d7475a310285b0c720 | #37 (md5 of the committed LF text) |
+| .\docs\DEMO_V2.md | 27fe3c6e686fd5b26eb7c97fe612ecf2 | E4 #58 |
+| .\scripts\demo_v2.py | a07e0b8f01ec76bd8f7d7b3e629de609 | E4 #58 |
+
+## E4 demo runner
+- Fact: The current-build runner verifies two accepted actions and a bank-details question that leaves the invoice open. It prints nine skips for the learning arc and creates five captures.
+- Next check-in: independent E4 backtest, then rehearse the recording against the integrated feature lanes.
+- E4 branch: codex/e4-demo, based on main at 38b0e8d.
