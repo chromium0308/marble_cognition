@@ -877,7 +877,9 @@ class Marble:
 
     def _to_main(self, text: str, tokens: str | None) -> None:
         """A pull request the person merged and kept (never one they reverted or closed)."""
-        self._main_add([{"who": "pr", "text": text, "tokens": tokens or "", "at": round(self.clock(), 1)}])
+        at = round(self.clock(), 1)
+        ident = f"pr-{at}-{hashlib.sha1(text.encode()).hexdigest()[:8]}"
+        self._main_add([{"who": "pr", "id": ident, "text": text, "tokens": tokens or "", "at": at}])
 
     def _yours_to_main(self, episodes: list[Episode]) -> None:
         """The person's own completed episodes join main: site and routine or step names, and when. Never a value."""
@@ -887,10 +889,11 @@ class Marble:
             if ep.tab_id not in latest or ep.started >= latest[ep.tab_id].started:
                 latest[ep.tab_id] = ep
         seen = {m.get("id") for m in self._main}
-        oldest = self._main[0].get("at", 0.0) if len(self._main) >= MAIN_MAX else float("-inf")
+        oldest = _main_key(self._main[0]) if len(self._main) >= MAIN_MAX else (float("-inf"), "")
         new = []
         for ep in episodes:
-            if ep.id in seen or ep.ended < oldest or (latest.get(ep.tab_id) is ep and now - ep.ended <= gap):
+            if ep.id in seen or (round(ep.ended, 1), ep.id) < oldest or \
+                    (latest.get(ep.tab_id) is ep and now - ep.ended <= gap):
                 continue  # already in main, already capped out, or still going on
             text = _your_summary(ep)
             if text:
@@ -899,7 +902,10 @@ class Marble:
             self._main_add(new)
 
     def _main_add(self, entries: list[dict]) -> None:
-        self._main = sorted(self._main + entries, key=lambda m: m.get("at", 0.0))[-MAIN_MAX:]
+        merged = sorted(self._main + entries, key=_main_key)[-MAIN_MAX:]
+        if merged == self._main:
+            return  # nothing new survived the cap: main.json stays as it is
+        self._main = merged
         try:
             Path(self.home).mkdir(parents=True, exist_ok=True)
             (Path(self.home) / "main.json").write_text(json.dumps(self._main), encoding="utf-8")
@@ -916,8 +922,7 @@ class Marble:
         try:
             data = json.loads((Path(self.home) / "main.json").read_text(encoding="utf-8"))
             rows = [m for m in data if isinstance(m, dict)] if isinstance(data, list) else []
-            return sorted(rows, key=lambda m: m.get("at", 0.0) if isinstance(m.get("at"), (int, float)) else 0.0
-                          )[-MAIN_MAX:]
+            return sorted(rows, key=_main_key)[-MAIN_MAX:]
         except (OSError, ValueError, TypeError):
             return []
 
@@ -1003,3 +1008,9 @@ def _contains_value(name: str, value: str) -> bool:
     if len(value) >= 3:
         return value in name or name in value
     return name == value or value in re.findall(r"\w+", name)
+
+
+def _main_key(m: dict) -> tuple[float, str]:
+    """main's order: end time, then a stable id, so entries ending in the same 0.1 s never swap at the cap."""
+    at = m.get("at")
+    return (float(at) if isinstance(at, (int, float)) else 0.0, str(m.get("id") or ""))

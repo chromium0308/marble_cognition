@@ -161,6 +161,19 @@ def test_the_cap_holds(tmp_path):
     assert len(h.marble._main) == 50 and h.marble._main[0]["id"] == "ep-020"
 
 
+def test_the_cap_is_stable_for_ties_and_main_json_is_not_rewritten(tmp_path):
+    """Regression (#96 backtest): entries ending in the same 0.1 s swapped in and out at the cap on every relearn."""
+    h = Harness(tmp_path, routines=[])
+    h.store.all = [episode(f"ep-{i:03d}", h.clock.t - 600, tab=f"t{i}") for i in range(60)]
+    relearn(h)
+    ids = [m["id"] for m in h.marble._main]
+    assert ids == [f"ep-{i:03d}" for i in range(10, 60)]
+    (tmp_path / "main.json").unlink()
+    relearn(h)
+    assert [m["id"] for m in h.marble._main] == ids
+    assert not (tmp_path / "main.json").exists()  # content unchanged: not written again
+
+
 def test_forget_everything_empties_main(tmp_path):
     h = Harness(tmp_path, routines=[])
     h.store.all = [episode("ep-a", h.clock.t - 600)]
