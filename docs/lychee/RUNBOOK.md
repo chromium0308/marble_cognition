@@ -359,3 +359,37 @@ message); every step has a clickable button and the card never moves your cursor
    Ctrl+C in the terminal stops the runtime (section 0). Not verified headless.
 4. **Clipboard paste was verified headless with Cmd+V only** (macOS Chromium); Ctrl+V does not paste there, and Windows/Linux
    were not tested.
+
+---
+
+## 5. Running with Leash (optional LLM-drafted ticket text)
+
+One real LLM step, off by default: when Lychee prepares the Jira ticket, an LLM drafts the **Summary** and the **Steps to
+reproduce** box from the Slack message, routed through Leash Local. Labels, component and priority still come from the
+learned recipe. The draft shows in the same preview card and nothing is filed until you press Tab on it, as today. It runs
+only after you accepted the offer and answered the questions (the message is never sent just for being noticed).
+
+| What | How |
+|---|---|
+| Turn it on (live call) | `uv run lychee --llm-draft` or `LYCHEE_LLM=1 uv run lychee` |
+| Offline demo of recorded drafts | `LYCHEE_LLM=replay uv run lychee` (no key, no network) |
+| Endpoint | `LYCHEE_LLM_BASE_URL`, default `http://127.0.0.1:4141/app/lychee/v1` (Leash Local, app `lychee`) |
+| Model | `LYCHEE_LLM_MODEL`, default `auto` (Leash routes it; no `temperature` is sent) |
+| Key | `OPENAI_API_KEY` in the environment (also the Bearer token for Leash's `/api/stats`) |
+| Cache | `data/lychee_llm_cache/<hash of model + prompt>.json` (`LYCHEE_LLM_CACHE` to move it) |
+
+Off, no key, a failed or slow call (8 s), or a replay miss: Lychee shows and files the deterministic title and steps exactly
+as before. The preview shows one small line under "Ready to file", e.g. `Drafted via Leash · 412 tokens · $0.0003 · saved
+$0.0002 (Leash)`. Those numbers are copied from the newest `lychee` entry in Leash's own `GET /api/stats` log; a field Leash
+does not report is left out, and nothing is computed or estimated by Lychee. In replay the line carries the recorded numbers
+and ends with `· recorded`.
+
+Record the cache once with Leash running (`--dry-run` first; stops at `--max-calls` or when Leash's reported cost reaches
+`--budget-usd`):
+
+```sh
+uv run python scripts/lychee_llm_record.py --dry-run
+OPENAI_API_KEY=... uv run python scripts/lychee_llm_record.py --max-calls 5 --budget-usd 0.50
+```
+
+Measured: (filled after the recorded live run)

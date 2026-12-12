@@ -16,11 +16,17 @@ def model_override() -> str | None:
     return os.environ.get("MARBLE_LLM_MODEL", "").strip() or None
 
 
-def openai_client(**kwargs: Any) -> Any:
-    """``openai.OpenAI(**kwargs)`` pointed at ``OPENAI_BASE_URL``. ``openai`` is imported lazily (the ``llm`` extra)."""
+def openai_client(*, base_url: str | None = None, **kwargs: Any) -> Any:
+    """``openai.OpenAI(**kwargs)`` pointed at ``OPENAI_BASE_URL``. ``openai`` is imported lazily (the ``llm`` extra).
+
+    An explicit ``base_url`` (an app with its own Leash path, e.g. Lychee) wins over ``OPENAI_BASE_URL``; callers that
+    don't pass one behave exactly as before.
+    """
     import openai
 
     raw = os.environ.get("OPENAI_BASE_URL")
-    if raw is not None:
+    if base_url is not None:
+        kwargs["base_url"] = base_url.strip() or OPENAI_URL
+    elif raw is not None:
         kwargs["base_url"] = raw.strip() or OPENAI_URL  # the SDK would take a blank value literally
     return openai.OpenAI(**kwargs)

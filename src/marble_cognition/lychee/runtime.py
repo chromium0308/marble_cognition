@@ -94,6 +94,8 @@ class Flow:
     ticket: str = ""
     url: str = ""
     spent_s: float = 0.0  # seconds spent writing so far (accept -> verified), summed over both writes
+    draft: Any = None  # the LLM's proposed summary + description (draft.Draft) or None: shown in the preview, never filed unseen
+    drafted: bool = False  # the draft step ran once for this flow (whatever it returned)
 
     def open_ask(self) -> matcher.Ask | None:
         """The next question that has no answer yet (asked in Recall's order), or None when everything is answered."""
@@ -154,8 +156,9 @@ class LycheeRuntime:
                  runs_dir: Path | None = None, status_file: Path | None = None, policy: Policy | None = None,
                  recorder: Recorder | None = None, executor: Any = None, log: Callable[[str], None] = print,
                  clock: Callable[[], int] = _now_ms, slow_ms: int = 0, validate: bool = True,
-                 viewport: tuple[int, int] = VIEWPORT, parent_pid: int | None = None):
+                 viewport: tuple[int, int] = VIEWPORT, parent_pid: int | None = None, drafter: Any = None):
         self.slack, self.jira = slack, jira
+        self.drafter = drafter  # None = the LLM draft step is off (the default): deterministic title and steps
         self.pages = (slack, jira)
         self.recipes: list[Recipe] = list(recipes or [])
         self.out_dir = Path(out_dir)
@@ -464,7 +467,7 @@ class LycheeRuntime:
             v.update(mode="reply", chip=f"Filed {f.ticket}. Reply in thread {f.msg_id}?", sub=f"“Filed {f.ticket}: {f.url}”",
                      hint="Tab to send the reply, Esc to skip", buttons=[_btn("Send the reply", "accept", True, "reply"), _btn("Skip the reply", "dismiss")])
         elif f is not None and f.stage == "preview":
-            v.update(mode="preview", chip="Ready to file", fields=self._preview_rows(f), hint="Tab to file, Esc to cancel",
+            v.update(mode="preview", chip="Ready to file", fields=self._preview_rows(f), sub=self.drafter.line(f.draft) if f.draft else "", hint="Tab to file, Esc to cancel",
                      buttons=[_btn("File it", "accept", True, "preview"), _btn("Cancel", "dismiss")])
         elif self.undo_info and now < self.undo_info.until_ms:
             r = self.results[-1]
@@ -496,6 +499,8 @@ class LycheeRuntime:
         if not out.get("summary"):
             text = str((self.messages.get(f.msg_id) or {}).get("text", "")).strip()
             out["summary"] = (text.split(".")[0] or text)[:80]
+        if f.draft:  # the LLM's proposal replaces only these two; labels, component and priority stay with the recipe
+            out["summary"], out["steps"] = f.draft["summary"], f.draft["description"]
         return out
 
     def _push(self, now: int, force: bool = False) -> None:
@@ -595,6 +600,17 @@ class LycheeRuntime:
     def _next_stage(self) -> None:
         f = self.flow
         f.stage = "ask" if f.match.missing(f.answers) else "preview"
+        if f.stage == "preview" and not f.drafted:
+            self._draft(f)
+
+    def _draft(self, f: Flow) -> None:
+        """The one LLM step: propose the summary and steps from the message. Runs after the person accepted the offer and
+        answered the questions, once per flow; any failure leaves the deterministic fields in place."""
+        f.drafted = True
+        if self.drafter is None:
+            return
+        f.draft = self.drafter.draft(f.text)
+        self.log(f"[llm] {f.msg_id}: {'drafted (' + f.draft['source'] + ')' if f.draft else 'no draft, deterministic fields'}")
 
     def answer(self, index: int) -> None:
         f = self.flow

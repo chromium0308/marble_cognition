@@ -3,6 +3,7 @@
     uv run lychee                 # headed, two windows side by side; do the task once, then deliver the next bug
     uv run lychee --fresh         # forget the seed runs (and earlier live runs): Lychee knows nothing yet
     uv run lychee --smoke         # headless scripted end-to-end story, exit 0/1, screenshots in out/lychee/
+    uv run lychee --llm-draft     # opt-in: an LLM drafts the summary + steps via Leash (LYCHEE_LLM=replay: recorded, offline)
     uv run lychee --status-file PATH
 """
 from __future__ import annotations
@@ -16,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .desks import jira_url, slack_url
+from .draft import Drafter
 from .overlay import install
 from .recipe import RecipeStore
 from .runtime import OUT, SEEDS, VIEWPORT, LycheeRuntime, write_not_running
@@ -89,7 +91,7 @@ def place_windows(ctx, slack, jira, log=print) -> bool:
 
 
 def open_desks(browser, recipes, *, out_dir: Path, runs_dir: Path | None = None, status_file: Path | None = None,
-               headless: bool = True, slow_ms: int = 0, log=print, validate: bool = True) -> LycheeRuntime:
+               headless: bool = True, slow_ms: int = 0, log=print, validate: bool = True, drafter=None) -> LycheeRuntime:
     """One offline context, two pages (Slack, Jira), overlay on both, runtime attached."""
     opts = {"viewport": {"width": VIEWPORT[0], "height": VIEWPORT[1]}} if headless else {"no_viewport": True}
     ctx = browser.new_context(offline=True, bypass_csp=True, **opts)
@@ -99,7 +101,7 @@ def open_desks(browser, recipes, *, out_dir: Path, runs_dir: Path | None = None,
     for page in (slack, jira):
         page.set_default_timeout(8000)
     rt = LycheeRuntime(slack, jira, recipes, out_dir=out_dir, runs_dir=runs_dir, status_file=status_file, log=log,
-                       slow_ms=slow_ms, validate=validate, viewport=VIEWPORT)
+                       slow_ms=slow_ms, validate=validate, viewport=VIEWPORT, drafter=drafter)
     rt.inbox = inbox
     slack.goto(slack_url())
     jira.goto(jira_url())
@@ -158,8 +160,11 @@ def run_live(args) -> int:
             if flag:  # SIGTERM during browser start: do not even open the desks
                 log(f"[signal] {signal.Signals(flag['signum']).name}: shut down during startup")
                 return 0
+            drafter = Drafter.from_env(flag=args.llm_draft, log=log)
+            if drafter is not None:
+                log(f"lychee: LLM draft step on ({drafter.mode}, model {drafter.model}, {drafter.base_url if drafter.mode == 'live' else 'recorded drafts only'})")
             rt = open_desks(browser, recipes, out_dir=out, runs_dir=runs_dir, status_file=status_file,
-                            headless=args.headless, slow_ms=0 if args.headless else 250, log=log)
+                            headless=args.headless, slow_ms=0 if args.headless else 250, log=log, drafter=drafter)
             rt.parent_pid = parent_pid
             holder["rt"] = rt
             if flag:
@@ -188,6 +193,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--smoke", action="store_true", help="headless scripted end-to-end story; exit 0/1")
     ap.add_argument("--fresh", action="store_true", help="ignore the seed runs and earlier live runs")
     ap.add_argument("--status-file", type=Path, default=None, help="where the menu bar reads the status (default out/lychee/status.json)")
+    ap.add_argument("--llm-draft", action="store_true", help="let an LLM (via Leash) draft the Jira summary and steps; you still confirm in the preview (or LYCHEE_LLM=1; LYCHEE_LLM=replay serves recorded drafts offline)")
     ap.add_argument("--headless", action="store_true", help="no visible windows (the smoke test always is)")
     ap.add_argument("--out", type=Path, default=OUT, help="runs, log, status and screenshots go here")
     args = ap.parse_args(argv)
