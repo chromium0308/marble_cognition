@@ -53,6 +53,13 @@ shows an Offer for the rest and waits for you to press Tab. Everything else you 
 Ctrl+Z for 5 seconds, any click or keystroke in the page stops it, and a run you don't undo counts like an approval.
 Option+L does nothing while Marble is already acting, and while paused it only says "Marble is paused."
 
+**Popular answers (optional, off until built).** If nothing of yours fits, Option+L can instead offer the click most
+people make next on this kind of page. It learns this offline from public web trajectories (Mind2Web), not from anyone's
+own data. It is only ever an Offer for one click: never a fill, never anything that sends, pays, deletes or publishes,
+and nothing runs until you press Tab. Build it with `uv run --with ijson python scripts/build_population_prior.py`,
+check it with `--status`, and turn it off with `{"population_prior": false}` in `settings.json`. See
+[POPULATION_PRIOR.md](POPULATION_PRIOR.md).
+
 ## Controls
 
 Click the dot (or use the tray icon):

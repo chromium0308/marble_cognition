@@ -7,7 +7,7 @@ runs the pre-registered held-out-site gate POP-1, writes the prior):
 
 Other uses:
     ... build_population_prior.py --source ~/data/Mind2Web          # already downloaded (dir or .json files)
-    ... build_population_prior.py --status                          # what Lychee will load, and whether it's on
+    ... build_population_prior.py --status [--show]                 # what Lychee will load, whether it's on
     ... build_population_prior.py --source tests/fixtures/population/mind2web_FICTIONAL_sample.json --out /tmp/p.json
 
 Output: src/marble_cognition/personal/population_prior.json (the file Lychee loads; override with --out). Only counts
@@ -132,9 +132,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--min-sites", type=int, default=population.MIN_SITES)
     ap.add_argument("--max-files", type=int, default=None, help="fetch/convert only the first N files (a quick try)")
     ap.add_argument("--status", action="store_true", help="print what Lychee will load and exit")
+    ap.add_argument("--show", action="store_true", help="with --status: the top popular click per page type")
     args = ap.parse_args(argv)
     if args.status:
         print(population.status(Path.home() / ".marble" / "personal", args.out))
+        if args.show:
+            prior = population.load(args.out)
+            for ctx, found in sorted(population._contexts(prior).items()):
+                pt, prev = ctx.split("||", 1)
+                if prev in (population.ARRIVE, population.ANY):
+                    hit = population.lookup(prior, pt, prev)
+                    top = f"click {hit[1]['role']} '{hit[1]['name']}' ({hit[1].get('sites')} sites)" if hit else "-"
+                    print(f"  {pt:15} after {prev:7} -> {top}")
         return 0
     files = source_files(args.source) if args.source else fetch(args.cache, args.max_files)
     if args.source and args.max_files:
