@@ -3,6 +3,8 @@
 Collected by Conny (context-intake session) from chromium0308, 12 Dec 2026.
 FACT = user said it or verified on GitHub. INFERENCE = my reading.
 
+> Naming (FACT, owner correction): the product is called **Lychee**. Marble is the company that ran the challenge. Notes 1–3 below say "Marble" for the product; read it as Lychee. Code identifiers (`marble` command, `marble_cognition` package) are unchanged.
+
 ## Note 1 (≈21:30 UTC): status of the last Chromium/Omen threads
 
 Source: user pasted the old Omen/Chromium chat log (15:25–20:42 local).
