@@ -433,3 +433,15 @@ def test_demo_works_on_a_scratch_copy_so_tracked_profiles_stay_clean(tmp_path):
 
 def test_legacy_kinds_are_still_registered_as_the_oracle():
     assert {"learned", "vague_week_monday", "no_exact_date_reminder"} <= set(KINDS)
+
+
+def test_real_trust_ledger_is_keyed_per_user_and_forget_me_resets_it(store, tmp_path):
+    from marble_cognition.trust import TrustLedger
+    ledger = TrustLedger(tmp_path / "trust.json")
+    pa = propose(store, "alex", SIX[0][1])
+    key = pa.rule_id
+    for i in range(3):
+        ledger.record("alex", key, "accept", case_id=f"INV-{i}")
+    assert ledger.standing("alex", key).rung != ledger.standing("sam", key).rung  # Alex's streak gives Sam nothing
+    store.forget_me("alex", ledger=ledger)
+    assert ledger.standing("alex", key).rung == ledger.standing("sam", key).rung
