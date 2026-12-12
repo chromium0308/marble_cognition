@@ -44,3 +44,4 @@
 2026-12-12 19:42 UTC | Omen Slack builder | Personal app runtime reversible-only Do (#82); act.py, brain.py, test_personal_app.py, test_personal_auto_undo.py | t3/marble-personal-app-build | DONE pending independent review
 2026-12-12 19:39 UTC | Omen (gmail_chrome) | SHA-18 Gmail-style opaque fragment context and composer Enter risk | omen/gmail-route-context | CLAIMED
 2026-12-12 19:41 UTC | Omen (gmail_chrome) | SHA-18 Gmail-style opaque fragment context and composer Enter risk | omen/gmail-route-context | DONE pending independent review
+2026-12-12 20:24 UTC | claude builder (personal rehearsal) | rehearse Marble Personal demo headless from origin/main; fix demo-breaking bugs only | claude/personal-rehearsal-fixes | CLAIMED
