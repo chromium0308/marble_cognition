@@ -29,7 +29,7 @@ are drafts into `lychee`; nothing goes into `main` except one final draft PR for
 - Not tested: the headed side-by-side windows, the SwiftUI menu UI states in a real GUI session, and Windows liveness (tested only by Omen, on af07c4a).
 
 ## Blockers
-- none open. **F1/B-1 fixed** (S-2): after "Send the reply" a stray `u` / Ctrl+Z deleted the confirmed ticket and reply, because the executor left focus on the desk's `#send-reply` button; `send_reply` now restores the person's focus (or blurs to body) in `finally`. Commit: see the top of the log.
+- none open. **F1/B-1 fixed** (S-2): after "Send the reply" a stray `u` / Ctrl+Z deleted the confirmed ticket and reply, because the executor left focus on the desk's `#send-reply` button; `send_reply` now restores the person's focus (or blurs to body) in `finally`. Commit: 1552305.
 
 ## Log (newest first)
 - 2026-12-12: F1/B-1 fixed on `lychee` (focus restored after the Slack reply write; repeated Tab swallowed in the overlay; 3 headless regression tests in `tests/test_lychee_overlay_keys.py`).
