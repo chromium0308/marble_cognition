@@ -270,16 +270,21 @@ class DeskRuntime:
         self.tick()
 
     # --- loop ----------------------------------------------------------------------------------------------------
-    def run(self, until: Callable[[], bool] | None = None, timeout_s: float | None = None) -> bool:
+    def run(
+        self, until: Callable[[], bool] | None = None, timeout_s: float | None = None,
+        *, suspend: Callable[[], bool] | None = None,
+    ) -> bool:
         """Pump events and tick until `until()` is true (-> True), timeout (-> False) or the page closes (-> False)."""
         deadline = None if timeout_s is None else time.monotonic() + timeout_s
         last_tick = 0.0
         while not self.page.is_closed():
             try:
                 self.page.wait_for_timeout(50)  # lets binding callbacks run
-                busy = self.pump()
+                busy = self.pump(suspend=suspend)
+                if suspend is not None and suspend():
+                    return False
                 if busy or time.monotonic() - last_tick >= TICK_MS / 1000:
-                    self.tick()
+                    self.tick(suspend=suspend)
                     last_tick = time.monotonic()
             except Exception:
                 if self.page.is_closed():
@@ -291,9 +296,9 @@ class DeskRuntime:
                 return False
         return False
 
-    def pump(self) -> bool:
+    def pump(self, *, suspend: Callable[[], bool] | None = None) -> bool:
         busy = bool(self.inbox)
-        while self.inbox:
+        while self.inbox and (suspend is None or not suspend()):
             self.handle(self.inbox.pop(0))
         return busy
 
@@ -385,7 +390,7 @@ class DeskRuntime:
             self.last_key_ms = None  # "no keystroke yet in this case"
 
     # --- one decision ---------------------------------------------------------------------------------------------
-    def tick(self) -> None:
+    def tick(self, *, suspend: Callable[[], bool] | None = None) -> None:
         if self.page.is_closed():
             return
         self._sync_case()
@@ -455,7 +460,8 @@ class DeskRuntime:
         if self.teach is not None:
             self.teach.on_tick(facts, saved, nudge)
         if nudge.mode is Mode.ACT and nudge.proposal and nudge.proposal.action and facts is not None \
-                and nudge.proposal.action.label not in self._act_tried:
+                and nudge.proposal.action.label not in self._act_tried \
+                and (suspend is None or not suspend()):
             self._act_tried.add(nudge.proposal.action.label)
             self.execute(nudge.proposal.action, facts.case_id, rule=self._key(nudge.proposal))
         self.overlay.sync(self)

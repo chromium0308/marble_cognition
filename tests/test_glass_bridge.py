@@ -319,3 +319,14 @@ def test_tab_on_the_desk_is_only_keep_all_while_welcome_back_is_what_shows(glass
     sink._welcome = {"minutes": 3, "done": []}  # nothing to show: the offer is on screen
     rt.page.keyboard.press("Tab")
     assert rt.run(until=lambda: bool(rt.results), timeout_s=10)
+
+@pytest.mark.parametrize("kind", ["pause", "quit"])
+def test_stop_blocks_an_accept_queued_before_the_next_pump(glass, tmp_path, kind):
+    _, start = glass
+    rt, sink = start(tmp=tmp_path)
+    read_reply(rt)
+    sink.on_action({"kind": kind})
+    rt.page.keyboard.press("Tab")
+    drive(rt, sink, threading.Event(), timeout_s=1.0)
+    assert sink.paused if kind == "pause" else sink.quit
+    assert not rt.results

@@ -23,7 +23,12 @@ def drive(rt, sink: DesktopOverlay, stop: threading.Event, timeout_s: float | No
                         rt.handle(msg)  # keeps track of the desk; no tick, so nothing is decided or done
                 sink.sync(rt)
             else:
-                rt.run(until=lambda: sink.paused or sink.quit or stop.is_set(), timeout_s=_SLICE_S)
+                rt.run(
+                    until=lambda: sink.paused or sink.quit or stop.is_set(),
+                    timeout_s=_SLICE_S,
+                    suspend=lambda: sink.paused or sink.quit or sink.stop_pending() or stop.is_set(),
+                )
+                sink.sync(rt)
         except Exception:
             if rt.page.is_closed():  # the person closed the desk
                 return

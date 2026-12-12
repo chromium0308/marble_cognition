@@ -113,6 +113,9 @@ class DesktopOverlay:
             self._local.append(dict(msg))
             self.rt.inbox.append({"kind": "glass"})  # the runtime ignores it, but it ticks at once
 
+    def stop_pending(self) -> bool:
+        return any(message.get("kind") in ("pause", "quit") for message in self._local)
+
     def _drain(self, rt) -> None:
         while self._local:
             kind = self._local.pop(0).get("kind")
