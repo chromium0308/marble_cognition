@@ -21,3 +21,10 @@ updated: 2026-12-11 21:15 UTC   by: orchestrator (claude)
 - Fact: #53 be39d7a, #51 b7d34c0, #62 42b7032, #63 137dd32, #64 a287888 and #65 43f535d passed their individual Windows suites and the paired browser/sample checks. Exact-head reports are on the PRs.
 - Blockers: #51 and the #53/#63 line conflict in CLAIMS.md. Pairwise #62/#64/#65 conflicts overlap browser runtime and overlay, so a combined acceptance run is pending. #65 cannot show live Do on the current desks. Feature lanes E1/L2/L3/L10 and recording integration remain open.
 - Next check-in: the 15-minute learning build schedule. Feature freeze 20:00 Europe/Berlin per the owner brief.
+
+## Round two independent verification
+- #54 af925b5 passes 287 tests; no trained classifier artifact, so G-conv-2 remains blocked.
+- #65 f4b8f0c passes 271 tests and compares exact screen state before and after reversible Do.
+- #66 b8f15f6 passes 429 tests and offline fixture replay; the committed incomplete-vendor case still diverges from the hand-rule ask.
+- Combined browser 38c59cc passes 329 tests, schema, 3/3 smoke, 6/6 sample and 12/12 headed Chrome fixture rehearsal. E1 and E4 are not integrated in this head.
+- Next check-in: #67 exact-head offline teach checks, then combined candidate after builder updates.
