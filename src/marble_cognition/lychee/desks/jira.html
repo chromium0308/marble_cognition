@@ -185,10 +185,11 @@
     el("summary").removeAttribute("aria-invalid");
   });
 
+  const copy = (rec) => ({ ...rec, labels: rec.labels.slice() });
   window.__jira = {
     // Read only: copies of the current rows (newest first) and of the last created issue that still exists.
-    issues: () => Array.from(document.querySelectorAll("#issues tr")).map((tr) => ({ ...records.find((r) => r.key === tr.dataset.key), url: BASE + tr.dataset.key })),
-    lastCreated: () => (last ? { ...last } : null),
+    issues: () => Array.from(document.querySelectorAll("#issues tr")).map((tr) => ({ ...copy(records.find((r) => r.key === tr.dataset.key)), url: BASE + tr.dataset.key })),
+    lastCreated: () => (last ? copy(last) : null),
   };
 
   SEED.forEach((s) => addRow(s, false));
