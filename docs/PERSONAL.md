@@ -12,6 +12,53 @@ uv run --extra desktop marble
 Two windows open: **Marble Chrome** (your browser for work Marble may watch) and a small glass dot, bottom-right.
 Options: `--no-tray`, and `--home <folder>` to keep the data somewhere other than `~/.marble/personal`.
 
+## Or: use the Chrome you already have open (`--attach`)
+
+Instead of its own Marble Chrome, Marble can watch a Chrome you start yourself. This is opt-in: plain `marble` still
+opens the dedicated Marble Chrome profile.
+
+**Windows** (Command Prompt):
+
+1. Quit every Chrome window. Check the system tray too: Chrome can keep running in the background.
+2. Start Chrome with remote debugging:
+   ```bat
+   "C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --user-data-dir="%LOCALAPPDATA%\MarbleChrome"
+   ```
+   In PowerShell: `& "C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --user-data-dir="$env:LOCALAPPDATA\MarbleChrome"`
+3. In your `marble_cognition` folder:
+   ```bat
+   uv run --extra desktop marble --attach
+   ```
+
+**macOS**:
+
+1. Quit Chrome (Cmd+Q).
+2. `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --remote-debugging-port=9222 --user-data-dir="$HOME/MarbleChrome"`
+3. `uv run --extra desktop marble --attach`
+
+**Why `--user-data-dir`:** recent Chrome (version 136 and later, per Chrome's own announcement) ignores
+`--remote-debugging-port` when Chrome runs on your normal, default profile, so Marble can't connect to it. Add
+`--user-data-dir=<folder>` with a new folder (or a copy of your profile folder) as above. In plain words: the Chrome
+Marble attaches to is a separate profile, and you sign into Gmail, Slack, Linear and so on in it once; the sign-ins are
+remembered in that folder for next time. (Not tested on Windows or macOS Chrome here: the Chrome in our test machine is
+"Chrome for Testing", which does not have this restriction. Treat the version number as Chrome's claim, not ours.)
+
+To check that Chrome is listening, open `http://127.0.0.1:9222/json/version` in it: you should see a few lines of JSON.
+Another port: start Chrome with `--remote-debugging-port=9333` and run `marble --attach --cdp-url http://127.0.0.1:9333`.
+Marble only attaches to a Chrome on this computer.
+
+What changes when attached:
+
+- Marble watches every tab in that Chrome, including tabs that were open before it started and tabs you open later,
+  **except sites in `deny_origins`** (see Privacy). A tab on a denied site gets nothing from Marble: no script, no
+  listener, and nothing is written to `events.jsonl`, not even the address.
+- Everything else is the same as in Marble Chrome: secret fields are never stored or filled, Marble pauses before any
+  write and acts only on the site where it learned the routine, and Undo and Option+L (Alt+L) work the same.
+- **Quit leaves Chrome open.** Quitting Marble (or closing its window) only disconnects: Chrome and every tab stay as they
+  were, and Ctrl+Z and Alt+L belong to the page again. Quitting Chrome stops Marble.
+- While Chrome runs with `--remote-debugging-port`, any program on this computer can control that Chrome, not just
+  Marble. When you're done, quit Chrome and start it normally.
+
 ## First run
 
 1. Sign into the sites you work in, **inside the Marble Chrome window**. It is a separate profile: your everyday Chrome
@@ -59,7 +106,7 @@ Click the dot (or use the tray icon):
 - **Pause**: stops watching, offering and acting until you resume.
 - **Forget everything**: deletes what was watched, every routine and all trust, after a confirm. Your Chrome sign-ins
   stay (delete `~/.marble/personal/chrome-profile` to remove those too).
-- **Quit**, or close Marble Chrome.
+- **Quit**, or close Marble Chrome. (With `--attach`, Quit disconnects and your Chrome stays open.)
 
 ## Privacy
 
@@ -81,7 +128,7 @@ stops and tells you.
 It can't:
 
 - undo a click (a button press, a submit). Undo covers filled fields, picked options, checkboxes and going back;
-- act across sites, in other apps, in your everyday Chrome, or inside frames embedded in a page;
+- act across sites, in other apps, in a Chrome you did not start for `--attach`, or inside frames embedded in a page;
 - drag, upload files, or use custom widgets that aren't real buttons, fields or lists;
 - tell that two differently worded things are the same: it learns from what the page calls them;
 - follow a site that redesigns its buttons. The routine stops matching and has to be learned again.
