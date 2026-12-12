@@ -36,3 +36,8 @@ Source: user pasted the old Omen/Chromium chat log (15:25–20:42 local).
 - FACT (the user told the Chromium session): attach uses port 9222. The dedicated Marble Chrome profile stays the default, and attach is opt-in with `--attach`.
 - FACT: the Chromium orchestrator is rebuilding attach on `claude/personal-attach-chrome` with connect_over_cdp. The builder stops at 21:30 UTC.
 - OPEN: which sites Marble may watch. Until the user answers, the builder uses the existing deny_origins.
+
+## Note 3: allowed sites
+
+- FACT (user): Marble may watch "everything on a chrome tab", so there's no allowlist.
+- INFERENCE: keep the existing deny_origins and secret-field redaction as safety floors, since the user didn't ask to remove them.
