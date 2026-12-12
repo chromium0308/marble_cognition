@@ -77,7 +77,8 @@ def test_unknown_area_asks_component(recipes):
     m = match({"text": "Dark mode toggle missing in settings", "permalink": "https://x.test/p1"}, recipes)
     assert "component" not in m.fields
     comp = next(a for a in m.asks if a.field == "component")
-    assert comp.options == ["Checkout", "Login", "Search"]
+    assert comp.options == ["Checkout", "Login", "Search", "Accounts", "Payments", "Notifications"]  # review nit 8
+    assert comp.counts == {"Checkout": 4, "Login": 1, "Search": 1}
     full = match(CHECKOUT, recipes)
     assert m.confidence < full.confidence
     # priority is asked over all runs, which disagree
