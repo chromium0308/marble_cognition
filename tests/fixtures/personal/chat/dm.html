@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Direct message - Chat fixture</title>
+<style>
+  body { font: 14px system-ui; margin: 24px; max-width: 640px; }
+  .msg { border-bottom: 1px solid #eee; padding: 6px 0; white-space: pre-wrap; }
+  .who { font-weight: 600; }
+</style>
+</head>
+<body>
+<!-- Generic chat page whose DOM mimics the data-qa structure of a Slack-like web client. No real branding. -->
+<h1>Direct message</h1>
+<div role="list" id="list" aria-label="Messages">
+  <div role="listitem" data-qa="virtual-list-item">
+    <div class="msg" data-qa="message_container">
+      <span class="who" data-qa="message_sender_name">Shaurya</span>
+      <div data-qa="message-text"><div class="p-rich_text_section">Old message from history: should never be reported</div></div>
+    </div>
+  </div>
+</div>
+<textarea aria-label="Message to Shaurya" id="composer"></textarea>
+<script>
+  // Test hook: a message arriving from someone else, the way the real client appends a list item.
+  window.__arrive = (sender, text, grouped) => {
+    const item = document.createElement("div");
+    item.setAttribute("role", "listitem"); item.dataset.qa = "virtual-list-item";
+    const box = document.createElement("div"); box.className = "msg"; box.dataset.qa = "message_container";
+    if (!grouped) {
+      const who = document.createElement("span"); who.className = "who"; who.dataset.qa = "message_sender_name";
+      who.textContent = sender; box.appendChild(who);
+    }
+    const t = document.createElement("div"); t.dataset.qa = "message-text";
+    const sec = document.createElement("div"); sec.className = "p-rich_text_section"; sec.innerText = text;
+    t.appendChild(sec); box.appendChild(t); item.appendChild(box);
+    document.getElementById("list").appendChild(item);
+  };
+</script>
+</body>
+</html>
