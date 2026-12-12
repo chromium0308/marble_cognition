@@ -251,7 +251,7 @@ def _welcome(s: Snapshot) -> dict[str, Any]:
     needs, rows = [], []
     if s.card is not None:
         needs.append({"icon": "halt" if guardrail_of(s.card.proposal) else "warn",
-                      "text": "Stopped, needs you" if s.card.kind != "ready" else "A case you left half done",
+                      "text": "Needs your answer" if s.card.kind != "ready" else "A case you left half done",
                       "case": s.card.case_id, "button": "Open", "act": "close_local"})
     undoable = (s.undo[0], s.undo[1]) if s.undo else None
     for action, case, ok in done:
@@ -287,7 +287,7 @@ def _teach(s: Snapshot) -> dict[str, Any]:
         out.update(caption=f"New rule · from {len(sources)} demo{'' if len(sources) == 1 else 's'}",
                    title="Here's the rule I think you're using",
                    rule=" ".join(f"{r['text'].rstrip('.')}." for r in rules) or " ".join(t["lines"]),
-                   rows=[{"icon": "ok", "text": f"Matches {c}", "case": c} for c in sources[-3:]]
+                   rows=[{"icon": "ok", "text": "Matches your demo", "case": c} for c in sources[-3:]]
                    + [{"icon": "warn", "text": q} for q in t.get("questions") or []],
                    tag="Starts at Ask", edit_default=t.get("why_default") or "")
     return out
