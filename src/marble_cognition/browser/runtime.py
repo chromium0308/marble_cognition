@@ -14,7 +14,7 @@ from .. import gaps
 from ..trust import DO as RUNG_DO, OFFER as RUNG_OFFER, TrustLedger, rule_key
 from .answers import answer_to_action, is_confirmation
 from .desks import OUT, WORKFLOW, Desk, extract_facts, facts_from_dom, read_page, saved_result
-from .executor import KEEPS_SAVED, PURCHASE_NO_UNDO, WRITES, Result, execute, fill, restorable, snapshot, undo
+from .executor import KEEPS_SAVED, NO_UNDO, WRITES, Result, execute, fill, restorable, snapshot, undo
 from .overlay import install, normalise_event, render
 from ..profile import ProfileNotFound, ProfileStore, RhythmTracker, UserProfile, timing_note
 from ..profile import resume
@@ -74,9 +74,9 @@ def default_parts(desk: Desk) -> tuple[Tracker, Decider, Policy]:
             f"marble-demo needs marble_cognition.tracker, .decider and .policy ({e}). "
             "Those lanes may not have landed yet."
         ) from e
-    from ..traces import load_all
+    from ..traces import load_by_id
 
-    workflow, _ = load_all()[WORKFLOW[desk]]
+    workflow, _ = load_by_id(WORKFLOW[desk])
     return WorkflowTracker(workflow), make_decider(), QuietPolicy()
 
 
@@ -261,9 +261,9 @@ class DeskRuntime:
             self.teach.install(self.page)
 
     def start(self) -> None:
-        """After goto. The purchase desk opens on its case (no case button), so start the tracker on it."""
+        """After goto. Purchase and expense desks open on their case (no case button): start the tracker on it."""
         facts = extract_facts(self.page, self.desk)
-        if facts is not None and self.desk == "purchase":
+        if facts is not None and self.desk != "invoice":
             self.tracker.reset(facts.case_id)
         self.tick()
 
@@ -833,7 +833,7 @@ class DeskRuntime:
                 self._flash(f"Done · verified: {result.message} · {UNDO_HINT}", ms=UNDO_MS)
             else:  # be honest instead of advertising an undo that can't happen
                 self._undo = None
-                note = PURCHASE_NO_UNDO if self.desk == "purchase" else KEEPS_SAVED
+                note = KEEPS_SAVED if self.desk == "invoice" else NO_UNDO[self.desk]
                 self._flash(f"Done · verified: {result.message} · {note}", ms=UNDO_MS)
             self._override = None
             # Tell the tracker the case's terminal step happened (an observation, not the person's click).
@@ -917,9 +917,10 @@ class DeskRuntime:
         action = answer_to_action(text, self.facts, self._proposal)
         if action is None and not self._reasked:  # none or several readings: ask once more, never guess
             self._reasked = True
-            q = "Sorry, I couldn't tell which one action you meant. " + (
-                "Purchasing, Vendor review or Budget review?" if self.desk == "purchase"
-                else "Draft a reminder, or a follow-up date (a weekday, from today on)?")
+            q = "Sorry, I couldn't tell which one action you meant. " + {
+                "purchase": "Purchasing, Vendor review or Budget review?",
+                "expense": "Approve, Return to employee or Manager review?",
+            }.get(self.desk, "Draft a reminder, or a follow-up date (a weekday, from today on)?")
             self._override = Nudge(Mode.ASK, f"Your answer '{text}' didn't name exactly one usable action",
                                    Proposal(None, 0.0, "ambiguous answer", question=q))
         elif action is None:

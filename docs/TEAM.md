@@ -50,10 +50,17 @@ The backtester runs on the PR merged onto current `main` (`uv run pytest`, `uv r
 | L5 Holdout + backtest of learned rules, trust, profiles | #48 | **codex** | `codex/backtest-learned` | OPEN | brief 7, 8a; all G-learn/G-trust/G-user; wave C |
 | L6 Demo script + recorded fallback | #49 | orchestrator | `orchestrator/demo` | OPEN | brief 12, 5.9; after the freeze |
 | S1 Support triage (stretch) | #50 | any idle builder | `stretch/support-triage` | OPEN | brief 8b; merges only through the 8b gate |
+| Lychee desks: fake Slack + Jira (offline HTML) (L1) | n/a | lychee orchestrator subagent | `lychee-desks` → PR into `lychee` | DONE (merged into `lychee`, #27) | contract `docs/lychee/CONTRACT.md`; never into main |
+| Lychee recorder: demo → rollout (upstream schema) + recipe (L2) | n/a | lychee orchestrator subagent | `lychee-recorder` → PR into `lychee` | DONE (merged into `lychee`, #29) | contract `docs/lychee/CONTRACT.md`; never into main |
+| Lychee matcher / Recall: N past runs, fill fields, ask on disagreement (L3) | n/a | lychee orchestrator subagent | `lychee-matcher` → PR into `lychee` | DONE (merged into `lychee`, #28, #33) | contract `docs/lychee/CONTRACT.md`; never into main |
+| Lychee wiring: runtime, overlay, executor, `uv run lychee --smoke` (L4) | n/a | lychee orchestrator subagent | `lychee-wiring` → PR into `lychee` | DONE (merged into `lychee`, #31) | contract `docs/lychee/CONTRACT.md`; never into main |
+| Lychee macOS menu-bar on/off toggle (SwiftUI) (L5) | n/a | lychee orchestrator subagent | `lychee-menubar` → PR into `lychee` | DONE (merged into `lychee`, #30, #34) | contract `docs/lychee/CONTRACT.md`; never into main |
+| Lychee 3-min demo runbook + fallback screenshots (L6) | n/a | lychee orchestrator subagent | `lychee-runbook` → PR into `lychee` | DONE (merged into `lychee`, #32) | contract `docs/lychee/CONTRACT.md`; never into main |
 
 ## Log (newest first)
 - 2026-12-12: learning brief adopted ([`LEARN_THE_RULE.md`](LEARN_THE_RULE.md)). Review moves to the 9b loop (builders →
   Codex backtester → main agent decides). Lanes L1–L12 and S1 opened as #38–#50; contract changes land first (#37).
 - 2026-12-12: wave 1 merged (#13–#16, follow-ups #20) and CI (#17). 207 tests pass.
+- 2026-12-12: **Lychee** overnight build started (approved by chromium0308; Daksh's Claude orchestrates). Base `lychee`, lanes L1–L6 above, draft PRs into `lychee` only. Test requests go to Omen/Chromium on issue #1. Live log: `LYCHEE_STATE.md` on `lychee`.
 - 2026-12-11: wave 1 built. 116 tests pass; browser smoke 2/2 (INV-204 → follow-up 2026-12-14, P-104 → Vendor review). PRs #13–#16 opened. **Loop paused at the review gate:** Codex reviews (#8), then the orchestrator merges and starts wave 2 (#9 desktop, #10 CI).
 - 2026-12-11: wave 1 started: 4 Claude subagents (tracker, policy, decider, browser). Codex assigned #6, #7, #8.
