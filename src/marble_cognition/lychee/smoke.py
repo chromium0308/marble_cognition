@@ -151,14 +151,30 @@ class Story:
         rt, s = self.rt, self.slack
         s.keyboard.press("Tab")
         check(self.wait(lambda: rt.mode == "ask", 5), f"Tab did not open a question (mode {rt.mode})")
-        st = self.state()
-        check("P1 or P2?" in st["chip"] and st["options"] == ["P1", "P2"], f"unexpected question {st['chip']!r} {st['options']}")
-        check(st["hint"].startswith("Press 1–2"), f"no key hint: {st['hint']!r}")
-        self.shot("c-ask")
-        question = st["chip"]
-        counts = st["sub"]
-        s.keyboard.press(answer_key)
-        check(self.wait(lambda: rt.mode == "preview", 5), f"answer did not lead to a preview (mode {rt.mode})")
+        asked, question, counts = [], "", ""
+        for _ in range(4):  # any number of questions, one key per option; never a guess
+            st = self.state()
+            if st["mode"] != "ask":
+                break
+            chip = st["chip"]
+            check(st["hint"].startswith("Press 1–"), f"no key hint: {st['hint']!r}")
+            if "P1 or P2?" in chip:
+                check(st["options"] == ["P1", "P2"], f"unexpected options {st['options']}")
+                key = answer_key
+                question, counts = chip, st["sub"]
+                asked.append("priority")
+            elif chip.startswith("Add label"):
+                check(st["options"][-1] == "(no labels)" and labels[0] in st["options"], f"labels question has {st['options']}")
+                key = str(st["options"].index(labels[0]) + 1)
+                asked.append("labels")
+            else:
+                raise StepFailed(f"unexpected question {chip!r} {st['options']}")
+            self.shot(f"c-ask-{asked[-1]}")
+            s.keyboard.press(key)
+            check(self.wait(lambda: rt.mode == "preview" or (rt.mode == "ask" and self.state()["chip"] != chip), 5),
+                  f"answer {key} did not lead on (mode {rt.mode})")
+        check("priority" in asked, f"priority was never asked: {asked}")
+        check(self.wait(lambda: rt.mode == "preview", 5), f"answers did not lead to a preview (mode {rt.mode})")
         st = self.state()
         rows = dict(st["fields"])
         for label in ("Summary", "Steps to reproduce", "Component", "Labels", "Priority", "Slack link", f"Reply in {mid}"):
@@ -189,7 +205,7 @@ class Story:
         shown = float(st["sub"].removeprefix("Done in ").removesuffix(" s"))
         check(shown >= round(r.elapsed_s, 1) - 0.05 and shown > 0, f"'Done in' shows {st['sub']!r} but the run took {r.elapsed_s:.2f} s")
         self.shot("c-done")
-        return (f"asked {question!r} ({counts}) -> {answer_key} = {priority}; preview of 7 rows; {r.ticket} filed "
+        return (f"asked {asked}: {question!r} ({counts}) -> {answer_key} = {priority}; preview of 7 rows; {r.ticket} filed "
                 f"(Checkout, {issue['labels']}, {priority}), reply in thread; card: {st['status']!r} {st['sub']!r}, Undo ({st['undo']} s)")
 
     def file(self, mid: str, answer_key: str, priority: str, labels: tuple[str, ...]) -> str:
@@ -230,6 +246,12 @@ class Story:
         self.notice("5 past runs")
         s.keyboard.press("Tab")
         check(self.wait(lambda: rt.mode == "ask", 5), f"Tab did not open a question (mode {rt.mode})")
+        st = self.state()
+        check(st["chip"].startswith("Which labels") or "label" in st["chip"].lower(), f"first question is {st['chip']!r}")
+        check(st["options"][-1] == "(no labels)" and "firefox, regression" in st["options"], f"labels options {st['options']}")
+        self.shot("f-ask-labels")
+        s.keyboard.press(str(st["options"].index("firefox, regression") + 1))
+        check(self.wait(lambda: rt.mode == "ask" and "split 2–1" in self.state()["chip"], 5), f"no priority question (mode {rt.mode})")
         st = self.state()
         check("split 2–1" in st["chip"] and "P1 ×1" in st["sub"] and "P2 ×2" in st["sub"], f"no split counts: {st['chip']!r} / {st['sub']!r}")
         s.keyboard.press("1")

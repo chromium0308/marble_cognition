@@ -76,9 +76,18 @@ class Flow:
     answers: dict[str, str] = field(default_factory=dict)
     stage: str = "ask"  # ask | preview
 
+    def open_ask(self) -> matcher.Ask | None:
+        """The next question that has no answer yet (asked in Recall's order), or None when everything is answered."""
+        gaps = self.match.missing(self.answers)
+        return next((a for a in self.asks if a.field in gaps), None)
+
 
 def _now_ms() -> int:
     return int(time.time() * 1000)  # same epoch as the page's Date.now()
+
+
+def _option_label(o: str) -> str:
+    return "(no labels)" if o == matcher.NO_LABELS else o
 
 
 def _field_text(v: Any) -> str:
@@ -355,7 +364,7 @@ class LycheeRuntime:
             self.nudge = self._decide(now)
             self.reason = self.nudge.reason
         elif self.flow.stage == "ask":
-            self.reason = f"You accepted: asking about {self.flow.asks[len(self.flow.answers)].field} (never a guess)"
+            self.reason = f"You accepted: asking about {self.flow.open_ask().field} (never a guess)"
         elif self.flow.stage == "preview":
             self.reason = "You answered everything; nothing is filed until you press Tab"
         if self._status and now > self._status[2]:
@@ -380,9 +389,9 @@ class LycheeRuntime:
         if self._busy:
             v.update(mode="working", status=self._busy)
         elif f is not None and f.stage == "ask":
-            ask = f.asks[len(f.answers)]
-            counts = " · ".join(f"{k} ×{n}" for k, n in sorted(ask.counts.items(), key=lambda kv: (-kv[1], kv[0])))
-            v.update(mode="ask", chip=ask.question, options=list(ask.options), sub=f"Past runs: {counts}" if counts else "",
+            ask = f.open_ask()
+            counts = " · ".join(f"{_option_label(k)} ×{n}" for k, n in sorted(ask.counts.items(), key=lambda kv: (-kv[1], kv[0])))
+            v.update(mode="ask", chip=ask.question, options=[_option_label(o) for o in ask.options], sub=f"Past runs: {counts}" if counts else "",
                      hint=f"Press 1–{len(ask.options)} to answer · Esc to cancel")
         elif f is not None and f.stage == "preview":
             v.update(mode="preview", chip="Ready to file", fields=self._preview_rows(f), hint="Tab to file, Esc to cancel")
@@ -407,7 +416,8 @@ class LycheeRuntime:
 
     def final_fields(self, f: Flow) -> dict[str, Any]:
         out = {name: fill.value for name, fill in f.match.fields.items()}
-        out.update(f.answers)  # asked fields are absent from Recall's params until answered
+        params = f.match.to_proposal(f.answers).action.params  # asked fields are absent until answered; "(none)" -> ""
+        out.update({k: v for k, v in params.items() if k in f.answers})
         if not out.get("summary"):
             text = str((self.messages.get(f.msg_id) or {}).get("text", "")).strip()
             out["summary"] = (text.split(".")[0] or text)[:80]
@@ -490,14 +500,14 @@ class LycheeRuntime:
 
     def _next_stage(self) -> None:
         f = self.flow
-        f.stage = "ask" if len(f.answers) < len(f.asks) else "preview"
+        f.stage = "ask" if f.match.missing(f.answers) else "preview"
 
     def answer(self, index: int) -> None:
         f = self.flow
         if self._busy or f is None or f.stage != "ask":
             return
-        ask = f.asks[len(f.answers)]
-        if not 0 <= index < len(ask.options):
+        ask = f.open_ask()
+        if ask is None or not 0 <= index < len(ask.options):
             return
         f.answers[ask.field] = ask.options[index]
         self.log(f"[answer] {f.msg_id}: {ask.field} = {ask.options[index]}")
@@ -524,6 +534,10 @@ class LycheeRuntime:
         self.write_status()  # heartbeat: filing can take longer than the menu bar's stale limit in a slow headed run
 
     def _execute(self, f: Flow, accepted_ms: int | None = None) -> None:
+        if f.match.missing(f.answers):  # never file with an unanswered question
+            self._next_stage()
+            self.tick()
+            return
         """`accepted_ms`: when Tab was pressed on the preview (page clock). "Done in N s" runs from there to the verified reply."""
         fields = self.final_fields(f)
         self._busy = "Filing…"

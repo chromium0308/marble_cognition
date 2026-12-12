@@ -118,8 +118,12 @@ def accept_all(rig, answer=0):
     assert rig.rt.mode == "offer"
     rig.rt.handle({"kind": "accept"})
     assert rig.rt.mode == "ask"
-    rig.rt.handle({"kind": "answer", "index": answer})
-    assert rig.rt.mode == "preview"
+    asked = []
+    while rig.rt.mode == "ask":  # every question, in order: the first option for labels, `answer` for priority
+        field = rig.rt.flow.open_ask().field
+        asked.append(field)
+        rig.rt.handle({"kind": "answer", "index": answer if field == "priority" else 0})
+    assert rig.rt.mode == "preview" and asked and "priority" in asked
 
 
 def test_ask_preview_execute_and_undo(rig):
@@ -329,3 +333,22 @@ def test_sigterm_is_a_clean_exit_with_running_false(tmp_path, round_):
         if p.poll() is None:
             p.kill()
             p.wait()
+
+
+def test_labels_and_priority_are_both_asked_and_none_means_no_labels(rig):
+    rig.advance(3000)
+    rig.rt.handle({"kind": "accept"})
+    seen = []
+    while rig.rt.mode == "ask":
+        v = rig.slack.views[-1]
+        seen.append((rig.rt.flow.open_ask().field, v["options"]))
+        rig.rt.handle({"kind": "accept"})  # Tab during a question never files
+        assert not rig.ex.filed
+        ask = rig.rt.flow.open_ask()
+        pick = len(ask.options) - 1 if ask.field == "labels" else 0
+        rig.rt.handle({"kind": "answer", "index": pick})
+    fields = [f for f, _ in seen]
+    assert fields[0] == "labels" and "priority" in fields, seen
+    assert seen[0][1][-1] == "(no labels)"
+    rig.rt.handle({"kind": "accept"})
+    assert rig.ex.filed[0][1]["labels"] == ""
