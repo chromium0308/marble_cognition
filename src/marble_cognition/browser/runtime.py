@@ -14,6 +14,7 @@ from .answers import answer_to_action
 from .desks import OUT, WORKFLOW, Desk, extract_facts, facts_from_dom, read_page, saved_result
 from .executor import KEEPS_SAVED, PURCHASE_NO_UNDO, WRITES, Result, execute, restorable, snapshot, undo
 from .overlay import install, normalise_event, render
+from ..profile import ProfileNotFound, ProfileStore, RhythmTracker, UserProfile, timing_note
 
 TICK_MS = 250
 STATUS_MS = 6000
@@ -92,13 +93,21 @@ def _now_ms() -> int:
 
 class DeskRuntime:
     def __init__(self, page, desk: Desk, tracker: Tracker | None = None, decider: Decider | None = None,
-                 policy: Policy | None = None, out_dir: Path = OUT, log: Callable[[str], None] = print):
+                 policy: Policy | None = None, out_dir: Path = OUT, log: Callable[[str], None] = print,
+                 user_id: str | None = None, store: ProfileStore | None = None, learn_seeded: bool = True):
         if tracker is None or decider is None or policy is None:
             t, d, p = default_parts(desk)
             tracker, decider, policy = tracker or t, decider or d, policy or p
         self.page, self.desk, self.tracker, self.decider, self.policy = page, desk, tracker, decider, policy
         self.out_dir, self.log = out_dir, log
         self.typing_quiet_ms, self.max_dismissals = quiet_limits(policy)
+        # Profiles lite (docs/LEARN_THE_RULE.md 5.8): user_id=None keeps the old, profile-free behaviour.
+        self.store = store or ProfileStore()
+        self.profile: UserProfile | None = None
+        self._base_decider, self._base_config = decider, getattr(policy, "config", None)
+        self._rhythm: RhythmTracker | None = None
+        self.learn_seeded = learn_seeded  # False: alex/sam keep their seeded timing (recordings); new people always learn
+        self._unsaved_samples = 0
         self.inbox: list[dict] = []
         self.events: list[UIEvent] = []  # the person's events, as seen
         self.results: list[tuple[Action, Result]] = []
@@ -124,6 +133,81 @@ class DeskRuntime:
         self._saved_fields: dict[str, tuple[str, dict]] = {}  # case -> (saved status, field values as saved)
         self._status: tuple[str, bool, int] | None = None  # text, ok, until_ms
         self._view: dict | None = None
+        if user_id is not None:
+            self.set_user(user_id)
+
+    # --- profile ---------------------------------------------------------------------------------------------------
+    @property
+    def user_id(self) -> str:
+        return self.profile.user_id if self.profile else "default"
+
+    def set_user(self, user_id: str | None) -> None:
+        """Switch person: their rules (decider layer), their timing (policy config), their own counts. 'new' (or an
+        unknown id) makes a blank person. Everything stays in that person's folder."""
+        self.save_profile()
+        if user_id in (None, "", "new"):
+            self.profile = self.store.create_new_person()
+        else:
+            try:
+                self.profile = self.store.load(user_id)
+            except (ProfileNotFound, ValueError):
+                self.profile = self.store.create_new_person()
+        self._rhythm = RhythmTracker(self.profile.rhythm)
+        self._learning = self.learn_seeded or self.profile.user_id.startswith("person-")
+        self._unsaved_samples = 0
+        self._roster_cache = None
+        self.decider = self.profile.decider(self._base_decider)
+        self._refresh_policy()
+        self.counts.update(dismissals_case=0, dismissals=0, accepts=0)  # trust is per person
+        self._override, self._dismissed = None, set()
+        self._view = None
+        self.log(f"[profile] {self.profile.user_id}: {len(self.profile.rules)} rules, "
+                 f"{self.profile.thresholds().idle_before_offer_ms} ms before an offer")
+
+    def _refresh_policy(self) -> None:
+        from ..policy import QuietPolicy
+        if self.profile is not None and isinstance(self.policy, QuietPolicy):
+            self.policy = QuietPolicy(self.profile.policy_config(self._base_config))
+            self.typing_quiet_ms, self.max_dismissals = quiet_limits(self.policy)
+
+    def save_profile(self) -> None:
+        if self.profile is not None:
+            self.store.save(self.profile)
+            self._unsaved_samples = 0
+
+    def _forget(self, kind: str, key: str) -> None:
+        if self.profile is None:
+            return
+        if kind == "me":
+            uid = self.profile.user_id
+            self.store.forget_me(uid)
+            self.profile = None  # nothing left to save back
+            self.log(f"[profile] forgot {uid}: folder deleted")
+            self.set_user("new")
+            return
+        if self.profile.forget(kind, key):
+            if kind == "rhythm":
+                self._rhythm = RhythmTracker(self.profile.rhythm)
+            self.save_profile()
+            self._refresh_policy()
+            self.log(f"[profile] {self.profile.user_id} forgot {kind} {key}".rstrip())
+            self._view = None
+
+    def _roster(self) -> list[dict]:
+        out = []
+        for u in self.store.list_users():
+            try:
+                out.append({"id": u, "name": self.store.load(u).name})
+            except Exception:  # a half-written or deleted folder: leave it out
+                pass
+        return out
+
+    def _profile_view(self) -> dict:
+        if self.profile is None:
+            return {"profiles": [], "user": "", "know": []}
+        if self._roster_cache is None:
+            self._roster_cache = self._roster()
+        return {"profiles": self._roster_cache, "user": self.profile.user_id, "know": self.profile.know()}
 
     # --- setup ---------------------------------------------------------------------------------------------------
     def attach(self) -> None:
@@ -182,6 +266,12 @@ class DeskRuntime:
             self.answer(str(msg.get("text", "")))
         elif kind == "undo":
             self.undo()
+        elif kind == "profile":
+            self.set_user(str(msg.get("user_id") or "new"))
+            self.tick()
+        elif kind == "forget":
+            self._forget(str(msg.get("what") or ""), str(msg.get("key") or ""))
+            self.tick()
         elif kind == "hello":
             self._view = None  # fresh page (reload): repaint
             self._forget_desk()  # a reload starts the desk over
@@ -190,6 +280,11 @@ class DeskRuntime:
 
     def feed(self, ev: UIEvent) -> None:
         self.events.append(ev)
+        if self._rhythm is not None and self._learning and self._rhythm.observe(ev):
+            self._unsaved_samples += 1
+            if self._unsaved_samples >= 5:  # learn as they work; refresh the thresholds and persist in small batches
+                self._refresh_policy()
+                self.save_profile()
         if ev.type in ("type", "select"):
             self.last_key_ms = ev.t_ms
         if ev.type == "click":
@@ -253,8 +348,11 @@ class DeskRuntime:
             dismissals_this_case=self.counts["dismissals_case"],
             dismissals_total=self.counts["dismissals"],
             accepts_total=self.counts["accepts"],
+            user_id=self.user_id,
         )
         nudge = self.policy.decide(state, activity, proposal)
+        if self.profile is not None and nudge.mode in (Mode.OFFER, Mode.ASK, Mode.HINT):
+            nudge = replace(nudge, reason=f"{nudge.reason}; {timing_note(self.profile.rhythm, self.profile.name)}")
         if case_done and unsaved:
             nudge = Nudge(Mode.SILENT, f"Quiet: unsaved edit in {facts.case_id}", None)
         if case_done and nudge.proposal is not None and nudge.proposal is not proposal:
@@ -308,7 +406,8 @@ class DeskRuntime:
         """
         if facts is None:
             return None
-        key = (facts.case_id, repr(sorted(facts.fields.items())), facts.today, state.phase, state.node_id)
+        key = (facts.case_id, repr(sorted(facts.fields.items())), facts.today, state.phase, state.node_id,
+               self.user_id, tuple(r.id for r in self.profile.rules) if self.profile else ())
         self._proposal_key = key
         if key in self._cache:
             self._cache.move_to_end(key)
@@ -369,6 +468,7 @@ class DeskRuntime:
             "status": self._status[0] if self._status else "",
             "ok": self._status[1] if self._status else True,
             "undo": self._undo is not None,
+            **self._profile_view(),
         }
         if view != self._view:
             self._view = view

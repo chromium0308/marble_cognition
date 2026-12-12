@@ -43,7 +43,8 @@
   let exec = 0; // > 0 while the executor acts: its clicks are not the person's
   let host = null, root = null;
   const ui = {};
-  let view = { mode: "silent", label: "", verb: "accept", question: "", reason: "", status: "", ok: true, undo: false };
+  let view = { mode: "silent", label: "", verb: "accept", question: "", reason: "", status: "", ok: true, undo: false,
+    profiles: [], user: "", know: [] };
   let why = false, pending = null;
   const act = { last_key_ms: null, last_pointer_ms: null, editable: false };
 
@@ -125,7 +126,15 @@
     button:hover{background:#233e34;color:#fff}
     .why{margin-top:6px;font-size:13px;color:#486057;font-style:italic}
     .status{margin-top:6px;font-size:13px;font-weight:650}
-    .status.ok{color:#3b5f3b}.status.err{color:#a3361b}`;
+    .status.ok{color:#3b5f3b}.status.err{color:#a3361b}
+    .who{margin-top:6px;text-align:right;font:13px/1.4 system-ui,sans-serif;color:#192f31}
+    .who select{font:inherit;font-size:13px;border:1px solid #799084;border-radius:6px;padding:2px 4px;background:#f5f4ed;color:#192f31}
+    .know{margin-top:6px;text-align:left;background:#f5f4ed;border:1px solid #adbcb0;border-radius:10px;padding:8px 12px;max-width:390px;
+      box-shadow:0 4px 18px rgba(25,47,49,.12)}
+    .know h4{margin:0 0 6px;font-size:13px}
+    .know .row{display:flex;gap:8px;align-items:flex-start;margin:4px 0;font-size:13px}
+    .know .row span{flex:1}
+    .know .none{font-style:italic;color:#486057}`;
 
   function mount() {
     if (host || !document.documentElement) return;
@@ -139,8 +148,23 @@
           <button class="answer" type="button">Answer</button><button class="skip" type="button">Not now</button></div>
         <div class="why" hidden></div>
         <div class="status" role="status" hidden></div>
+      </div>
+      <div class="who" hidden>
+        <select aria-label="Profile"></select>
+        <button class="aboutbtn" type="button">What you know about me</button>
+        <div class="know" hidden><h4>What I know about <span class="whoname"></span></h4><div class="rows"></div>
+          <button class="forgetme" type="button">Forget me</button></div>
       </div>`;
-    for (const k of ["card", "main", "text", "ask", "why", "status"]) ui[k] = root.querySelector("." + k);
+    for (const k of ["card", "main", "text", "ask", "why", "status", "who", "know", "rows", "whoname"]) ui[k] = root.querySelector("." + k);
+    ui.select = root.querySelector("select");
+    ui.who.addEventListener("mousedown", (e) => { if (e.target !== ui.select) e.preventDefault(); });
+    ui.select.addEventListener("change", () => { const v = ui.select.value; ui.select.blur(); send({ kind: "profile", user_id: v }); });
+    root.querySelector(".aboutbtn").addEventListener("click", () => { ui.know.hidden = !ui.know.hidden; });
+    root.querySelector(".forgetme").addEventListener("click", () => { ui.know.hidden = true; send({ kind: "forget", what: "me" }); });
+    ui.rows.addEventListener("click", (e) => {
+      const b = e.target.closest && e.target.closest("button[data-what]");
+      if (b) send({ kind: "forget", what: b.dataset.what, key: b.dataset.key || "" });
+    });
     ui.input = root.querySelector("input");
     // Never steal focus: clicks on the card's buttons leave focus where it was.
     ui.card.addEventListener("mousedown", (e) => { if (e.target !== ui.input) e.preventDefault(); });
@@ -181,6 +205,44 @@
     ui.status.className = "status " + (view.ok ? "ok" : "err");
     ui.status.hidden = !view.status;
     ui.card.hidden = m === "silent" && !why && !view.status;
+    paintWho();
+  }
+
+  let whoKey = "";
+  function paintWho() {
+    const people = view.profiles || [];
+    ui.who.hidden = people.length === 0;
+    if (!people.length) return;
+    const key = JSON.stringify([people, view.user, view.know]);
+    if (key === whoKey) return;
+    whoKey = key;
+    ui.select.textContent = "";
+    for (const p of people) {
+      const o = document.createElement("option");
+      o.value = p.id; o.textContent = p.name; o.selected = p.id === view.user;
+      ui.select.appendChild(o);
+    }
+    const n = document.createElement("option");
+    n.value = "new"; n.textContent = "New person";
+    ui.select.appendChild(n);
+    ui.whoname.textContent = (people.find((p) => p.id === view.user) || {}).name || view.user;
+    ui.rows.textContent = "";
+    for (const k of view.know || []) {
+      const row = document.createElement("div");
+      row.className = "row";
+      const t = document.createElement("span");
+      t.textContent = k.text;
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = "Forget"; b.dataset.what = k.kind; b.dataset.key = k.key;
+      row.append(t, b);
+      ui.rows.appendChild(row);
+    }
+    if (!(view.know || []).length) {
+      const none = document.createElement("div");
+      none.className = "none";
+      none.textContent = "Nothing yet. I use the team defaults and the standard timing.";
+      ui.rows.appendChild(none);
+    }
   }
 
   function toggleWhy() {
@@ -206,6 +268,7 @@
     state() {
       return {
         mode: view.mode, visible: visible(), text: ui.text ? ui.text.textContent : "",
+        user: view.user, profiles: (view.profiles || []).map((p) => p.id),
         why: ui.why && !ui.why.hidden ? ui.why.textContent : "", status: ui.status && !ui.status.hidden ? ui.status.textContent : "",
       };
     },

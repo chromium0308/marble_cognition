@@ -2,13 +2,16 @@
 
     uv run marble-demo                         # invoice desk, headed, until the window closes
     uv run marble-demo --desk purchase --case P-104
+    uv run marble-demo --user sam              # start as Sam (alex | sam | new); switch from the overlay's picker
     uv run marble-demo --smoke                 # headless scripted check of both desks, exit 0/1
 """
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from playwright.sync_api import sync_playwright
 
@@ -111,13 +114,57 @@ def _smoke_purchase(rt: DeskRuntime, out: Path, case_id: str, expected: str) -> 
     return ok, f"{path} '{action.label}' -> Tab -> receipt {receipt!r}"
 
 
+PROFILE_CASES = [{"id": "INV-311", "name": "Birch Studio", "reply": "We will pay by the end of next week."}]
+
+
+def smoke_profiles(browser, out: Path) -> tuple[bool, str]:
+    """Same case, two people: Alex gets a follow-up on the Monday after, Sam a reminder; each cites their own rule."""
+    from ..profile import ProfileStore
+    from ..profile.seed import seed
+
+    with TemporaryDirectory() as tmp:
+        store = ProfileStore(tmp)
+        seed(store)
+        rt = open_desk(browser, "invoice", out=out, user_id="alex", store=store)
+        try:
+            return _smoke_profiles(rt, out, Path(tmp))
+        finally:
+            rt.page.context.close()
+
+
+def _smoke_profiles(rt: DeskRuntime, out: Path, work: Path) -> tuple[bool, str]:
+    page = rt.page
+    cases = work / "cases.json"
+    cases.write_text(json.dumps(PROFILE_CASES), encoding="utf-8")
+    page.locator("#load").set_input_files(str(cases))
+    page.get_by_role("button", name="INV-311 · Birch Studio").click()
+    rt.run(timeout_s=0.5)
+    page.get_by_role("button", name="Read latest reply").click()
+    got: dict[str, str] = {}
+    for user in ("alex", "sam"):
+        if user != rt.user_id:
+            page.locator("marble-overlay select").select_option(user)
+            rt.run(until=lambda: rt.user_id == user, timeout_s=5)
+        if not _wait_for_nudge(rt, ("offer",), timeout_s=10):
+            return False, f"{user}: no offer ({rt.nudge.reason if rt.nudge else None})"
+        p = rt.nudge.proposal
+        page.screenshot(path=str(out / f"smoke-profile-{user}.png"))
+        if not (p.rule_id or "").startswith("personal:") or "Your rule" not in p.rationale:
+            return False, f"{user}: proposal doesn't cite their own rule ({p.rationale})"
+        got[user] = p.action.label
+        rt.run(timeout_s=0.5)
+    ok = got["alex"].startswith("Schedule follow-up") and got["sam"].startswith("Draft reminder")
+    return ok, f"alex -> {got['alex']!r}; sam -> {got['sam']!r}"
+
+
 def smoke(out: Path = OUT) -> int:
     out.mkdir(parents=True, exist_ok=True)
     results = []
     with sync_playwright() as pw:
         browser = _launch(pw, headless=True)
         try:
-            for name, fn in (("invoice INV-204", smoke_invoice), ("purchase P-104", smoke_purchase)):
+            for name, fn in (("invoice INV-204", smoke_invoice), ("purchase P-104", smoke_purchase),
+                             ("profiles alex/sam", smoke_profiles)):
                 try:
                     ok, detail = fn(browser, out)
                 except Exception as e:
@@ -134,6 +181,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="marble-demo", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--desk", choices=["invoice", "purchase"], default="invoice")
     ap.add_argument("--case", default="P-104", help="purchase case id (P-101..P-104)")
+    ap.add_argument("--user", default="alex", help="profile to start as: alex | sam | new")
+    ap.add_argument("--learn", action="store_true",
+                    help="let live use keep updating alex/sam's tracked timing files (default: only new people learn)")
     ap.add_argument("--smoke", action="store_true", help="headless scripted check of both desks; exit 0/1")
     ap.add_argument("--out", type=Path, default=OUT, help="screenshots go here")
     args = ap.parse_args(argv)
@@ -144,10 +194,11 @@ def main(argv: list[str] | None = None) -> int:
     with sync_playwright() as pw:
         browser = _launch(pw, headless=False)
         try:
-            rt = open_desk(browser, args.desk, args.case if args.desk == "purchase" else None, out=args.out)
+            rt = open_desk(browser, args.desk, args.case if args.desk == "purchase" else None, out=args.out, user_id=args.user, learn_seeded=args.learn)
             print(f"Marble overlay on the {args.desk} desk. Tab accepts, Esc dismisses, ? shows why. "
                   "Close the window to quit.")
             rt.run()
+            rt.save_profile()
             print(f"accepts={rt.counts['accepts']} dismissals={rt.counts['dismissals']} actions={len(rt.results)}")
         finally:
             _close(browser)
