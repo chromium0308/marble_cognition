@@ -27,7 +27,7 @@ flowchart LR
         PR["Lychee opens a PULL REQUEST<br/>diff: field before → after<br/>tokens + model shown"]
         PR --> D{"Merge?"}
     end
-    D -- "Merge (Tab)" --> M[("MAIN<br/>everything you did or approved")]
+    D -- "Merge (Tab)" --> M[("MAIN<br/>the pull requests you merged")]
     D -- "Close (Esc)" --> X["Dropped; Lychee learns"]
     M -- "Revert (Ctrl+Z)" --> X
     M -. "learns from main" .-> N
@@ -53,7 +53,7 @@ gitGraph
 | **1. Notice** | **Lychee** (local, on your machine) | It watches your work in its own Chrome window and learns the routines you repeat (from 2 runs). It notices when what you're doing can be simplified, autocompleted, or done while you've paused, and decides *whether* and *when* to step in. Work it has already learned costs **0 tokens**. |
 | **2. Optimise** | **Leash** (local LLM gateway, `127.0.0.1:4141`) | Every model call goes through Leash, and only through Leash. Lychee sends a small, allow-listed, redacted request (roles and names, never typed values, URLs or secrets) and checks its own cache first. Leash's `auto` picks which model handles the task. |
 | **3. Complete** | **A light GPT model** (OpenAI, through Leash) | It writes only what Lychee couldn't learn: a name and question for a new routine, values from a free-form message, a button that moved, or a next step when nothing learned fits. |
-| **4. Review** | **You** | Lychee shows what it will do as a **pull request**: a title, a diff (`Title: (empty) → value`, `click: Labels`), and **Merge** (Tab) / **Close** (Esc). Merged work joins your **main** (everything you've done or approved). **Revert** (Ctrl+Z, 5 s) undoes it. |
+| **4. Review** | **You** | Lychee shows what it will do as a **pull request**: a title, a diff (`Title: (empty) → value`, `click: Labels`), and **Merge** (Tab) / **Close** (Esc). Merged work joins your **main** (the pull requests you merged and kept). **Revert** (Ctrl+Z, 5 s) undoes it. |
 
 **It works like git.** `main` is your own flow of work. Lychee opens pull requests on top of it, and nothing that
 writes, sends, pays, deletes or publishes happens before you merge. Each card shows what it cost: `0 tokens` for
