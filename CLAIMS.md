@@ -15,3 +15,4 @@
 2026-12-12 09:36 UTC | claude builder L12 labels | L12 (#47): learned label map in, `_LABELS` deleted, G-conv-4 builder pass | claude/l12-labels | DONE PR #52 (awaiting backtest)
 2026-12-12 09:30 UTC | claude subagent expense | #41 L4 expense claims workflow (desk, workflow, E-301..E-304, features_expense) | claude/l4-expense | CLAIMED
 2026-12-12 09:35 UTC | claude subagent expense | #41 L4 expense claims workflow | claude/l4-expense | DONE PR #51 (awaiting backtest)
+2026-12-12 15:00 UTC | claude integrator | recording candidate: L3 + int-profiles + L9 round 2 + L6 + E4 (no L10, no L11, per Omen 11:09 UTC); 646 tests pass (chunked), smoke 4/4; do not merge without Chromium's decision | claude/recording-candidate | DONE (awaiting backtest)

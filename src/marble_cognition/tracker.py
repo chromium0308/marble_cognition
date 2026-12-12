@@ -10,8 +10,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from . import gaps
 from .learn.labels import LabelMap, labels_for, learn, norm
-from .models import Phase, TrackerState, UIEvent
+from .models import Activity, Phase, TrackerState, UIEvent
 from .traces import Workflow
 
 # The one label that isn't learned: a desk-wide reset button, which no demonstration presses. It can only clear state.
@@ -68,6 +69,7 @@ class WorkflowTracker:
         self._open_forms: set[str] = set()  # toggles (normalised) whose form is open, as far as events tell
         self._revisit: bool = False  # ACTING on a case that was already DONE
         self._revisit_edited: bool = False
+        self._paused_from: Phase | None = None  # the phase to go back to when the person returns (see ``away``)
 
     @property
     def state(self) -> TrackerState:
@@ -78,6 +80,24 @@ class WorkflowTracker:
         self._decided = False
         self._open_forms = set()  # opening a case (or resetting the desk) closes its forms
         self._revisit = self._revisit_edited = False
+        self._paused_from = None
+
+    # --- walk-off (docs/LEARN_THE_RULE.md 5.8 section 6): the tracker owns PAUSED ---------------------------------------
+    def away(self, activity: Activity, hidden: bool, timing: gaps.Timing, active_since_ms: int | None = None) -> str | None:
+        """Mark the case PAUSED if the person has walked off (mid-case, and the tab is hidden or they were idle longer
+        than their ``walked_off_ms``; never while typing). Returns why, or None. The phase change is all it does: planning
+        and the review card live in gaps.py / profile/resume.py."""
+        reason = gaps.walked_off(self._state, activity, hidden, timing, active_since_ms)
+        if reason is not None:
+            self._paused_from = self._state.phase
+            self._state.phase = Phase.PAUSED
+        return reason
+
+    def resume(self) -> None:
+        """They are back (or the review is settled): return to where they were. A no-op unless PAUSED."""
+        if self._state.phase is Phase.PAUSED:
+            self._state.phase = self._paused_from or Phase.IN_TASK
+        self._paused_from = None
 
     def settle(self, now_ms: int) -> TrackerState:
         """Return a revisited finished case to DONE after a quiet period. Call on every tick (live clock, same epoch
@@ -106,6 +126,7 @@ class WorkflowTracker:
         return False
 
     def observe(self, event: UIEvent) -> TrackerState:
+        self.resume()  # any event from the person means they are back
         node = self.labels.node_for(event)
         case_id = self.labels.case_id(event)
 

@@ -1,0 +1,169 @@
+{
+  "format": 1,
+  "prompt_hash": "ea82bb5cf3b9f046579e3e648346a4cd18966d5ff248169653de4e954a415c4b",
+  "origin": "fake-client",
+  "model": "fake-client",
+  "note": "FAKE-CLIENT OUTPUT, not a recorded model response: hand-written rule sets from tests/learn_fakes.py, returned by a fake OpenAI client so the offline replay path can be tested. (with why)",
+  "candidates": [
+    {
+      "workflow_id": "purchase-routing",
+      "version": 1,
+      "rules": [
+        {
+          "id": "preferred_inactive",
+          "when": [
+            {
+              "feature": "preferred_status",
+              "op": "eq",
+              "value": "inactive"
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Vendor review"
+            },
+            "label": null
+          },
+          "say": "The preferred vendor is inactive, so it goes to vendor review. An active alternate is not approval to switch.",
+          "source": [
+            "P-102",
+            "P-104"
+          ],
+          "pinned": false
+        },
+        {
+          "id": "over_budget",
+          "when": [
+            {
+              "feature": "over_budget",
+              "op": "is_true",
+              "value": null
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Budget review"
+            },
+            "label": null
+          },
+          "say": "The total {total} exceeds the remaining budget {budget}.",
+          "source": [
+            "P-103"
+          ],
+          "pinned": false
+        },
+        {
+          "id": "clear",
+          "when": [
+            {
+              "feature": "over_budget",
+              "op": "is_false",
+              "value": null
+            },
+            {
+              "feature": "preferred_status",
+              "op": "eq",
+              "value": "active"
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Purchasing"
+            },
+            "label": null
+          },
+          "say": "Within budget and the preferred vendor is active.",
+          "source": [
+            "P-101"
+          ],
+          "pinned": false
+        }
+      ],
+      "precedence": [],
+      "default": "ask"
+    },
+    {
+      "workflow_id": "purchase-routing",
+      "version": 1,
+      "rules": [
+        {
+          "id": "alternate_exists",
+          "when": [
+            {
+              "feature": "has_active_alternate",
+              "op": "is_true",
+              "value": null
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Vendor review"
+            },
+            "label": null
+          },
+          "say": "An active alternate is listed, which is not approval to switch.",
+          "source": [
+            "P-102",
+            "P-104"
+          ],
+          "pinned": false
+        },
+        {
+          "id": "over_budget",
+          "when": [
+            {
+              "feature": "over_budget",
+              "op": "is_true",
+              "value": null
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Budget review"
+            },
+            "label": null
+          },
+          "say": "The total {total} exceeds the remaining budget {budget}.",
+          "source": [
+            "P-103"
+          ],
+          "pinned": false
+        },
+        {
+          "id": "clear",
+          "when": [
+            {
+              "feature": "over_budget",
+              "op": "is_false",
+              "value": null
+            },
+            {
+              "feature": "preferred_status",
+              "op": "eq",
+              "value": "active"
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Purchasing"
+            },
+            "label": null
+          },
+          "say": "Within budget and the preferred vendor is active.",
+          "source": [
+            "P-101"
+          ],
+          "pinned": false
+        }
+      ],
+      "precedence": [],
+      "default": "ask"
+    }
+  ]
+}

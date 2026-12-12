@@ -20,6 +20,14 @@ _NEG = re.compile(r"\b(?:not|no|never|don't|dont|do not|won't|wont|without|inste
 _CLAUSE = re.compile(r"[,.;:!?]|\bbut\b|\band\b|\bthen\b")
 
 
+_YES = {"yes", "y", "yep", "yeah", "ok", "okay", "sure", "do it", "go ahead", "yes please", "please do", "confirm"}
+
+
+def is_confirmation(text: str) -> bool:
+    """A bare "yes" to a question about one concrete action (the Ask rung). Anything longer goes through the parser."""
+    return " ".join(text.lower().replace("!", "").replace(".", "").split()) in _YES
+
+
 def _negated(text: str, start: int) -> bool:
     """A negation in the same clause, within three words before position `start`."""
     before = text[:start]
