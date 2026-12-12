@@ -27,9 +27,9 @@ def start_tray(sink, log=print, extra: list[tuple[str, str]] | None = None) -> A
 
     menu = pystray.Menu(pystray.MenuItem(lambda _i: "Resume" if sink.paused else "Pause", pause),
                         *[pystray.MenuItem(label, send(kind)) for label, kind in extra or []],
-                        pystray.MenuItem("Quit Marble", quit_))
+                        pystray.MenuItem("Quit Lychee", quit_))
     try:
-        icon = pystray.Icon("marble", image, "Marble", menu)
+        icon = pystray.Icon("marble", image, "Lychee", menu)
         icon.run_detached()
     except Exception as e:
         log(f"[tray] off: {type(e).__name__}: {e}")

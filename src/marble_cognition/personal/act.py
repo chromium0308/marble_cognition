@@ -6,12 +6,14 @@ check the result on screen or stop. A click has no undo, except a checkbox (clic
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import time
 from typing import Any, Awaitable, Callable
 from urllib.parse import urlsplit, urlunsplit
 
 from playwright.async_api import Error as PlaywrightError
 
+from .capture import looks_secret
 from .contracts import Step, Target
 
 Undo = Callable[[], Awaitable[None]]
@@ -20,6 +22,12 @@ _SETTLE_MS = 1500
 
 _SECRET_JS = """el => el.type === 'password'
     || /(^|\\s)(cc-|one-time-code|current-password|new-password)/.test(el.getAttribute('autocomplete') || '')"""
+# What the page calls the element (aria-label, aria-labelledby, <label>, name, id, placeholder), for the same
+# secret-word check capture uses. A rich-text editor labelled "Card number" has no type to give it away.
+_LABEL_JS = """el => [el.getAttribute('aria-label'),
+    (el.getAttribute('aria-labelledby') || '').split(/\\s+/).map(i => document.getElementById(i)?.textContent || ''),
+    [...(el.labels || [])].map(l => l.textContent), el.getAttribute('name'), el.id, el.getAttribute('placeholder'),
+    el.getAttribute('data-placeholder')].flat().filter(Boolean).join(' ')"""
 _WATCH_JS = """() => {
   window.__marbleChanged = false;
   if (window.__marbleObserver) window.__marbleObserver.disconnect();
@@ -29,6 +37,50 @@ _WATCH_JS = """() => {
   window.__marbleObserver.observe(document.documentElement,
     { subtree: true, childList: true, attributes: true, characterData: true });
 }"""
+
+
+# LLM ladder tier 1c (personal/ladder.py): set by the brain ONLY for a run the person merged (never automatic, never
+# the can-replay check). async (page, target) -> a locator that matches exactly one element, or None.
+REPAIR: contextvars.ContextVar = contextvars.ContextVar("lychee_locate_repair", default=None)
+MAX_CANDIDATES = 40
+_CANDIDATES_JS = """(want) => {
+  const roleOf = (el) => el.getAttribute('role') || ({A: 'link', BUTTON: 'button', SELECT: 'combobox', TEXTAREA: 'textbox'}[el.tagName])
+    || (el.tagName === 'INPUT' ? ({checkbox: 'checkbox', radio: 'radio', button: 'button', submit: 'button'}[el.type] || 'textbox') : '')
+    || (el.isContentEditable ? 'textbox' : '');
+  const nameOf = (el) => (el.getAttribute('aria-label') || [...(el.labels || [])].map(l => l.textContent).join(' ')
+    || (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ? '' : el.innerText) || el.getAttribute('placeholder')
+    || el.getAttribute('title') || '').replace(/\\s+/g, ' ').trim().slice(0, 80);
+  const out = [];
+  for (const el of document.querySelectorAll('a[href],button,input,select,textarea,[role],[contenteditable]')) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') continue;
+    const role = roleOf(el), name = nameOf(el);
+    if (role && name && (!want || role === want)) out.push([role, name]);
+  }
+  return out;
+}"""
+
+
+async def visible_candidates(page: Any, role: str = "") -> list[Target]:
+    """Visible controls as (role, name), the target's role first. Only these two fields ever reach the model."""
+    seen: list[Target] = []
+    for want in ([role, ""] if role else [""]):
+        for r, n in await page.evaluate(_CANDIDATES_JS, want):
+            t = Target(role=r, name=n)
+            if t not in seen:
+                seen.append(t)
+        if seen:
+            break
+    return seen[:MAX_CANDIDATES]
+
+
+async def exactly_one(page: Any, target: Target) -> Any:
+    """The repaired target, held to the same rule as any other: exactly one element, or None."""
+    loc = page.get_by_role(target.role, name=target.name, exact=True)
+    try:
+        return loc if await loc.count() == 1 else None
+    except PlaywrightError:
+        return None
 
 
 class ActError(Exception):
@@ -78,6 +130,11 @@ async def locate(page: Any, target: Target | None, timeout_ms: int = 3000) -> An
             except PlaywrightError:  # a selector the page can't parse
                 continue
         if time.monotonic() >= deadline:
+            repair = REPAIR.get()
+            if repair is not None and timeout_ms > 0:
+                loc = await repair(page, target)
+                if loc is not None:
+                    return loc
             raise ActError(f"I couldn't find exactly one {target.role or 'element'} “{target.name or target.selector}”")
         await asyncio.sleep(0.1)
 
@@ -101,6 +158,8 @@ async def _reversible_target(page: Any, step: Step, element: Any) -> tuple[bool,
     if blocked or not await element.is_visible() or not await element.is_enabled():
         return False, ""
     if step.kind == "input":
+        if await _is_secret(element, step):
+            return False, ""
         allowed = editable or tag == "TEXTAREA" or (
             tag == "INPUT" and kind in ("text", "search", "url", "tel", "email", "date", "number", "checkbox")
         )
@@ -209,8 +268,15 @@ def _back_to(page: Any, url: str) -> Undo:
     return undo
 
 
-async def _refuse_secret(element: Any) -> None:
-    if await element.evaluate(_SECRET_JS):
+async def _is_secret(element: Any, step: Step) -> bool:
+    """Guardrail: a field typed, autocompleted or named like a password, code, card, IBAN... (input or editor)."""
+    if await element.evaluate(_SECRET_JS) or looks_secret(step.target):
+        return True
+    return looks_secret(Target(name=str(await element.evaluate(_LABEL_JS) or "")))
+
+
+async def _refuse_secret(element: Any, step: Step) -> None:
+    if await _is_secret(element, step):
         raise ActError("I never fill a password, code or card field")
 
 
@@ -224,7 +290,7 @@ async def _undo_target(loc: Any, address: str, timeout_ms: int) -> Any:
 
 async def _fill(loc: Any, element: Any, step: Step, timeout_ms: int, guard: Callable[[], None]) -> Undo:
     value = _value_of(step)
-    await _refuse_secret(element)
+    await _refuse_secret(element, step)
     kind = await element.evaluate("el => el.type || ''")
     if kind in ("checkbox", "radio"):
         return await _check(loc, element, value.casefold() in ("true", "on", "yes", "1"), timeout_ms, guard)

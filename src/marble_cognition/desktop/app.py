@@ -94,7 +94,7 @@ def run(args: argparse.Namespace, webview, launch: Callable[[Any], Any] | None =
                     parts["store"] = ProfileStore() if args.persist else scratch_profiles(args.out)
                     rt = open_desk(browser, desk, case, out=args.out, overlay=sink,
                                    reversible=args.reversible and desk == "invoice", **parts)
-                    print(f"Marble is running on the {desk} desk. Tab accepts, Esc dismisses, ? shows why. "
+                    print(f"Lychee is running on the {desk} desk. Tab accepts, Esc dismisses, ? shows why. "
                           "Quit from the dot, the tray icon, or close the desk.")
                     drive(rt, sink, stop)
                     rt.save_profile()

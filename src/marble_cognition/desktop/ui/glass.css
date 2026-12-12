@@ -39,3 +39,9 @@ body.preview #stage { position: static; }
 
 /* `marble`: a long list of routines scrolls inside the window. */
 .mg-list.scroll { max-height: 300px; overflow-y: auto; }
+
+/* Lychee's LLM ladder: what a step cost in tokens (only drawn when the ladder is on). */
+.mg-tokens { font-size: 11px; color: var(--ink-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mg-tokens.foot { display: block; margin-top: 6px; text-align: right; }
+.mg-diff p { margin: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-pill.dot.offline .mg-ico.caution { color: var(--caution); width: 12px; height: 12px; margin-left: 4px; }

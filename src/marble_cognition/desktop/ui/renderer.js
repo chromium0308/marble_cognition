@@ -113,6 +113,13 @@
       r.case ? el("span", "mono", r.case) : null,
       r.button ? button(r.button, { cls: r.icon === "halt" ? "sm" : "sm ghost", act: () => send({ kind: r.act }) }) : null);
   const simple = (kind) => () => send({ kind });
+  // Lychee's LLM ladder (opt-in): what this step cost, e.g. "0 tokens" or "~312 tokens · gpt-4.1-mini via Leash".
+  // Absent when the ladder is off, so the window is exactly as before.
+  const meter = (s, cls = "") => s.tokens ? el("span", ("mg-tokens mono " + cls).trim(), s.tokens) : null;
+  // A Lychee pull request's diff: "Title: (empty) → value", "click: Labels".
+  const diff = (rows) => rows && rows.length ? el("div", "mg-raised mg-diff", ...rows.map((d) =>
+    el("p", "mg-small mono", el("span", "mg-muted", d.field + ": "), d.before ? el("span", "mg-muted", d.before + " → ") : null,
+      el("span", "mg-ink", d.after)))) : null;
 
   // --- one function per window kind ----------------------------------------------------------------------------------
   const kinds = {
@@ -124,16 +131,18 @@
           el("span", "two", el("span", "label", s.title), el("span", "mg-muted", s.sub)), open);
         return { node: pill, dismiss: () => setLocal("collapsed") };
       }
-      const dot = el("div", "mg-pill mg-glass dot", s.paused ? icon("pause") : orb("quiet"));
+      const dot = el("div", "mg-pill mg-glass dot" + (s.leash ? " offline" : ""), s.paused ? icon("pause") : orb("quiet"),
+        s.leash ? icon("warn", "mg-ico caution") : null);
       dot.setAttribute("role", "button");
-      dot.setAttribute("aria-label", s.paused ? "Marble is paused" : "Marble is watching");
+      dot.setAttribute("aria-label", (s.paused ? "Lychee is paused" : "Lychee is watching") + (s.leash ? " · " + s.leash : ""));
+      if (s.leash) dot.title = s.leash;
       dot.addEventListener("click", () => setLocal("dock"));
       return { node: dot };
     },
 
     hint(s) {
       if (local === "faded") return kinds.presence({ variant: "dot" });
-      return { node: el("div", "mg-line mg-glass", orb("quiet"), rich(el("span"), s.text)), dismiss: () => setLocal("faded") };
+      return { node: el("div", "mg-line mg-glass", orb("quiet"), rich(el("span"), s.text), meter(s)), dismiss: () => setLocal("faded") };
     },
 
     offer(s) {
@@ -142,9 +151,10 @@
         ? el("div", "mg-raised", el("p", "mg-quote", s.quote), p("mg-muted mg-reason", s.why)) : p("body", s.why);
       return {
         dismiss,
-        node: win("", head("", s.caption, s.case, dismiss), p("title", s.title), quote,
+        node: win("", head("", s.caption, s.case, dismiss), p("title", s.title), quote, diff(s.diff),
           actions(button(s.accept, { primary: true, key: "Tab", act: simple("accept") }),
-            button("Not now", { cls: "ghost", key: "Esc", act: dismiss }), grow(), tag(s.tag, "plain"))),
+            button(s.dismiss_label || "Not now", { cls: "ghost", key: "Esc", act: dismiss }), grow(), tag(s.tag, "plain")),
+          meter(s, "foot")),
       };
     },
 
@@ -176,7 +186,7 @@
       return {
         dismiss,
         node: win("", head("caution", s.caption, s.case, dismiss), p("title", s.title), p("body", s.body), chips, input,
-          actions(go, button("Skip", { cls: "ghost", key: "Esc", act: dismiss }), grow(), tag(s.tag, "caution"))),
+          actions(go, button("Skip", { cls: "ghost", key: "Esc", act: dismiss }), grow(), tag(s.tag, "caution")), meter(s, "foot")),
       };
     },
 
@@ -208,8 +218,8 @@
       }
       return {
         node: el("div", "mg-pill mg-glass toast", mark,
-          el("span", "two", rich(el("span", "label"), s.text), s.case ? el("span", "mg-muted mono", s.case) : null),
-          s.can_undo ? button("Undo", { cls: "sm", key: "Ctrl+Z", act: simple("undo") }) : null),
+          el("span", "two", rich(el("span", "label"), s.text), s.case ? el("span", "mg-muted mono", s.case) : null, meter(s)),
+          s.can_undo ? button(s.undo_label || "Undo", { cls: "sm", key: "Ctrl+Z", act: simple("undo") }) : null),
       };
     },
 
@@ -221,7 +231,7 @@
           s.quote ? el("div", "mg-raised", el("p", "mg-quote", s.quote)) : null, p("body", s.body),
           actions(button(s.open_label || "Open case", { act: simple("open_case") }),
             button("Later", { cls: "ghost", act: later }), grow(),
-            tag(s.tag, "stop"))),
+            tag(s.tag, "stop")), meter(s, "foot")),
       };
     },
 
@@ -295,6 +305,10 @@
         button("Forget", { cls: "sm ghost", name: "Forget " + r.text, act: () => send({ kind: "forget", id: r.id }) }));
       const rows = list(s.rows, row);
       rows.classList.add("scroll");
+      // git's main: what the person merged (Lychee's pull requests they accepted and kept).
+      const main = s.main && s.main.length ? [p("mg-muted mg-small", "main: what you merged"),
+        list(s.main, (m) => el("li", "", icon("tick", "mg-ico ok"), el("span", "grow", m.text),
+          m.tokens ? el("span", "mg-tokens mono", m.tokens) : null))] : [];
       const foot = s.confirm
         ? [p("body", "Forget every routine, everything watched and all trust? Your Chrome sign-ins stay."),
           actions(button("Yes, forget everything", { act: simple("forget_all_confirm") }),
@@ -303,7 +317,8 @@
           button(s.paused ? "Resume" : "Pause", { cls: "ghost", act: simple(s.paused ? "resume" : "pause") }), grow(),
           button("Forget everything", { cls: "ghost", act: simple("forget_all") }))];
       return { dismiss: done,
-        node: win("lg solid", head("", "What Marble learned", "", done), p("title", s.title), rows, ...foot) };
+        node: win("lg solid", head("", "What Lychee learned", "", done), p("title", s.title), rows, ...main,
+          s.leash ? p("mg-muted mg-small", s.leash) : null, ...foot) };
     },
 
     why(w) {
@@ -326,10 +341,11 @@
       seg.addEventListener("click", close);
       const say = (kind) => () => { close(); send({ kind }); };
       const items = s.personal
-        ? [iconButton("rules", "What Marble learned", say("learned")),
+        ? [iconButton("rules", "What Lychee learned", say("learned")),
           iconButton("forget", "Forget everything", say("forget_all"))]
         : [iconButton("inbox", "Inbox", say("open_pill")),
           iconButton("rules", "Rules", () => setLocal("why")), iconButton("trust", "Trust", () => setLocal("why"))];
+      if (s.leash) seg.append(" · " + s.leash);
       return {
         dismiss: close,
         node: el("div", "mg-dock mg-glass", seg, ...items,
