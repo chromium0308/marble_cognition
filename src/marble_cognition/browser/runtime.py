@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import replace
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable
@@ -11,7 +12,7 @@ from ..models import (Action, Activity, CaseFacts, Decider, Mode, Nudge, Phase, 
                       TrackerState, UIEvent)
 from .answers import answer_to_action
 from .desks import OUT, WORKFLOW, Desk, extract_facts, facts_from_dom, read_page, saved_result
-from .executor import PURCHASE_NO_UNDO, WRITES, Result, can_undo, execute, snapshot, undo
+from .executor import KEEPS_SAVED, PURCHASE_NO_UNDO, WRITES, Result, execute, restorable, snapshot, undo
 from .overlay import install, normalise_event, render
 
 TICK_MS = 250
@@ -25,6 +26,7 @@ DECIDER_WAIT_S = 0.05  # a fast decider (the rules) answers within the same tick
 DECIDER_TIMEOUT_S = 3.0  # a slow one (LLM second opinion) gets this long; then the rules answer instead
 _CACHE_SIZE = 64
 _RESET = "reset practice desk"
+_REVEALS = {"check budget": "budget", "inspect vendors": "vendors"}  # purchase desk: click -> panel it opens
 
 
 class _Job:
@@ -118,7 +120,8 @@ class DeskRuntime:
         self._job: _Job | None = None
         self._job_key: Any = None
         self._undo: tuple[Action, str, dict, int] | None = None  # action, case, state before it, deadline ms
-        self._ignore_saved: tuple[str, str] | None = None  # (case, status) left behind by a partial undo
+        self._revealed: set[str] = set()  # purchase panels the person opened on this case ("budget", "vendors")
+        self._saved_fields: dict[str, tuple[str, dict]] = {}  # case -> (saved status, field values as saved)
         self._status: tuple[str, bool, int] | None = None  # text, ok, until_ms
         self._view: dict | None = None
 
@@ -191,15 +194,20 @@ class DeskRuntime:
             self.last_key_ms = ev.t_ms
         if ev.type == "click":
             self.last_pointer_ms = ev.t_ms
-            if " ".join(ev.target.split()).casefold() == _RESET:
+            label = " ".join(ev.target.split()).casefold()
+            if label == _RESET:
                 self._forget_desk()
+            elif self.desk == "purchase" and label in _REVEALS:
+                self._revealed.add(_REVEALS[label])
         self.tracker.observe(ev)
         self._sync_case()
 
     def _forget_desk(self) -> None:
         """The desk was reset: every case is open again, so nothing we saw saved still is."""
         self.completed.clear()
-        self._undo = self._ignore_saved = None
+        self._undo = None
+        self._revealed = set()
+        self._saved_fields.clear()
 
     def _sync_case(self) -> None:
         case = self.tracker.state.case_id
@@ -207,6 +215,7 @@ class DeskRuntime:
             self._case = case
             self.counts["dismissals_case"] = 0
             self._override, self._dismissed, self._done, self._reasked = None, set(), set(), False
+            self._revealed = set()
             self.last_key_ms = None  # "no keystroke yet in this case"
 
     # --- one decision ---------------------------------------------------------------------------------------------
@@ -215,19 +224,22 @@ class DeskRuntime:
             return
         self._sync_case()
         now = _now_ms()
-        settle = getattr(self.tracker, "settle", None)
-        if callable(settle):
-            settle(now)  # a finished case the person only glanced at again returns to DONE
         raw = read_page(self.page)
-        self.facts = facts = facts_from_dom(self.desk, raw)
-        state = self.tracker.state
+        self.facts = facts = facts_from_dom(self.desk, raw, self._revealed)
         saved = saved_result(facts)
-        if saved and facts is not None and self._ignore_saved == (facts.case_id, saved):
-            saved = None  # undone as far as the desk allows: the case is open again for us
+        unsaved = self._unsaved_edit(facts, saved, raw)
+        settle = getattr(self.tracker, "settle", None)
+        if callable(settle) and not unsaved:
+            settle(now)  # a finished case the person only glanced at again returns to DONE
+        state = self.tracker.state
         if facts is not None and saved:
             self.completed[facts.case_id] = saved
         case_done = state.phase is Phase.DONE or saved is not None
-        if case_done:
+        if case_done and unsaved:
+            # Opening the next case would throw their typing away: never offer it (Tab can't discard edits).
+            self._override = None
+            proposal = None
+        elif case_done:
             # Never offer this case's action again: it would overwrite what was saved. Only a genuinely next case.
             self._override = None
             proposal = self._next_case(raw, facts)
@@ -243,6 +255,8 @@ class DeskRuntime:
             accepts_total=self.counts["accepts"],
         )
         nudge = self.policy.decide(state, activity, proposal)
+        if case_done and unsaved:
+            nudge = Nudge(Mode.SILENT, f"Quiet: unsaved edit in {facts.case_id}", None)
         if case_done and nudge.proposal is not None and nudge.proposal is not proposal:
             nudge = Nudge(Mode.SILENT, f"Quiet: {facts.case_id if facts else 'this case'} is done", None)
         if self._override is not None:
@@ -260,6 +274,17 @@ class DeskRuntime:
             if self._status and UNDO_HINT in self._status[0]:
                 self._status = None  # never advertise an undo that no longer works
         self._push(nudge)
+
+    def _unsaved_edit(self, facts: CaseFacts | None, saved: str | None, raw: dict) -> bool:
+        """True if a saved invoice case's draft/date field now differs from what was there when it was saved."""
+        if self.desk != "invoice" or facts is None or not saved or not isinstance(raw.get("fields"), dict):
+            return False
+        values = {k: raw["fields"].get(k) or "" for k in ("body", "date")}
+        seen = self._saved_fields.get(facts.case_id)
+        if seen is None or seen[0] != saved:  # newly saved (or opened already saved): this is the saved value
+            self._saved_fields[facts.case_id] = (saved, values)
+            return False
+        return values != seen[1]
 
     def _answer_nudge(self, state: TrackerState, a: Activity) -> Nudge:
         """The person's answer, held to the same quiet rules the policy applies."""
@@ -290,7 +315,8 @@ class DeskRuntime:
             self._proposal = self._cache[key]
             return self._proposal
         if self._job is None or self._job_key != key:
-            self._job, self._job_key = _Job(self.decider.propose, facts, state), key  # an older job is abandoned
+            snap = replace(state, history=list(state.history))  # the thread gets its own copy, never the live state
+            self._job, self._job_key = _Job(self.decider.propose, facts, snap), key  # an older job is abandoned
             self._job.done.wait(DECIDER_WAIT_S)
         job = self._job
         if job.done.is_set():
@@ -384,12 +410,14 @@ class DeskRuntime:
             self._sync_case()
         elif result.ok:
             self._done.add(action.label)
-            self._ignore_saved = None
-            self._undo = (action, case_id, prior or {}, _now_ms() + UNDO_MS)  # Ctrl+Z works for UNDO_MS
-            if can_undo(self.desk, action) and prior is not None:
+            # Arm Ctrl+Z only when undo can truly restore the prior state (a valid snapshot of a saved result).
+            if restorable(self.desk, action, prior):
+                self._undo = (action, case_id, prior, _now_ms() + UNDO_MS)
                 self._flash(f"Done · verified: {result.message} · {UNDO_HINT}", ms=UNDO_MS)
-            else:  # be honest: the purchase desk locks every button once routed, so there is nothing to undo with
-                self._flash(f"Done · verified: {result.message} · {PURCHASE_NO_UNDO}", ms=UNDO_MS)
+            else:  # be honest instead of advertising an undo that can't happen
+                self._undo = None
+                note = PURCHASE_NO_UNDO if self.desk == "purchase" else KEEPS_SAVED
+                self._flash(f"Done · verified: {result.message} · {note}", ms=UNDO_MS)
             self._override = None
             # Tell the tracker the case's terminal step happened (an observation, not the person's click).
             target = _TERMINAL.get(action.kind) or action.params.get("queue", "Read receipt")
@@ -415,17 +443,6 @@ class DeskRuntime:
         if result.ok:
             self._done.discard(action.label)
             self._dismissed.add(action.label)  # they just took it back: don't offer it straight away again
-            self.completed.pop(case_id, None)
-            if (prior.get("status") or "Open") == "Open":
-                # Reopened with its field cleared; the desk still shows our status, but the case is open again.
-                facts = extract_facts(self.page, self.desk)
-                left = saved_result(facts)
-                self._ignore_saved = (case_id, left) if left else None
-                target = next((" ".join(t.split()) for t in (read_page(self.page).get("queue") or [])
-                               if " ".join(t.split()).startswith(f"{case_id} · ")), None)
-                if target:
-                    self.tracker.observe(UIEvent(t_ms=_now_ms(), type="click", target=target))
-                    self._sync_case()
             self._flash(f"Undone: {result.message}")
         else:
             self._flash(f"Not undone: {result.message}", ok=False)

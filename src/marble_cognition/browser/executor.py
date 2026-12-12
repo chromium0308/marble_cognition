@@ -4,6 +4,7 @@ from __future__ import annotations
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import Any
 
 from ..models import Action
 from .desks import Desk, extract_facts
@@ -110,52 +111,47 @@ def snapshot(page, desk: Desk) -> dict[str, str]:
         body: document.getElementById('body').value, date: document.getElementById('date').value})""")
 
 
-def can_undo(desk: Desk, action: Action) -> bool:
-    return desk == "invoice" and action.kind in ("draft_reminder", "schedule_follow_up")
+KEEPS_SAVED = "the desk keeps saved results; edit it there to change it"
+
+
+def restorable(desk: Desk, action: Action, prior: Any) -> bool:
+    """True only if undo can truly put the case back: an invoice action whose prior state was itself a saved result
+    (re-saving it restores status and field). A prior "Open" can't be restored (the desk has no control for it and
+    its record keeps what we saved), routing locks the purchase desk, and an unread snapshot proves nothing."""
+    if desk != "invoice" or action.kind not in ("draft_reminder", "schedule_follow_up") or not isinstance(prior, dict):
+        return False
+    status = prior.get("status")
+    if not isinstance(status, str):
+        return False
+    if status == "Reminder drafted":
+        return isinstance(prior.get("body"), str) and bool(prior["body"].strip())
+    if status.startswith("Follow-up on "):
+        return isinstance(prior.get("date"), str) and prior["date"] == status.removeprefix("Follow-up on ")
+    return False
 
 
 def undo(page, desk: Desk, action: Action, case_id: str, prior: dict[str, str]) -> Result:
-    """Put the case back the way it was before `action`, using only the desk's own controls.
-
-    Invoice: a prior saved result is restored by saving it again (same text, same field). A prior "Open" can't be
-    restored (the desk has no control for it), so the case is reopened and the field we filled is cleared, and the
-    message says the status still reads what we saved. Purchase: routing disables every button, so nothing is done.
-    """
-    if not can_undo(desk, action):
-        return Result(False, PURCHASE_NO_UNDO if desk == "purchase" else f"can't undo {action.label}")
+    """Put the case back the way it was before `action` by re-saving its prior saved result with the desk's own
+    controls. Refuses (changing nothing) unless ``restorable``."""
+    if not restorable(desk, action, prior):
+        return Result(False, PURCHASE_NO_UNDO if desk == "purchase" else f"can't undo {action.label}: {KEEPS_SAVED}")
     facts = extract_facts(page, desk)
     if facts is None or facts.case_id != case_id:
         return Result(False, f"{case_id} is no longer on screen; nothing was changed")
-    status = prior.get("status") or "Open"
+    status = prior["status"]
     try:
         with marked(page):
-            if status == "Reminder drafted" and prior.get("body", "").strip():
+            if status == "Reminder drafted":
                 _open(page, "draft")
                 page.locator("#body").fill(prior["body"])
                 page.locator("#saveDraft").click()
-            elif status.startswith("Follow-up on ") and prior.get("date"):
+            else:
                 _open(page, "follow")
                 page.locator("#date").fill(prior["date"])
                 page.locator("#saveDate").click()
-            else:
-                return _reopen_and_clear(page, action, case_id)
             got = _wait_text(page.locator("#status"), f"Status: {status}")
     except Exception as e:
         return Result(False, f"could not undo {action.label}: {type(e).__name__}: {str(e).splitlines()[0]}")
     if got != f"Status: {status}":
         return Result(False, f"expected 'Status: {status}' on screen, saw '{got}'")
     return Result(True, f"restored '{status}'")
-
-
-def _reopen_and_clear(page, action: Action, case_id: str) -> Result:
-    queue = page.locator("#queue button")
-    target = next((t for t in queue.all_text_contents() if " ".join(t.split()).startswith(f"{case_id} · ")), None)
-    if target is None:
-        return Result(False, f"{case_id} isn't in the queue; nothing was changed")
-    page.locator("#queue").get_by_role("button", name=" ".join(target.split()), exact=True).click()
-    details, field, what = ("draft", "#body", "draft") if action.kind == "draft_reminder" else ("follow", "#date", "date")
-    _open(page, details)
-    page.locator(field).fill("")
-    page.locator(f"#{details} > summary").click()  # close it again, as a freshly opened case looks
-    now = " ".join((page.locator("#status").text_content() or "").split()).removeprefix("Status: ")
-    return Result(True, f"cleared the {what}; this desk can't set a case back to Open, so it still reads '{now}'")

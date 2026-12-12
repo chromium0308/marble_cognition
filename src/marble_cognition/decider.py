@@ -366,6 +366,9 @@ def _parse_money(v: Any) -> float | None:
     return None
 
 
+parse_money = _parse_money  # public name: the desk reader uses the same rules
+
+
 def _status(s: Any) -> str:
     """Exactly "active" / "inactive" (case-insensitive, trimmed); anything else ("Active - contract expired") is unknown."""
     s = " ".join(str(s or "").split()).lower()

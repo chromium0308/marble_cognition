@@ -217,7 +217,7 @@ def test_offer_tab_accepts_executes_and_verifies(invoice):
     page.keyboard.press("Tab")
     assert invoice.run(until=lambda: bool(invoice.results), timeout_s=5)
     assert page.locator("#status").text_content() == "Status: Follow-up on 2026-12-14"
-    assert overlay_state(page)["status"] == "Done · verified: Follow-up on 2026-12-14 · Ctrl+Z to undo (5 s)"
+    assert overlay_state(page)["status"].startswith("Done · verified: Follow-up on 2026-12-14")
     assert invoice.counts["accepts"] == 1
     assert invoice.tracker.seen[-1].type == "observe"  # terminal step reported as an observation
 
@@ -387,32 +387,35 @@ def _accept_follow_up(rt):
     assert page.locator("#status").text_content() == "Status: Follow-up on 2026-12-14"
 
 
-def test_ctrl_z_after_accept_reopens_and_clears_honestly(invoice):
+def test_accept_on_an_open_case_does_not_promise_undo(invoice):
     page = invoice.page
-    _accept_follow_up(invoice)
-    assert overlay_state(page)["status"].endswith("Ctrl+Z to undo (5 s)")
-    page.keyboard.press("Control+z")
-    assert invoice.run(until=lambda: overlay_state(page)["status"].startswith("Undone"), timeout_s=3)
+    _accept_follow_up(invoice)  # INV-204 was Open: the desk can't go back to Open, and its record keeps the date
     status = overlay_state(page)["status"]
-    # The desk has no control to set a case back to Open: say so rather than pretend.
-    assert "cleared the date" in status and "can't set a case back to Open" in status, status
-    assert page.locator("#date").input_value() == ""
-    assert page.locator("#follow").get_attribute("open") is None
-    assert invoice.tracker.state.phase is not Phase.DONE
-    assert invoice.tracker.seen[-1].type != "observe"  # the tracker was told the case is open again
-    assert "INV-204" not in invoice.completed
+    assert status == "Done · verified: Follow-up on 2026-12-14 · the desk keeps saved results; edit it there to change it"
+    assert "Ctrl+Z" not in status and invoice._undo is None
+    page.keyboard.press("Control+z")
+    settle(invoice, 0.3)
+    assert page.locator("#status").text_content() == "Status: Follow-up on 2026-12-14"
+    assert page.locator("#date").input_value() == "2026-12-14"
+    assert invoice.tracker.state.phase is Phase.DONE  # the case stays done
 
 
-def test_ctrl_z_restores_a_previously_saved_result(invoice):
-    page = invoice.page
+def _saved_draft_then_follow_up(rt):
+    page = rt.page
     page.get_by_role("button", name="INV-204 · Fern Workshop").click()
     page.locator("#draft > summary").click()
     page.locator("#body").fill("My own reminder text")
     page.get_by_role("button", name="Save draft").click()
-    settle(invoice, 0.2)
-    assert invoice.execute(FOLLOW, "INV-204").ok  # e.g. accepted from an answer
+    settle(rt, 0.2)
+    assert rt.execute(FOLLOW, "INV-204").ok  # e.g. accepted from an answer
     assert page.locator("#status").text_content() == "Status: Follow-up on 2026-12-14"
     page.mouse.click(5, 5)
+
+
+def test_ctrl_z_restores_a_previously_saved_result(invoice):
+    page = invoice.page
+    _saved_draft_then_follow_up(invoice)
+    assert overlay_state(page)["status"] == "Done · verified: Follow-up on 2026-12-14 · Ctrl+Z to undo (5 s)"
     page.keyboard.press("Control+z")
     assert invoice.run(until=lambda: overlay_state(page)["status"].startswith("Undone"), timeout_s=3)
     assert page.locator("#status").text_content() == "Status: Reminder drafted"
@@ -422,7 +425,7 @@ def test_ctrl_z_restores_a_previously_saved_result(invoice):
 
 def test_ctrl_z_after_the_window_does_nothing(invoice):
     page = invoice.page
-    _accept_follow_up(invoice)
+    _saved_draft_then_follow_up(invoice)
     action, case, prior, _ = invoice._undo
     invoice._undo = (action, case, prior, 0)  # the 5 s are over
     settle(invoice, 0.3)
@@ -430,7 +433,44 @@ def test_ctrl_z_after_the_window_does_nothing(invoice):
     page.keyboard.press("Control+z")
     settle(invoice, 0.3)
     assert page.locator("#status").text_content() == "Status: Follow-up on 2026-12-14"
+
+
+def test_unreadable_snapshot_never_arms_undo(invoice, monkeypatch):
+    """Codex blocker: a failed read of the prior state must not arm Ctrl+Z (it could clear fields on undo)."""
+    import marble_cognition.browser.runtime as R
+
+    page = invoice.page
+    page.get_by_role("button", name="INV-204 · Fern Workshop").click()
+    page.locator("#draft > summary").click()
+    page.locator("#body").fill("My own reminder text")
+    page.get_by_role("button", name="Save draft").click()
+    settle(invoice, 0.2)
+
+    def broken(*_):
+        raise RuntimeError("page busy")
+
+    monkeypatch.setattr(R, "snapshot", broken)
+    assert invoice.execute(FOLLOW, "INV-204").ok
+    assert invoice._undo is None and "Ctrl+Z" not in overlay_state(page)["status"]
+    page.mouse.click(5, 5)
+    page.keyboard.press("Control+z")
+    settle(invoice, 0.3)
+    assert page.locator("#status").text_content() == "Status: Follow-up on 2026-12-14"
     assert page.locator("#date").input_value() == "2026-12-14"
+
+
+def test_restorable_needs_a_valid_saved_snapshot():
+    from marble_cognition.browser.executor import restorable
+
+    draft = Action("draft_reminder", {"body": "x"}, "Draft")
+    assert restorable("invoice", FOLLOW, {"status": "Reminder drafted", "body": "hi", "date": ""})
+    assert restorable("invoice", draft, {"status": "Follow-up on 2026-12-15", "body": "", "date": "2026-12-15"})
+    assert not restorable("invoice", FOLLOW, {"status": "Open", "body": "", "date": ""})
+    assert not restorable("invoice", FOLLOW, {})
+    assert not restorable("invoice", FOLLOW, None)
+    assert not restorable("invoice", FOLLOW, {"status": "Reminder drafted", "body": " "})
+    assert not restorable("invoice", draft, {"status": "Follow-up on 2026-12-15", "date": ""})
+    assert not restorable("purchase", Action("route", {"queue": "Purchasing"}, "Route"), {"receipt": "Not routed"})
 
 
 def test_routing_says_it_cannot_be_undone(purchase):
@@ -441,10 +481,9 @@ def test_routing_says_it_cannot_be_undone(purchase):
     route = Action("route", {"queue": "Vendor review"}, "Route P-104 to Vendor review")
     assert purchase.execute(route, "P-104").ok
     assert overlay_state(page)["status"].endswith("Routing can't be undone here: ask Purchasing")
-    assert "Ctrl+Z" not in overlay_state(page)["status"]
+    assert "Ctrl+Z" not in overlay_state(page)["status"] and purchase._undo is None
     page.keyboard.press("Control+z")
-    assert purchase.run(until=lambda: overlay_state(page)["status"].startswith("Not undone"), timeout_s=3)
-    assert overlay_state(page)["status"] == "Not undone: Routing can't be undone here: ask Purchasing"
+    settle(purchase, 0.3)
     assert page.locator("#receipt").text_content() == "P-104 → Vendor review"
 
 
@@ -544,3 +583,97 @@ def test_slow_decider_never_stalls_the_ticker(browser, tmp_path, monkeypatch):
     finally:
         slow.release.set()
         page.context.close()
+
+
+# --- PR #20 review round ------------------------------------------------------------------------------------------
+def _pur_raw(facts="", request="€1200 requested from Copper Fern.", routes_enabled=False):
+    return {"item": "P-104 · Desks", "request": request, "facts": facts, "receipt": "Not routed",
+            "routes_enabled": routes_enabled, "header": None}
+
+
+def test_reader_keeps_visible_but_unreadable_facts():
+    from marble_cognition.browser.desks import facts_from_dom
+    from marble_cognition.decider import RuleDecider
+
+    f = facts_from_dom("purchase", _pur_raw("Budget €-50  |  Copper Fern: Active"))
+    assert f.fields["budget"] == "€-50"
+    p = RuleDecider().propose(f, TrackerState(PURCHASE))
+    assert p.action is None and p.question and "'€-50'" in p.question  # asks, doesn't wait
+    assert facts_from_dom("purchase", _pur_raw("Budget €1.200,50")).fields["budget"] == 1200.5  # not 1.2
+    f = facts_from_dom("purchase", _pur_raw("Budget €1.200  |  Copper Fern: Active", request="€900 requested from Copper Fern."))
+    assert f.fields["budget"] == "€1.200"
+    assert "could be 1.2 or 1200" in RuleDecider().propose(f, TrackerState(PURCHASE)).question
+    assert facts_from_dom("purchase", _pur_raw(request="€1.200 requested from Copper Fern.")).fields["total"] == "€1.200"
+
+
+def test_reader_tells_an_opened_empty_vendor_list_from_an_unopened_one():
+    from marble_cognition.browser.desks import facts_from_dom
+    from marble_cognition.decider import RuleDecider
+
+    unopened = facts_from_dom("purchase", _pur_raw("Budget €5000"))
+    assert "vendors" not in unopened.fields
+    assert RuleDecider().propose(unopened, TrackerState(PURCHASE)).rationale.startswith("Waiting:")
+    for f in (facts_from_dom("purchase", _pur_raw("Budget €5000"), {"budget", "vendors"}),
+              facts_from_dom("purchase", _pur_raw("Budget €5000", routes_enabled=True))):
+        assert f.fields["vendors"] == []
+        p = RuleDecider().propose(f, TrackerState(PURCHASE))
+        assert p.action is None and p.question and "vendor list" in p.question
+
+
+def test_purchase_on_load_explains_the_wait_without_a_doubled_prefix(browser, tmp_path):
+    rt = open_desk(browser, "purchase", "P-104", out=tmp_path, log=lambda *_: None, **real("purchase"))
+    page = rt.page
+    try:
+        rt.run(timeout_s=0.5)
+        assert rt.nudge.reason == "Waiting: the budget and the vendor list aren't on screen yet", rt.nudge
+        page.keyboard.press("?")
+        settle(rt, 0.2)
+        assert overlay_state(page)["why"] == "Staying quiet: the budget and the vendor list aren't on screen yet"
+    finally:
+        page.context.close()
+
+
+def test_unsaved_edit_after_done_blocks_settle_and_next_case(real_invoice, monkeypatch):
+    import marble_cognition.tracker as T
+
+    monkeypatch.setattr(T, "POST_DONE_QUIET_MS", 300)
+    monkeypatch.setattr(T, "POST_DONE_EDITED_QUIET_MS", 300)
+    rt, page = real_invoice, real_invoice.page
+    page.get_by_role("button", name="INV-204 · Fern Workshop").click()
+    page.locator("#follow > summary").click()
+    page.locator("#date").fill("2026-12-15")
+    page.get_by_role("button", name="Save follow-up").click()
+    page.mouse.click(5, 5)
+    assert rt.run(until=lambda: rt.mode == "offer", timeout_s=4), rt.nudge  # "Next: INV-118"
+    page.locator("#draft > summary").click()
+    page.locator("#body").fill("half-written note")  # not saved
+    page.locator("#draft > summary").click()  # closes the form, typing still in it
+    page.mouse.click(5, 5)
+    rt.run(timeout_s=1.5)  # well past the (shortened) quiet periods
+    assert rt.mode == "silent" and rt.nudge.reason == "Quiet: unsaved edit in INV-204", rt.nudge
+    page.keyboard.press("Tab")
+    rt.run(timeout_s=0.3)
+    assert not rt.results and page.locator("#body").input_value() == "half-written note"
+    page.locator("#draft > summary").click()
+    page.locator("#body").fill("")  # back to what was saved: the offer may return
+    page.mouse.click(5, 5)
+    assert rt.run(until=lambda: rt.mode == "offer", timeout_s=4), rt.nudge
+
+
+def test_decider_thread_gets_a_copy_of_the_tracker_state(browser, tmp_path):
+    seen = []
+
+    class Recording:
+        def propose(self, facts, state):
+            seen.append(state)
+            return Proposal(None, 0.0, "nothing visible yet")
+
+    rt = open_desk(browser, "invoice", out=tmp_path, log=lambda *_: None, **real("invoice", Recording()))
+    try:
+        rt.page.get_by_role("button", name="INV-204 · Fern Workshop").click()
+        rt.run(timeout_s=0.5)
+        assert seen
+        live = rt.tracker._state
+        assert all(s is not live and s.history is not live.history for s in seen)
+    finally:
+        rt.page.context.close()

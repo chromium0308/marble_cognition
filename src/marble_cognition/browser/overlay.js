@@ -173,7 +173,8 @@
       m === "ask" ? view.question : "";
     ui.main.hidden = m === "silent";
     ui.ask.hidden = m !== "ask";
-    const reason = clean(view.reason).replace(/^quiet:\s*/i, "");
+    // The policy's reasons start with their own tag ("Quiet:", "Waiting:", ...); the card adds one, so drop theirs.
+    const reason = clean(view.reason).replace(/^(?:quiet|waiting|asking|offering|hint|staying quiet|why):\s*/i, "");
     ui.why.textContent = (m === "silent" ? "Staying quiet: " : "Why: ") + (reason || "nothing to say yet");
     ui.why.hidden = !why;
     ui.status.textContent = view.status || "";
