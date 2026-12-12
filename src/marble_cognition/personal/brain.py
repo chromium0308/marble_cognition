@@ -19,7 +19,8 @@ from urllib.parse import urlsplit
 from ..trust import TrustLedger
 from . import act, handoff, population, view
 from . import ladder as llm_ladder
-from .contracts import LearnedRoutine, PageEvent, Step, Suggestion, Target
+from .capture import looks_secret
+from .contracts import Episode, LearnedRoutine, PageEvent, Step, Suggestion, Target
 
 USER = "me"
 DEFAULT_PAUSE_S = 4.0
@@ -31,6 +32,8 @@ LLM_PREFIX = "llm_"  # Option+L's LLM tier (d): a one-click pull request propose
 EPISODE_GAP_S = 90.0
 MUTE_GRACE_S = 1.5  # late reports of Marble's own clicks and navigations
 NAME_PER_RELEARN = 8  # LLM ladder: at most this many new routines or branches named per relearn (one call each)
+MAIN_MAX = 50  # "main" keeps the last 50 entries: what the person did and the pull requests they merged
+MAIN_STEPS = 4  # step names in one "you" entry of main
 _ARM = "window.__marbleUndoArmed = {}"
 
 
@@ -143,7 +146,7 @@ class Marble:
         self._next_usage: Any = None  # tokens Option+L's LLM tier spent on this press
         self._extract_queue: deque = deque()  # (event, page): messages from a known sender that didn't parse cleanly
         self._extracting: asyncio.Future | None = None
-        self._main: list[dict] = self._read_main()  # git's main: the pull requests the person merged
+        self._main: list[dict] = self._read_main()  # git's main: what the person did + the pull requests they merged
         if self.prior is None:
             self.prior = population.load()
 
@@ -231,6 +234,7 @@ class Marble:
                          and not any(handoff.covers(h, r) for h in self.handoffs)]
         if {r.rule_id for r in self.routines} != before:
             self._fresh = True  # the pause may have come before this routine was learned: look again
+        self._yours_to_main(episodes)
         for r in self.routines:
             self.ledger.configure(USER, r.rule_id, never_auto=True if r.risky else None, demos=r.support, say=r.title)
         if self.ladder.active:
@@ -871,7 +875,31 @@ class Marble:
         self._learned = {"confirm": False}
 
     def _to_main(self, text: str, tokens: str | None) -> None:
-        self._main = (self._main + [{"text": text, "tokens": tokens or "", "at": round(self.clock(), 1)}])[-30:]
+        """A pull request the person merged and kept (never one they reverted or closed)."""
+        self._main_add([{"who": "pr", "text": text, "tokens": tokens or "", "at": round(self.clock(), 1)}])
+
+    def _yours_to_main(self, episodes: list[Episode]) -> None:
+        """The person's own completed episodes join main: site and routine or step names, and when. Never a value."""
+        gap, now = float(getattr(self.store, "idle_gap_s", EPISODE_GAP_S)), self.clock()
+        latest: dict[str, Episode] = {}
+        for ep in episodes:
+            if ep.tab_id not in latest or ep.started >= latest[ep.tab_id].started:
+                latest[ep.tab_id] = ep
+        seen = {m.get("id") for m in self._main}
+        oldest = self._main[0].get("at", 0.0) if len(self._main) >= MAIN_MAX else float("-inf")
+        named = {e: r.title for r in self.routines for e in r.evidence}
+        new = []
+        for ep in episodes:
+            if ep.id in seen or ep.ended < oldest or (latest.get(ep.tab_id) is ep and now - ep.ended <= gap):
+                continue  # already in main, already capped out, or still going on
+            text = _your_summary(ep, named.get(ep.id))
+            if text:
+                new.append({"who": "you", "id": ep.id, "text": text, "tokens": "", "at": round(ep.ended, 1)})
+        if new:
+            self._main_add(new)
+
+    def _main_add(self, entries: list[dict]) -> None:
+        self._main = sorted(self._main + entries, key=lambda m: m.get("at", 0.0))[-MAIN_MAX:]
         try:
             Path(self.home).mkdir(parents=True, exist_ok=True)
             (Path(self.home) / "main.json").write_text(json.dumps(self._main), encoding="utf-8")
@@ -887,7 +915,9 @@ class Marble:
     def _read_main(self) -> list[dict]:
         try:
             data = json.loads((Path(self.home) / "main.json").read_text(encoding="utf-8"))
-            return [m for m in data if isinstance(m, dict)][-30:] if isinstance(data, list) else []
+            rows = [m for m in data if isinstance(m, dict)] if isinstance(data, list) else []
+            return sorted(rows, key=lambda m: m.get("at", 0.0) if isinstance(m.get("at"), (int, float)) else 0.0
+                          )[-MAIN_MAX:]
         except (OSError, ValueError, TypeError):
             return []
 
@@ -944,3 +974,25 @@ class Marble:
         if key != self._rendered:
             self._rendered = key
             self.window.render(state)
+
+
+def _your_summary(ep: Episode, routine_title: str | None) -> str:
+    """"github.test: Labels → Filter": the site and what was clicked or filled in, never what was typed.
+    Secret fields, chat messages that arrived, and any name that contains a typed value are left out."""
+    site = view._site(ep.origin)
+    if routine_title:
+        return f"{site}: {view._short(routine_title)}"
+    typed = [v.casefold() for v in (e.value for e in ep.events) if v and len(v.strip()) >= 3]
+    names: list[str] = []
+    for e in ep.events:
+        if e.kind in ("navigate", "message") or e.value_class == "secret" or looks_secret(e.target):
+            continue
+        name = " ".join(((e.target.name if e.target else "") or (e.key if e.kind == "key" else "") or "").split())
+        low = name.casefold()
+        if not name or any(v in low or low in v for v in typed) or name in names:
+            continue
+        names.append(view._short(name, 40))
+    if not names:
+        return ""
+    more = " …" if len(names) > MAIN_STEPS else ""
+    return f"{site}: {' → '.join(names[:MAIN_STEPS])}{more}"

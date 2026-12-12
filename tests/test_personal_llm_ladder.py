@@ -364,7 +364,7 @@ def test_merged_joins_main_and_revert_does_not(monkeypatch, tmp_path):
     h.tick(after=6)
     assert [m["text"] for m in h.marble._main] == ["Triage new issues"]
     h.say("learned")
-    assert h.window.state["main"] == [{"text": "Triage new issues", "tokens": "0 tokens"}]
+    assert h.window.state["main"] == [{"who": "Lychee PR, merged", "text": "Triage new issues", "tokens": "0 tokens"}]
     assert json.loads((tmp_path / "main.json").read_text())[0]["text"] == "Triage new issues"
 
 
