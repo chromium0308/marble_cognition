@@ -18,6 +18,9 @@ Invoice follow-up (facts.fields: id, name, reply, maybe status)
 - Otherwise (vague promise or no date) -> draft_reminder with a polite body naming the invoice and customer.
 
 Purchase routing (facts.fields: id, item, total, budget, preferred, vendors=[{name, status}])
+- Budget or vendor list not revealed yet (key absent: the person hasn't clicked "Check budget" / "Inspect vendors")
+  -> abstain with no question and a "Waiting: ..." rationale; the policy stays silent. Only facts that are on screen
+  but unreadable ("1.200", blank) get a question.
 - Rules come from the operators' feedback in the four demonstrations; each cites its demos (see PURCHASE_RULES).
 - Precedence when several fire: list order. Vendor review outranks Budget review because an inactive preferred vendor
   means the request can't be placed as written at all, and the total under review is that vendor's quote, which may
@@ -330,15 +333,13 @@ PURCHASE_RULES: tuple[RoutingRule, ...] = (
 )
 
 
-_EN_CURRENCY = re.compile(r"£|\$|\bGBP\b|\bUSD\b", re.I)
-
-
 def _parse_money(v: Any) -> float | None:
     """Parse a money amount, refusing anything whose decimal separator is ambiguous.
 
     Unambiguous: "1200", "1,200.50" / "1,234,567" (comma thousands), "1.200,50" / "1.234.567" (dot thousands),
-    "12.5" / "12,50" (1-2 decimals). A single separator followed by exactly three digits ("1,200", "1.200") could be
-    thousands or decimals, so it is accepted only with a £/$ marker and a comma (UK/US: comma = thousands).
+    "12.5" / "12,50" (1-2 decimals), and "1,200" / "€1,200": with no "." anywhere, a comma before exactly three
+    digits is a thousands separator (a decimal comma has one or two digits, like "12,5"). "1.200" is refused: it could
+    be 1.2 or 1200.
     """
     if isinstance(v, bool):
         return None
@@ -347,14 +348,13 @@ def _parse_money(v: Any) -> float | None:
         return x if x == x and abs(x) != float("inf") and x >= 0 else None
     if not isinstance(v, str):
         return None
-    en = bool(_EN_CURRENCY.search(v))
     s = re.sub(r"£|\$|€|\b(?:GBP|USD|EUR)\b|\s", "", v, flags=re.I)
     if re.fullmatch(r"\d+", s):
         return float(s)
     if re.fullmatch(r"\d+[.,]\d{1,2}", s):
         return float(s.replace(",", "."))
-    if re.fullmatch(r"\d{1,3},\d{3}", s):  # "1,200": thousands only if the currency says UK/US
-        return float(s.replace(",", "")) if en else None
+    if re.fullmatch(r"\d{1,3},\d{3}", s):  # "1,200" with no "." anywhere: thousands
+        return float(s.replace(",", ""))
     if re.fullmatch(r"\d{1,3}\.\d{3}", s):  # "1.200": 1.2 or 1200? refuse
         return None
     if re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", s):
@@ -366,19 +366,59 @@ def _parse_money(v: Any) -> float | None:
     return None
 
 
+parse_money = _parse_money  # public name: the desk reader uses the same rules
+
+
 def _status(s: Any) -> str:
     """Exactly "active" / "inactive" (case-insensitive, trimmed); anything else ("Active - contract expired") is unknown."""
     s = " ".join(str(s or "").split()).lower()
     return s if s in ("active", "inactive") else "unknown"
 
 
+def _unreadable_money(what: str, fields: dict[str, Any], key: str) -> str:
+    """'the budget (blank)' / "the total ('1.200' could be 1.2 or 1200)": what we saw, never a bare None."""
+    if key not in fields:
+        return f"{what} (not on screen)"
+    raw = fields[key]
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return f"{what} (blank)"
+    if isinstance(raw, str) and re.fullmatch(r"\D*\d{1,3}\.\d{3}\D*", raw.strip()):
+        n = re.sub(r"[^\d.]", "", raw)
+        return f"{what} ('{raw.strip()}' could be {float(n):g} or {n.replace('.', '')})"
+    return f"{what} ('{raw}' isn't a clear amount)"
+
+
+# Facts the purchase desk reveals only after a click. Absent from CaseFacts = not revealed yet (not unreadable).
+REVEALED_BY: dict[str, tuple[str, str]] = {
+    "budget": ("the budget", "Check budget"),
+    "vendors": ("the vendor list", "Inspect vendors"),
+}
+WAITING = "Waiting:"  # rationale prefix of an abstain that should stay silent (see policy.is_waiting)
+
+
+def not_revealed(facts: CaseFacts) -> list[str]:
+    """Keys of REVEALED_BY that aren't on screen yet for a purchase case (empty for other workflows)."""
+    if facts.workflow_id != PURCHASE:
+        return []
+    return [k for k in REVEALED_BY if k not in (facts.fields or {})]
+
+
+def waiting_proposal(facts: CaseFacts, keys: list[str]) -> Proposal:
+    """Abstain with no question: the next obvious click reveals what we need, so asking would be noise."""
+    whats = [REVEALED_BY[k][0] for k in keys]
+    verb = "isn't" if len(whats) == 1 else "aren't"
+    clicks = " and ".join(f"'{REVEALED_BY[k][1]}'" for k in keys)
+    return Proposal(None, 0.0, f"{WAITING} {' and '.join(whats)} {verb} on screen yet",
+                    (f"not revealed yet: {clicks}",), question=None)
+
+
 def parse_purchase(fields: dict[str, Any], case_id: str) -> PurchaseFacts:
     problems: list[str] = []
     total, budget = _parse_money(fields.get("total")), _parse_money(fields.get("budget"))
     if total is None:
-        problems.append(f"total {fields.get('total')!r}")
+        problems.append(_unreadable_money("the total", fields, "total"))
     if budget is None:
-        problems.append(f"budget {fields.get('budget')!r}")
+        problems.append(_unreadable_money("the budget", fields, "budget"))
     preferred = fields.get("preferred")
     preferred = str(preferred).strip() if preferred else None
     vendors = fields.get("vendors")
@@ -421,10 +461,16 @@ def demo_feedback() -> dict[str, str]:
         return {}
 
 
+def _join(items: tuple[str, ...]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1] if items else ""
+
+
 def _decide_purchase(facts: CaseFacts) -> Proposal:
+    if hidden := not_revealed(facts):
+        return waiting_proposal(facts, hidden)
     p = parse_purchase(facts.fields or {}, facts.case_id)
     if p.problems:  # never route on facts we couldn't read cleanly
-        missing = ", ".join(p.problems)
+        missing = _join(p.problems)
         return _abstain(0.25, f"Couldn't read {missing} cleanly, so no routing rule is applied.",
                         f"I couldn't read {missing} for {p.id}. Which queue should it go to?",
                         (f"unreadable: {missing}",))
@@ -436,7 +482,7 @@ def _decide_purchase(facts: CaseFacts) -> Proposal:
                f"preferred {p.preferred}: {p.preferred_status}")
 
     if not fired:
-        missing = ", ".join(p.problems) or "the request"
+        missing = _join(p.problems) or "the request"
         return _abstain(0.25, f"Couldn't read {missing}, so no routing rule applies.",
                         f"I couldn't read {missing} for {p.id}. Which queue should it go to?", fact_ev)
 
