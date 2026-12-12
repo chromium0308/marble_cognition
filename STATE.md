@@ -29,6 +29,12 @@ Lanes (one branch + PR each, `Closes #n`, 9b loop; ranked in `QUEUE.md`):
 
 | file | md5 | note |
 |---|---|---|
+
+| src/marble_cognition/sample_replay.py | a63f73e98e4540c3f6de2b825ad65a49 | Sample replay scorer |
+
+## Sample replay update
+- Fact: PR #22 adds the six-trace scorer. Default and no-pause control both matched all six branches and the four measured purchase parameters with zero typing interruptions. The two invoice parameter values are unmeasured because the traces omit them.
+- Next check-in: independent review of #22, then replay on the integration head and extend with the separate #7 holdout.
 | `docs/LEARN_THE_RULE.md` | 57d108c63556577fe7972efa2b2e47bd | #37 (md5 of the committed LF text) |
 | `src/marble_cognition/models.py` | b18129286c853af71315cf8695060009 | #37 (md5 of the committed LF text) |
 | `src/marble_cognition/policy.py` | 1ea9e82c639fe106c640ff757f9792f0 | #37 (md5 of the committed LF text) |

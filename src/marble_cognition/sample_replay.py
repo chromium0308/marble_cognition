@@ -1,0 +1,145 @@
+"""Replay the bundled demonstrations against the rules and interruption policy."""
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from statistics import mean
+
+from .decider import RuleDecider
+from .models import INVOICE, Activity, CaseFacts, Mode, Phase
+from .policy import TYPING_QUIET_MS, PolicyConfig, QuietPolicy
+from .traces import REPO, Rollout, Workflow, invoice_cases, load_all, purchase_cases
+from .tracker import WorkflowTracker, case_id_for
+
+TICK_MS = 250
+EDITORS = {"Reminder draft", "Follow-up date"}
+SAMPLES = {"demo-01", "demo-02", "P-101", "P-102", "P-103", "P-104"}
+
+
+@dataclass
+class Replay:
+    rollout: str
+    branch_match: bool = False
+    param_match: bool | None = None
+    interrupt_while_typing: int = 0
+    noise_on_obvious_steps: int = 0
+    asked: bool = False
+    time_to_first_offer_ms: int | None = None
+
+
+def replay(workflow: Workflow, rollout: Rollout, cases: dict, policy: QuietPolicy) -> Replay:
+    tracker = WorkflowTracker(workflow)
+    decider = RuleDecider()
+    invoice = workflow.id == INVOICE
+    # The invoice traces record the selected branch but omit the submitted values.
+    result = Replay(rollout.id, param_match=False if not invoice and rollout.expected_receipt else None)
+    case_id = next(
+        (case for event in rollout.events if (case := case_id_for(workflow.id, event))),
+        rollout.id,
+    )
+    case = cases[case_id]
+    fields = {"name": case["name"]} if invoice else {
+        key: case[key] for key in ("item", "total", "preferred")
+    }
+    tracker.reset(None if invoice else case_id)
+    keyboard = pointer = decision_ms = None
+    editing = False
+    for index, event in enumerate(rollout.events):
+        if event.type in {"type", "select"}:
+            keyboard = event.t_ms
+        if event.type == "select" and event.target in EDITORS:
+            editing = True
+        if event.type == "click":
+            pointer = event.t_ms
+            editing = event.target in EDITORS
+        if event.target == "Read latest reply":
+            fields["reply"] = case["reply"]
+        elif event.target == "Check budget":
+            fields["budget"] = case["budget"]
+        elif event.target == "Inspect vendors":
+            fields["vendors"] = case["vendors"]
+
+        state = tracker.observe(event)
+        proposal = None
+        if state.case_id and state.phase in {Phase.IN_TASK, Phase.AT_DECISION, Phase.ACTING}:
+            proposal = decider.propose(CaseFacts(workflow.id, case_id, fields), state)
+        if state.phase == Phase.AT_DECISION:
+            if decision_ms is None:
+                decision_ms = event.t_ms
+                action = proposal.action if proposal else None
+                branch = rollout.branch_taken(workflow)
+                if action and invoice:
+                    expected = {"c": "draft_reminder", "d": "schedule_follow_up"}.get(branch)
+                    result.branch_match = action.kind == expected
+                elif action and action.kind == "route" and result.param_match is not None:
+                    queue = action.params.get("queue")
+                    result.param_match = bool(queue) and rollout.expected_receipt == f"{case_id} → {queue}"
+                    result.branch_match = branch == "route" and result.param_match
+
+        end = rollout.events[index + 1].t_ms if index + 1 < len(rollout.events) else event.t_ms
+        for now in range(event.t_ms, max(event.t_ms + 1, end), TICK_MS):
+            activity = Activity(
+                now,
+                None if keyboard is None else now - keyboard,
+                None if pointer is None else now - pointer,
+                editing,
+            )
+            mode = policy.decide(state, activity, proposal).mode
+            if mode != Mode.SILENT:
+                if editing or (keyboard is not None and now - keyboard < TYPING_QUIET_MS):
+                    result.interrupt_while_typing += 1
+                if state.phase == Phase.IN_TASK:
+                    result.noise_on_obvious_steps += 1
+            if state.phase == Phase.AT_DECISION:
+                result.asked |= mode == Mode.ASK
+                if mode == Mode.OFFER and result.time_to_first_offer_ms is None:
+                    result.time_to_first_offer_ms = now - decision_ms
+    return result
+
+
+def summarize(rows: list[Replay]) -> dict:
+    offers = [row.time_to_first_offer_ms for row in rows if row.time_to_first_offer_ms is not None]
+    measured_params = [row.param_match for row in rows if row.param_match is not None]
+    return {
+        "rollouts": len(rows),
+        "branch_acc": mean(row.branch_match for row in rows),
+        "param_match": mean(measured_params) if measured_params else None,
+        "param_measured": len(measured_params),
+        "interrupt_while_typing": sum(row.interrupt_while_typing for row in rows),
+        "noise_on_obvious_steps": sum(row.noise_on_obvious_steps for row in rows),
+        "ask_rate_at_decision": mean(row.asked for row in rows),
+        "time_to_first_offer_ms": mean(offers) if offers else None,
+    }
+
+
+def run(config: PolicyConfig) -> dict:
+    cases = {case["id"]: case for case in invoice_cases() + purchase_cases()}
+    by_workflow = {
+        workflow.id: [replay(workflow, trace, cases, QuietPolicy(config)) for trace in traces]
+        for workflow, traces in load_all().values()
+    }
+    rows = [row for group in by_workflow.values() for row in group]
+    if len(rows) != len(SAMPLES) or {row.rollout for row in rows} != SAMPLES:
+        raise ValueError("The replay suite must contain each of the six bundled samples exactly once")
+    return {
+        "overall": summarize(rows),
+        "workflows": {key: summarize(group) for key, group in by_workflow.items()},
+        "rollouts": [asdict(row) for row in rows],
+    }
+
+
+def main() -> int:
+    result = run(PolicyConfig())
+    result["control_no_pause"] = run(PolicyConfig(idle_before_offer_ms=0))
+    output = Path(REPO, "out", "backtest.json")
+    output.parent.mkdir(exist_ok=True)
+    output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    metrics = result["overall"]
+    print(json.dumps(metrics, indent=2))
+    print(output)
+    return int(metrics["branch_acc"] != 1.0 or metrics["interrupt_while_typing"] > 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

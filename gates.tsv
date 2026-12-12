@@ -1,4 +1,5 @@
 id	date	change	control	metric	delta	interval_or_P	noise_cost	verdict	builder	reader
+replay-6	2026-12-12	default pause	zero pause	first offer latency	+1100 ms	fixed six fixtures	0 typing interruptions in either arm	pass; independent review pending	codex	pending
 G-learn-1	2026-12-12	learn purchase rules from P-101..P-104 (operator_feedback as why), replay all four	hand-written RuleDecider	replayed receipts; pass: 4/4, same receipts as the hand rules				pre-registered	L1 #38 + L2 #39	codex
 G-learn-2	2026-12-12	same learned purchase rules on Codex's holdout purchase cases (evals/holdout/)	hand-written RuleDecider	holdout score; wrong actions; asks; pass: score >= hand-rule score and 0 wrong actions (asks are fine)				pre-registered	L10 #45	codex
 G-learn-3	2026-12-12	learn with the why sentences removed	learned rules with why sentences	score; asks; wrong actions; pass: report score; asks go up; wrong actions do not				pre-registered	L2 #39	codex

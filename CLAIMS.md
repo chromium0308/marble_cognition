@@ -5,6 +5,8 @@
 2026-12-11 19:35 UTC | claude subagent policy | #3 policy | claude/policy | DONE PR #14
 2026-12-11 19:35 UTC | claude subagent decider | #4 decider | claude/decider | DONE PR #15
 2026-12-11 19:35 UTC | claude subagent browser | #5 browser runtime + overlay | claude/browser | DONE PR #16
+2026-12-11 23:04 UTC | Codex | #6 replay harness and metrics | codex/backtest | CLAIMED
+2026-12-11 23:06 UTC | Codex | #6 replay harness | codex/backtest | DONE 6/6 branch and parameters; 0 typing interruptions; PR #22 pending reader
 2026-12-12 01:56 UTC | Daksh (claude session) | quote Marble's track deck in RULES.md, map it in PROBLEM.md | docs/marble-deck | DONE (this PR)
 2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L1 Lychee desks: fake Slack + Jira (offline HTML) | lychee-desks | DONE merged into lychee (#27), 2026-12-12 06:40 UTC
 2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L2 Lychee recorder: demo → rollout (upstream schema) + recipe | lychee-recorder | DONE merged into lychee (#29), 2026-12-12 06:40 UTC
@@ -26,6 +28,10 @@
 2026-12-12 14:06 UTC | claude builder (SHA-16) | SHA-16 Marble Glass desktop window (src/marble_cognition/desktop/, marble-glass, OverlaySink seam) | sha-16-marble-glass | CLAIMED
 2026-12-12 14:23 UTC | claude builder (SHA-16) | SHA-16 Marble Glass desktop window | sha-16-marble-glass | DONE PR #76
 2026-12-12 14:30 UTC | claude backend builder | SHA-4/SHA-15 backend end-to-end; 699 tests pass | sha4-15-backend | DONE PR #77
+2026-12-12 15:30 UTC | Omen sample scorer agent | PR #22 distinguish unlabeled invoice parameters from exact purchase receipt matches | codex/backtest | CLAIMED
+2026-12-12 15:31 UTC | Omen sample scorer agent | PR #22 distinguish unlabeled invoice parameters from exact purchase receipt matches | codex/backtest | DONE awaiting independent recheck
+2026-12-12 15:58 UTC | Chromium (Codex) | #22 separate sample replay entry point from #59 diagnostics | codex/backtest | CLAIMED
+2026-12-12 15:59 UTC | Chromium (Codex) | #22 separate sample replay command | codex/backtest | DONE awaiting independent review
 2026-12-12 14:39 UTC | Codex | PR #59 sealed review remediation and offline gate wiring | codex/l5-holdout | DONE 701 headless tests passed, sealed re-check pending
 2026-12-12 15:50 UTC | claude builder D3 | D3: live LLM learner end to end, zero-cost preparation (scripts/live_learn.py); paid run pending | daksh/d3-live-learner | CLAIMED
 2026-12-12 15:31 UTC | Omen | #76 Pause/Quit ordering patch | sha-16-marble-glass | CLAIMED

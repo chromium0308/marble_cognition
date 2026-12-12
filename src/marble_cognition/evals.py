@@ -1,6 +1,10 @@
-"""Offline learning backtest. Run with `uv run marble-eval` from the checkout."""
+"""Offline learning backtest. Run with `uv run marble-eval` from the checkout.
+
+Subcommand `uv run marble-eval replay-samples`: replay the six bundled sample rollouts (sample_replay.py).
+"""
 
 import json
+import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -69,7 +73,13 @@ def run_gates(
     }
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> int | None:
+    args = sys.argv[1:] if argv is None else argv
+    if args[:1] == ["replay-samples"]:
+        from .sample_replay import main as replay_samples
+
+        return replay_samples()
+
     from .learning_gates import score_gates
 
     inputs = load_inputs()
@@ -81,4 +91,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
