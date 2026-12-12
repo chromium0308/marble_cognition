@@ -6,6 +6,7 @@ Hi Daksh. This folder is the plan for the Lychee demo video (one scenario, about
 |---|---|
 | [scenario-1-slack-to-linear.md](scenario-1-slack-to-linear.md) | Shaurya sends you an issue on Slack. Lychee offers to create it in Linear and fills it in. You press Create. |
 | [shot-list.md](shot-list.md) | Shot-by-shot timings, plus the recording checklist and fallback plan. |
+| [jury-demo-13-dec.md](jury-demo-13-dec.md) | **Jury demo (13 Dec):** the same beat framed as the North Star describes it. Lychee opens a pull request, Leash picks the model and shows the tokens, Daksh merges. |
 
 **Labels used in these files:**
 - **FACT**: Shaurya decided it.
