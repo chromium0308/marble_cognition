@@ -1,9 +1,14 @@
-"""Personal rules (docs/LEARN_THE_RULE.md 5.8 #2), lite: hand-written overrides, one per demo person.
+"""Personal rules (docs/LEARN_THE_RULE.md 5.8 #2).
 
-Layering: pinned safety (the base decider's abstains: disputes, bank details, ... are never touched) -> the person's own
-rules -> the team default (the base decider's proposal). A personal rule only ever swaps one *action* for another on a
-case the base decider was already confident enough to act on; it can never turn a question into an action.
-This is the simple-first stand-in: the learned lane replaces these kinds with verified learned rules.
+Two kinds of `PersonalRule`:
+  * kind "learned": learned from the person's own demos (learned.py) and checked by verify.py. This is what every seeded
+    profile and every live profile uses.
+  * kind "vague_week_monday" / "no_exact_date_reminder": E2's two hand-written rules, kept ONLY as the oracle the learned
+    rules are tested against (tests/test_profile_learned.py). No profile stores them any more.
+
+Layering (profile/layers.py): pinned safety (the base decider's stops: disputes, bank details, ... are never touched) ->
+the person's own rules -> the team default (the base decider's proposal). A personal rule only ever swaps one *action*
+for another on a case the base decider was already confident enough to act on; it can never turn a question into an action.
 """
 from __future__ import annotations
 
@@ -12,9 +17,10 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Callable
 
-from ..dates import find_dates, fmt_short, is_holiday, next_business_day
+from ..dates import find_dates, fmt_short
 from ..decider import reminder_body
 from ..models import INVOICE, Action, CaseFacts, Proposal, TrackerState
+from .learned import apply_learned, monday_after
 
 PERSONAL_CONFIDENCE = 0.9
 WEEK_PHRASE = re.compile(r"\b(?:end of (?:the |this |next )?week|next week|this week|week or so)\b", re.I)
@@ -22,13 +28,26 @@ WEEK_PHRASE = re.compile(r"\b(?:end of (?:the |this |next )?week|next week|this 
 
 @dataclass(frozen=True)
 class PersonalRule:
-    id: str  # stable, e.g. "vague_week_monday"; keys the Forget button
-    kind: str  # one of KINDS
+    id: str  # stable, e.g. "vague_week_follow_up"; keys the Forget button
+    kind: str  # "learned" or one of the legacy hand-written KINDS
     say: str  # shown in "What you know about me"
     source: str  # the (synthetic) demonstration it came from, e.g. "INV-311"
+    feature: str = ""  # learned: the reply feature the rule fires on (learned.FEATURES)
+    action_kind: str = ""  # learned: the action the person took
+    date_rule: str = ""  # learned follow-up: how the date is derived (learned.date_by_rule)
+    sources: tuple[str, ...] = ()  # learned: every demo that backs it
 
     def to_json(self) -> dict:
-        return {"id": self.id, "kind": self.kind, "say": self.say, "source": self.source}
+        d = {"id": self.id, "kind": self.kind, "say": self.say, "source": self.source}
+        if self.kind == "learned":
+            d.update(feature=self.feature, action_kind=self.action_kind, date_rule=self.date_rule,
+                     sources=list(self.sources))
+        return d
+
+    @classmethod
+    def from_json(cls, r: dict) -> "PersonalRule":
+        return cls(str(r["id"]), str(r["kind"]), str(r.get("say", "")), str(r.get("source", "")), str(r.get("feature", "")),
+                   str(r.get("action_kind", "")), str(r.get("date_rule", "")), tuple(str(x) for x in r.get("sources", [])))
 
 
 def _today(facts: CaseFacts) -> date | None:
@@ -36,13 +55,6 @@ def _today(facts: CaseFacts) -> date | None:
         return date.fromisoformat(facts.today)
     except ValueError:
         return None
-
-
-def monday_after(week_end: date) -> date:
-    d = week_end + timedelta(days=1)
-    while d.weekday() != 0:
-        d += timedelta(days=1)
-    return next_business_day(d - timedelta(days=1)) if is_holiday(d) else d
 
 
 def _vague_week(rule: PersonalRule, facts: CaseFacts) -> Proposal | None:
@@ -80,6 +92,7 @@ def _no_exact_date(rule: PersonalRule, facts: CaseFacts) -> Proposal | None:
 
 
 KINDS: dict[str, Callable[[PersonalRule, CaseFacts], Proposal | None]] = {
+    "learned": lambda rule, facts: apply_learned(rule, facts),
     "vague_week_monday": _vague_week,
     "no_exact_date_reminder": _no_exact_date,
 }
@@ -100,17 +113,20 @@ def apply_personal_rules(rules: list[PersonalRule], facts: CaseFacts, base: Prop
 
 
 class PersonalDecider:
-    """Decider wrapper: base decider (team rules + pinned stops), then the current person's rules on top.
+    """Decider wrapper: base decider (team rules + pinned stops), then the current person's rules and habits on top
+    (profile/layers.py). `get_rules` / `get_habits` are read on every call, so switching person or pressing Forget takes
+    effect immediately."""
 
-    `get_rules` is read on every call, so switching person or pressing Forget takes effect immediately."""
-
-    def __init__(self, base, get_rules: Callable[[], list[PersonalRule]]) -> None:
-        self.base, self.get_rules = base, get_rules
+    def __init__(self, base, get_rules: Callable[[], list[PersonalRule]], get_habits: Callable[[], list] | None = None) -> None:
+        self.base, self.get_rules, self.get_habits = base, get_rules, get_habits or (lambda: [])
+        self.team_defaults: dict[str, Proposal] = {}  # case id -> what the team layer proposed last (habit outcomes need it)
 
     @property
     def rules(self):  # the runtime's deterministic fallback keeps the personal layer too
-        return PersonalDecider(getattr(self.base, "rules", None) or self.base, self.get_rules)
+        return PersonalDecider(getattr(self.base, "rules", None) or self.base, self.get_rules, self.get_habits)
 
     def propose(self, facts: CaseFacts, state: TrackerState | None = None) -> Proposal:
-        base = self.base.propose(facts, state)
-        return apply_personal_rules(self.get_rules(), facts, base)
+        from .layers import layer_propose
+        layered = layer_propose(self.base.propose(facts, state), facts, self.get_rules(), self.get_habits())
+        self.team_defaults[facts.case_id] = layered.team
+        return layered.proposal

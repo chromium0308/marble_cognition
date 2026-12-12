@@ -3,6 +3,7 @@
     uv run marble-demo                         # invoice desk, headed, until the window closes
     uv run marble-demo --desk purchase --case P-104
     uv run marble-demo --user sam              # start as Sam (alex | sam | new); switch from the overlay's picker
+    uv run marble-demo --persist               # use data/profiles/ itself (default: a scratch copy, repo stays clean)
     uv run marble-demo --trust                 # per-rule trust ladder (Ask / Offer / Do); press T for the trust panel
     uv run marble-demo --smoke                 # headless scripted check of both desks, exit 0/1
     uv run marble-demo --teach [--fresh]       # purchase desk in teach mode: learn rules offline (MARBLE_LEARNER=simple)
@@ -11,12 +12,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from playwright.sync_api import sync_playwright
 
+from ..profile import PROFILES_DIR, ProfileStore
 from .desks import OUT, VIEWPORT, Desk, desk_url
 from .overlay import overlay_state
 from .runtime import DeskRuntime
@@ -31,6 +34,19 @@ def open_desk(browser, desk: Desk, case_id: str | None = None, out: Path = OUT, 
     page.goto(desk_url(desk, case_id, out, reversible))
     rt.start()
     return rt
+
+
+def scratch_profiles(out: Path) -> ProfileStore:
+    """A fresh working copy of the two tracked seeded profiles under `out/profiles` (git-ignored), so Forget me, Forget and
+    live learning never touch tracked files. Re-copied on every start; `--persist` opts out."""
+    dest = out / "profiles"
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True)
+    for user in ("alex", "sam"):
+        if (PROFILES_DIR / user).is_dir():
+            shutil.copytree(PROFILES_DIR / user, dest / user)
+    return ProfileStore(dest)
 
 
 def _launch(pw, headless: bool):
@@ -231,7 +247,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--case", default="P-104", help="purchase case id (P-101..P-104)")
     ap.add_argument("--user", default="alex", help="profile to start as: alex | sam | new")
     ap.add_argument("--learn", action="store_true",
-                    help="let live use keep updating alex/sam's tracked timing files (default: only new people learn)")
+                    help="let live use keep updating alex/sam's timing (default: seeded people stay frozen; new people learn)")
+    ap.add_argument("--persist", action="store_true",
+                    help="work directly on the tracked data/profiles/ (default: a scratch copy under --out, so the repo stays clean)")
     ap.add_argument("--smoke", action="store_true", help="headless scripted check of both desks; exit 0/1")
     ap.add_argument("--teach", action="store_true", help="purchase desk in teach mode (learns rules from your demos, offline)")
     ap.add_argument("--fresh", action="store_true", help="with --teach: forget this person's learned rules first")
@@ -265,6 +283,7 @@ def main(argv: list[str] | None = None) -> int:
     with sync_playwright() as pw:
         browser = _launch(pw, headless=False)
         try:
+            parts["store"] = ProfileStore() if args.persist else scratch_profiles(args.out)
             rt = open_desk(browser, args.desk, args.case if args.desk == "purchase" else None, out=args.out,
                            reversible=args.reversible and args.desk == "invoice", **parts)
             print(f"Marble overlay on the {args.desk} desk. Tab accepts, Esc dismisses, ? shows why. "

@@ -76,7 +76,7 @@ def test_panel_forget_rule_changes_the_proposal(rt):
     offer(rt)
     rt.page.locator("marble-overlay .aboutbtn").click()
     rows = rt.page.locator("marble-overlay .know .row span").all_text_contents()
-    assert len(rows) == 2 and "INV-311" in rows[0]
+    assert len(rows) == 3 and "INV-311" in rows[0] and "Best, Alex" in rows[1]
     rt.page.locator("marble-overlay .know .row button").first.click()
     assert rt.run(until=lambda: not rt.profile.rules, timeout_s=5)
     rt.run(timeout_s=0.6)
