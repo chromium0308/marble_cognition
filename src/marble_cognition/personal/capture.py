@@ -214,18 +214,21 @@ class PageHooks:
 
     async def _hook(self, page: Any) -> None:
         deny = list(self.settings.deny_origins)
-        try:
-            for name, binding, _script in self._hooks:
+        for name, binding, _script in self._hooks:
+            try:
                 await page.expose_binding(name, binding)
-            for _name, _binding, script in self._hooks:
-                wrapped = guarded(script, deny)
-                await page.add_init_script(script=wrapped)
-                try:  # the page already loaded: run it now (it checks the origin itself)
-                    await page.evaluate(wrapped)
-                except Exception:
-                    pass
-        except Exception:  # closed while hooking
-            self.hooked.discard(page)
+            except Exception:  # the tab closed meanwhile
+                pass
+        for _name, _binding, script in self._hooks:
+            wrapped = guarded(script, deny)
+            try:
+                await page.add_init_script(script=wrapped)  # every later load of this tab
+            except Exception:
+                pass
+            try:  # the page already loaded: run it now (it checks the origin itself)
+                await page.evaluate(wrapped)
+            except Exception:  # mid-navigation: the init script covers the next document
+                pass
 
 
 # --- store ----------------------------------------------------------------------------------------------------------
