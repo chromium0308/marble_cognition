@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-import re
+import string
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -1016,10 +1016,13 @@ def _step_label(kind: str, target: Target | None, key: str | None, value_class: 
 
 def _contains_value(name: str, value: str) -> bool:
     """Does a (casefolded) step name show a typed value? Values of 3+ characters: any overlap. Shorter ones ("42",
-    "x") would match almost any name as a substring, so they count when they are a whole word of the name."""
+    "$5", "C#") would match almost any name as a substring, so they count when they are a whole token of the name:
+    split on whitespace, compared raw and with surrounding punctuation stripped."""
     if len(value) >= 3:
         return value in name or name in value
-    return name == value or value in re.findall(r"\w+", name)
+    tokens = name.split()
+    bare = value.strip(string.punctuation)
+    return name == value or value in tokens or (bool(bare) and bare in {t.strip(string.punctuation) for t in tokens})
 
 
 def _main_key(m: dict) -> tuple[float, str]:

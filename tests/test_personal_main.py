@@ -171,6 +171,21 @@ def test_short_typed_values_are_filtered_too(tmp_path):
     assert "42" not in raw and "→ B " not in raw
 
 
+@pytest.mark.parametrize("value, name", [("$5", "Pay $5"), ("C#", "Learn C#"), ("+1", "Vote +1"),
+                                         ("7%", "Discount 7%"), ("$5", "Pay (5)")])
+def test_short_values_with_punctuation_are_filtered(tmp_path, value, name):
+    """Regression (#96 re-backtest B): \\w+ tokens never matched "$5", "C#", "+1" or "7%"."""
+    h = Harness(tmp_path, routines=[])
+    ep = episode("ep-a", h.clock.t - 600, names=("Labels",))
+    ep.events += [PageEvent(ts=ep.ended + 1, tab_id="t9", url=f"{ORIGIN}/x", origin=ORIGIN, kind="input",
+                            target=Target(role="textbox", name="Amount"), value_class="text", value=value),
+                  PageEvent(ts=ep.ended + 2, tab_id="t9", url=f"{ORIGIN}/x", origin=ORIGIN, kind="click",
+                            target=Target(role="button", name=name))]
+    h.store.all = [ep]
+    relearn(h)
+    assert h.marble._main[0]["text"] == "github.test: Labels → Amount"
+
+
 def test_the_cap_holds(tmp_path):
     h = Harness(tmp_path, routines=[])
     h.store.all = [episode(f"ep-{i:03d}", h.clock.t - 10_000 + 100 * i, tab=f"t{i}") for i in range(70)]
