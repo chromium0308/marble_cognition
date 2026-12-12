@@ -302,3 +302,26 @@ def test_credentials_in_an_origin_never_reach_main(tmp_path, origin, host):
     assert [m["text"] for m in h.marble._main] == [f"{host}: 2 steps (1 click, 1 field)"] * 2
     raw = (tmp_path / "main.json").read_text(encoding="utf-8")
     assert "hunter2" not in raw and "alice" not in raw
+
+
+@pytest.mark.parametrize("text, tokens, ok", [
+    ("github.test: 2 steps (1 click, 1 field)", "", True),
+    ("127.0.0.1:4141: 1 step (1 key press)", "0 tokens", True),
+    ("[::1]:8080: 3 steps", "Leash · model: gpt-4.1-nano-2025-04-14 · 1,100 tokens", True),
+    ("Created an issue in linear.test from a message in app.slack.test", "Not connected to Leash", True),
+    ("Created in Linear: Budget alert fires twice when a call is retried", "", False),
+    ("github.test: Labels → Filter", "", False),
+    ("github.test: 2 steps (1 click, 1 field) Nightjar", "", False),
+    ("alice:hunter2@intranet.test: 1 step (1 click)", "", False),
+    ("Nightjar budget: 1 step (1 click)", "", False),
+    ("github.test: 1 step (1 click)", "Nightjar budget", False),
+    ("github.test: 1 step (1 click)", "Leash · model: x · 5 tokens · Nightjar budget", False),
+])
+def test_entry_text_and_tokens_must_have_the_fixed_shapes(tmp_path, text, tokens, ok):
+    """Regression (#96 round 4, H): a v2 entry was accepted on fields and types alone, whatever its text said."""
+    entry = {"who": "pr", "id": "pr-1", "text": text, "tokens": tokens, "at": 5.0}
+    (tmp_path / "main.json").write_text(json.dumps({"version": brain.MAIN_VERSION, "main": [entry]}))
+    h = Harness(tmp_path, routines=[])
+    assert h.marble._main == ([entry] if ok else [])
+    h.marble._main_add([{**entry, "id": "pr-2", "at": 6.0}])  # the same check when an entry is added
+    assert len(h.marble._main) == (2 if ok else 0)

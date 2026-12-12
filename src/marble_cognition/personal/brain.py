@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -883,7 +884,8 @@ class Marble:
         """A pull request the person merged and kept (never one they reverted or closed)."""
         at = round(self.clock(), 1)
         ident = f"pr-{at}-{hashlib.sha1(text.encode()).hexdigest()[:8]}"
-        self._main_add([{"who": "pr", "id": ident, "text": text, "tokens": tokens or "", "at": at}])
+        tokens = tokens if tokens and _MAIN_TOKENS.fullmatch(tokens) else ""
+        self._main_add([{"who": "pr", "id": ident, "text": text, "tokens": tokens, "at": at}])
 
     def _yours_to_main(self, episodes: list[Episode]) -> None:
         """The person's own completed episodes join main: site and routine or step names, and when. Never a value."""
@@ -913,7 +915,7 @@ class Marble:
         return _shape(s.routine.origin, [st.kind for st in s.steps]) or f"{site}: {len(s.steps)} steps"
 
     def _main_add(self, entries: list[dict]) -> None:
-        merged = sorted(self._main + entries, key=_main_key)[-MAIN_MAX:]
+        merged = sorted(self._main + [m for m in entries if _main_entry_ok(m)], key=_main_key)[-MAIN_MAX:]
         if merged == self._main:
             return  # nothing new survived the cap: main.json stays as it is
         self._main = merged
@@ -1035,11 +1037,21 @@ def _host(origin: str) -> str:
         return "this site"
 
 
+_HOST = r"(?:[a-z0-9-]+(?:\.[a-z0-9-]+)*|\[[0-9a-f:.]+\])(?::\d{1,5})?|this site"
+_COUNT = r"\d+ (?:clicks?|fields?|choices?|key press(?:es)?|submits?)"
+_MAIN_TEXT = re.compile(rf"(?:{_HOST}): \d+ steps?(?: \({_COUNT}(?:, {_COUNT})*\))?"
+                        rf"|Created an issue in (?:{_HOST}|the tracker)(?: from a message in (?:{_HOST}))?")
+_MAIN_TOKENS = re.compile(r"|0 tokens|Leash · model: [A-Za-z0-9._:/-]{1,80} · [\d,]+ tokens(?: · cached)?"
+                          + "|" + re.escape(llm_ladder.NOT_CONNECTED))
+
+
 def _main_entry_ok(m: Any) -> bool:
-    """One entry in the current format: exactly these fields and types."""
+    """One entry in the current format: exactly these fields and types, and text and tokens in their fixed shapes
+    (host + step counts, or the created-issue line; a token label). Anything else is dropped, never shown."""
     return isinstance(m, dict) and set(m) == {"who", "id", "text", "tokens", "at"} and m["who"] in ("you", "pr") \
         and all(isinstance(m[k], str) for k in ("id", "text", "tokens")) and isinstance(m["at"], (int, float)) \
-        and not isinstance(m["at"], bool)
+        and not isinstance(m["at"], bool) and len(m["id"]) <= 64 \
+        and bool(_MAIN_TEXT.fullmatch(m["text"])) and bool(_MAIN_TOKENS.fullmatch(m["tokens"]))
 
 
 def _main_key(m: dict) -> tuple[float, str]:
