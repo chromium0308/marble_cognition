@@ -48,6 +48,6 @@ The model name and token count come from **Leash's live response**. Never type t
 - [ ] Do one live run, then check the token and model line shows real Leash output. Log the spend in LEDGER.
 - [ ] If Lychee isn't connected to the LLM, it must **say so visibly** (North Star rule). Don't demo a fake connection. Fallback: show the submission video's beat and say plainly that the LLM step is offline.
 - [ ] On-screen text says Lychee, not Marble (see the checklist in [shot-list.md](shot-list.md)).
-- [ ] Pull-request card built? The code that shows an Offer as a pull request comes from the North Star build work. Check its status before the demo.
+- [ ] Pull-request card built? The pull-request card, the Leash model/token line and the "Not connected to Leash" state are owned by the builder on `claude/lychee-llm-ladder`. Check that branch has landed before the demo.
 
 **OPEN:** how long the jury slot is, and whether Shaurya or Daksh narrates.
