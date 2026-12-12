@@ -12,6 +12,17 @@ workspace in the address. Lychee learned the routine and the value sources from 
 plus 10/10 for the fallback). The fixtures only imitate the real sites. **Real Slack's and Linear's page structure is
 unverified** (this sandbox can't reach either). That's why step 5 (rehearse first) matters.
 
+> **Demo gotchas**
+> 1. A message with the same text as one already seen in that Slack tab is ignored. **Reload the Slack tab** between
+>    the dry run and the take, or change the title text.
+> 2. `--sender` must equal Shaurya's Slack display name exactly (case is ignored), and Slack must be at
+>    `app.slack.com`.
+> 3. **Any** message from Shaurya raises the Offer, so he sends only the issue message, with **Shift+Enter** between
+>    lines. Wait 5 s after the Slack page loads, and don't switch channels or scroll up before the take.
+> 4. If the fallback kicks in and you file real issues, **delete `events.jsonl` first** so the 5 seeded episodes
+>    don't outvote the real ones. Then re-seed, or let Lychee learn from the real ones.
+> 5. Messages containing "OTP", a run of 13–19 digits, or IBAN-like tokens are dropped (treated as secret).
+
 ## 1. Get the branch
 
 macOS / Linux:

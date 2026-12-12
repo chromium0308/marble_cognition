@@ -172,4 +172,4 @@ def test_no_window_system_fails_with_a_message_not_a_traceback(tmp_path, capsys)
 
     args = app.parser().parse_args(["--home", str(tmp_path), "--no-tray"])
     assert app.run(args, NoGuiWebview()) == 1
-    assert "can't open the Marble window" in capsys.readouterr().err
+    assert "can't open the Lychee window" in capsys.readouterr().err
