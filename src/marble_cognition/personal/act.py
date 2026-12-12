@@ -6,6 +6,7 @@ check the result on screen or stop. A click has no undo, except a checkbox (clic
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import time
 from typing import Any, Awaitable, Callable
 from urllib.parse import urlsplit, urlunsplit
@@ -36,6 +37,50 @@ _WATCH_JS = """() => {
   window.__marbleObserver.observe(document.documentElement,
     { subtree: true, childList: true, attributes: true, characterData: true });
 }"""
+
+
+# LLM ladder tier 1c (personal/ladder.py): set by the brain ONLY for a run the person merged (never automatic, never
+# the can-replay check). async (page, target) -> a locator that matches exactly one element, or None.
+REPAIR: contextvars.ContextVar = contextvars.ContextVar("lychee_locate_repair", default=None)
+MAX_CANDIDATES = 40
+_CANDIDATES_JS = """(want) => {
+  const roleOf = (el) => el.getAttribute('role') || ({A: 'link', BUTTON: 'button', SELECT: 'combobox', TEXTAREA: 'textbox'}[el.tagName])
+    || (el.tagName === 'INPUT' ? ({checkbox: 'checkbox', radio: 'radio', button: 'button', submit: 'button'}[el.type] || 'textbox') : '')
+    || (el.isContentEditable ? 'textbox' : '');
+  const nameOf = (el) => (el.getAttribute('aria-label') || [...(el.labels || [])].map(l => l.textContent).join(' ')
+    || (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ? '' : el.innerText) || el.getAttribute('placeholder')
+    || el.getAttribute('title') || '').replace(/\\s+/g, ' ').trim().slice(0, 80);
+  const out = [];
+  for (const el of document.querySelectorAll('a[href],button,input,select,textarea,[role],[contenteditable]')) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') continue;
+    const role = roleOf(el), name = nameOf(el);
+    if (role && name && (!want || role === want)) out.push([role, name]);
+  }
+  return out;
+}"""
+
+
+async def visible_candidates(page: Any, role: str = "") -> list[Target]:
+    """Visible controls as (role, name), the target's role first. Only these two fields ever reach the model."""
+    seen: list[Target] = []
+    for want in ([role, ""] if role else [""]):
+        for r, n in await page.evaluate(_CANDIDATES_JS, want):
+            t = Target(role=r, name=n)
+            if t not in seen:
+                seen.append(t)
+        if seen:
+            break
+    return seen[:MAX_CANDIDATES]
+
+
+async def exactly_one(page: Any, target: Target) -> Any:
+    """The repaired target, held to the same rule as any other: exactly one element, or None."""
+    loc = page.get_by_role(target.role, name=target.name, exact=True)
+    try:
+        return loc if await loc.count() == 1 else None
+    except PlaywrightError:
+        return None
 
 
 class ActError(Exception):
@@ -85,6 +130,11 @@ async def locate(page: Any, target: Target | None, timeout_ms: int = 3000) -> An
             except PlaywrightError:  # a selector the page can't parse
                 continue
         if time.monotonic() >= deadline:
+            repair = REPAIR.get()
+            if repair is not None and timeout_ms > 0:
+                loc = await repair(page, target)
+                if loc is not None:
+                    return loc
             raise ActError(f"I couldn't find exactly one {target.role or 'element'} “{target.name or target.selector}”")
         await asyncio.sleep(0.1)
 

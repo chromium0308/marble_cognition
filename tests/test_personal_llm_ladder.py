@@ -473,3 +473,136 @@ def test_linear_demo_rehearsal_with_the_ladder_on(monkeypatch, tmp_path):
     bad = [(c, d) for c, ok, d in checks if not ok]
     assert not bad, bad
     assert [c["text_format"].__name__ for c in client.calls].count("MessageOut") == 0  # the demo message is clean
+
+
+# --- tier 1c: locate repair (real headless Chrome) -------------------------------------------------------------------
+def _chrome_page(html):
+    import asyncio
+
+    from playwright.async_api import async_playwright
+
+    async def run(body):
+        async with async_playwright() as pw:
+            try:
+                browser = await pw.chromium.launch(channel="chrome", headless=True)
+            except Exception as e:  # pragma: no cover
+                pytest.skip(f"Chrome can't launch: {e}")
+            page = await browser.new_page()
+            await page.set_content(html)
+            try:
+                return await body(page)
+            finally:
+                await browser.close()
+    return lambda body: asyncio.run(run(body))
+
+
+def test_locate_repair_picks_exactly_one_and_still_verifies(monkeypatch, tmp_path):
+    from marble_cognition.personal import act
+
+    client = FakeClient({"PickOut": A.PickOut(index=1)})
+    assist = ladder_on(monkeypatch, tmp_path, client)
+    ladder = L.from_env()
+    html = ("<button onclick=\"document.title='nope'\">Cancel</button>"
+            "<button onclick=\"this.textContent='Saved'\">Save changes</button>")
+
+    async def body(page):
+        async def repair(pg, target):
+            cands = await act.visible_candidates(pg, target.role)
+            idx, _usage = ladder.pick(target, cands)
+            return await act.exactly_one(pg, cands[idx]) if idx is not None else None
+
+        token = act.REPAIR.set(repair)
+        try:
+            await act.perform(page, Step(kind="click", target=Target(role="button", name="Save")), timeout_ms=300)
+        finally:
+            act.REPAIR.reset(token)
+        return await page.inner_text("body")
+
+    assert "Saved" in _chrome_page(html)(body)
+    sent = json.loads(client.calls[0]["input"][1]["content"])
+    assert sent == {"target": {"role": "button", "name": "Save"},
+                    "candidates": [{"role": "button", "name": "Cancel"}, {"role": "button", "name": "Save changes"}]}
+    assert assist.spent_tokens() == 1100
+
+
+def test_locate_repair_still_needs_exactly_one(monkeypatch, tmp_path):
+    from marble_cognition.personal import act
+
+    client = FakeClient({"PickOut": A.PickOut(index=0)})
+    ladder_on(monkeypatch, tmp_path, client)
+    ladder = L.from_env()
+    html = "<button>Save changes</button><button>Save changes</button>"
+
+    async def body(page):
+        async def repair(pg, target):
+            cands = await act.visible_candidates(pg, target.role)
+            idx, _usage = ladder.pick(target, cands)
+            return await act.exactly_one(pg, cands[idx]) if idx is not None else None
+
+        token = act.REPAIR.set(repair)
+        try:
+            await act.perform(page, Step(kind="click", target=Target(role="button", name="Save")), timeout_ms=300)
+        except act.ActError as e:
+            return str(e)
+        finally:
+            act.REPAIR.reset(token)
+        return "clicked"
+
+    assert _chrome_page(html)(body).startswith("I couldn't find exactly one button")
+
+
+def test_repair_is_offered_only_to_merged_runs(monkeypatch, tmp_path):
+    from marble_cognition.personal import act
+    from marble_cognition.trust import DO
+
+    ladder_on(monkeypatch, tmp_path, FakeClient())
+    h = harness(tmp_path)
+    seen = []
+
+    async def spy(page, step, *, guard=None, automatic=False):
+        seen.append((automatic, act.REPAIR.get() is not None))
+
+        async def undo():
+            pass
+        return undo
+
+    h.marble.perform = spy
+    h.pause_after_event()
+    h.say("accept")  # merged by the person
+    assert seen and all(rep for auto, rep in seen if not auto)
+    h.tick(after=6)
+    seen.clear()
+    h.earn(DO)
+    h.event(episode="ep9")
+    h.tick(after=4.5)  # automatic run at Do
+    assert seen and all(auto and not rep for auto, rep in seen)
+    assert act.REPAIR.get() is None
+
+
+def test_repair_tokens_show_on_the_merged_toast(monkeypatch, tmp_path):
+    client = FakeClient({"PickOut": A.PickOut(index=0)})
+    ladder_on(monkeypatch, tmp_path, client)
+    h = harness(tmp_path)
+
+    async def perform(page, step, *, guard=None, automatic=False):
+        from marble_cognition.personal import act
+
+        await act.REPAIR.get()(page, step.target)
+
+        async def undo():
+            pass
+        return undo
+
+    async def cands(page, role=""):
+        return [Target(role="button", name="Labels (new)")]
+
+    async def one(page, t):
+        return object()
+
+    from marble_cognition.personal import act
+    monkeypatch.setattr(act, "visible_candidates", cands)
+    monkeypatch.setattr(act, "exactly_one", one)
+    h.marble.perform = perform
+    h.pause_after_event()
+    h.say("accept")
+    assert h.window.state["tokens"] == f"Leash · model: {ANSWERED} · 2,200 tokens"  # two repaired steps

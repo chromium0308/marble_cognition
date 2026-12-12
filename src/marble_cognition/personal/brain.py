@@ -284,6 +284,22 @@ class Marble:
                 self._metered.add(rule_id)
         return self.ladder.meter(usage)
 
+    async def _repair_locate(self, page: Any, target: Any) -> Any:
+        """Tier 1c: the learned element isn't exactly one match any more. The model picks one visible candidate (role
+        and name, redacted); it must still be exactly one element, and perform() then verifies it as usual."""
+        if not self.ladder.allows("locate"):
+            return None
+        candidates = await act.visible_candidates(page, target.role)
+        index, usage = await asyncio.to_thread(self.ladder.pick, target, candidates)
+        if usage is not None:
+            self._run_usage = usage if self._run_usage is None else self._run_usage + usage
+        if index is None or not 0 <= index < len(candidates):
+            return None
+        found = await act.exactly_one(page, candidates[index])
+        if found is not None:
+            self.log(f"[locate] “{target.name}” is now “{candidates[index].name}”")
+        return found
+
     def announce(self) -> None:
         """At startup: say whether Lychee is connected to Leash. Never silent (docs/NORTH_STAR.md)."""
         if not self.ladder.active:
@@ -522,6 +538,7 @@ class Marble:
         self._render(view.doing(s.routine.title))
         n, error, created = 0, "", False
         self._running = True
+        repair = act.REPAIR.set(self._repair_locate if "locate" in self.ladder.tiers else None)  # merged by the person
         try:
             await page.bring_to_front()
             home = f"{h.origin}/{h.workspace}" if h.workspace else h.origin
@@ -550,6 +567,7 @@ class Marble:
                 self._shown = _Shown("failed", s, page, self.clock(), view.stopped(error, n, len(s.steps)))
                 return
         finally:
+            act.REPAIR.reset(repair)
             self._running = False
             self._muted[tab] = (started, self.clock() + MUTE_GRACE_S)
             if not tab:
@@ -624,6 +642,7 @@ class Marble:
 
         undos, n, error = [], 0, ""
         self._run_usage = None  # LLM ladder: tokens spent during this run (locate repair), else a learned run
+        repair = act.REPAIR.set(self._repair_locate if not automatic and "locate" in self.ladder.tiers else None)
         self._muted[tab] = (started, float("inf"))
         self._render(view.doing(s.routine.title))
         try:
@@ -643,6 +662,7 @@ class Marble:
         except Exception as e:
             error = str(e) if isinstance(e, act.ActError) else f"{type(e).__name__}: {e}".splitlines()[0]
         finally:
+            act.REPAIR.reset(repair)
             self._muted[tab] = (started, self.clock() + MUTE_GRACE_S)
         total, took_over = len(s.steps), error == "you took over"
         run_usage = self._run_usage
