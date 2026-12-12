@@ -330,15 +330,16 @@
     stage.replaceChildren(current.node);
     clearTimeout(hintTimer);
     if (state.kind === "hint" && !local) hintTimer = setTimeout(() => setLocal("faded"), 6000);
-    // Report the shape once it has been laid out: the host sizes the OS window to it (and rounds its corners).
-    requestAnimationFrame(() => {
+    // Report the shape once it has been drawn (two frames): only then does the host size the OS window to it and
+    // round its corners, so no frame shows the new size with the old shape.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
       const node = stage.firstElementChild;
       if (!node) return;
       const box = node.getBoundingClientRect();
       const w = Math.ceil(box.width), h = Math.ceil(box.height);
       const r = Math.min(parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0, h / 2, w / 2);
       send({ kind: "size", w, h, r });
-    });
+    }));
   }
 
   const EMPTY_WHY = { title: "Nothing to explain yet", rung: 0, text: "I'm watching.", reason: "", rows: [],

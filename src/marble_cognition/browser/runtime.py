@@ -15,7 +15,8 @@ from ..trust import DO as RUNG_DO, OFFER as RUNG_OFFER, TrustLedger, rule_key
 from .answers import answer_to_action, is_confirmation
 from .desks import OUT, WORKFLOW, Desk, extract_facts, facts_from_dom, read_page, saved_result
 from .executor import KEEPS_SAVED, NO_UNDO, WRITES, Result, execute, fill, restorable, snapshot, undo
-from .overlay import install, normalise_event, render
+from .overlay import normalise_event
+from .sink import InPageOverlay, OverlaySink
 from ..profile import ProfileNotFound, ProfileStore, RhythmTracker, UserProfile, timing_note
 from ..profile import resume
 from ..profile.habits import outcome_of, sign_off_of
@@ -101,11 +102,12 @@ class DeskRuntime:
                  policy: Policy | None = None, out_dir: Path = OUT, log: Callable[[str], None] = print,
                  user_id: str | None = None, store: ProfileStore | None = None, learn_seeded: bool = True,
                  timing: gaps.Timing | None = None, guardrail: gaps.Guardrail | None = None,
-                 trust: TrustLedger | None = None, teach: Any = None):
+                 trust: TrustLedger | None = None, teach: Any = None, overlay: OverlaySink | None = None):
         if tracker is None or decider is None or policy is None:
             t, d, p = default_parts(desk)
             tracker, decider, policy = tracker or t, decider or d, policy or p
         self.page, self.desk, self.tracker, self.decider, self.policy = page, desk, tracker, decider, policy
+        self.overlay: OverlaySink = overlay or InPageOverlay()  # where the state is shown (browser/sink.py)
         self._timing = timing  # a fixed override (tests); otherwise "away" is read from the person's profile: see `timing`
         self.guardrail = guardrail  # may only turn a planned action into a question (gaps.plan_gap)
         self._hidden = False  # the tab is hidden (visibilitychange)
@@ -256,7 +258,7 @@ class DeskRuntime:
     # --- setup ---------------------------------------------------------------------------------------------------
     def attach(self) -> None:
         """Install the bridge + overlay. Call before page.goto."""
-        install(self.page, self.inbox.append)
+        self.overlay.install(self)
         if self.teach is not None:
             self.teach.install(self.page)
 
@@ -456,6 +458,7 @@ class DeskRuntime:
                 and nudge.proposal.action.label not in self._act_tried:
             self._act_tried.add(nudge.proposal.action.label)
             self.execute(nudge.proposal.action, facts.case_id, rule=self._key(nudge.proposal))
+        self.overlay.sync(self)
 
     # --- trust ladder (L7) -----------------------------------------------------------------------------------------
     def _key(self, proposal: Proposal | None) -> str | None:
@@ -774,7 +777,7 @@ class DeskRuntime:
         }
         if view != self._view:
             self._view = view
-            render(self.page, view)
+            self.overlay.render(self, view)
 
     def _trust_rows(self) -> list[dict]:
         if self.trust is None:
