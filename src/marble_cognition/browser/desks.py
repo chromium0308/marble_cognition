@@ -17,8 +17,14 @@ VIEWPORT = {"invoice": {"width": 1100, "height": 820}, "purchase": {"width": 120
 OUT = REPO / "out"
 
 
-def desk_url(desk: Desk, case_id: str | None = None, out: Path = OUT) -> str:
-    """file:// URL of the desk. The purchase desk gets its case injected the way Marble's starter does it."""
+REVERSIBLE_INVOICE = Path(__file__).with_name("practice") / "invoice_reversible.html"
+
+
+def desk_url(desk: Desk, case_id: str | None = None, out: Path = OUT, reversible: bool = False) -> str:
+    """file:// URL of the desk. The purchase desk gets its case injected the way Marble's starter does it.
+    ``reversible``: our synthetic invoice-desk variant whose saves Ctrl+Z can fully take back (browser/practice/)."""
+    if desk == "invoice" and reversible:
+        return REVERSIBLE_INVOICE.as_uri()
     if desk == "invoice":
         return (UPSTREAM / "app" / "index.html").as_uri()
     case = next((c for c in purchase_cases() if c["id"] == case_id), None)

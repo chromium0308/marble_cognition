@@ -188,3 +188,28 @@ def test_away_review_close_changes_nothing(rig):
     assert desk_snapshot(rt) == desk0 and not rt.results
     assert rt.counts == counts0 and ledger_snapshot(L, "sam") == ledger0
     assert rt.profile.user_id == "sam"
+
+
+# --- --reversible composes with the profile, trust and the away review -------------------------------------------------
+def test_reversible_desk_with_profile_trust_and_away_review(browser, tmp_path):
+    store = ProfileStore(tmp_path / "profiles")
+    seed(store)
+    L = TrustLedger(tmp_path / "trust.json")
+    rt = open_desk(browser, "invoice", out=tmp_path, reversible=True, log=lambda *_: None, user_id="alex", store=store,
+                   learn_seeded=False, trust=L, policy=QuietPolicy(trust=L))
+    try:
+        assert rt.user_id == "alex" and rt.policy.trust is L and rt.timing.walked_off_ms == 10_000
+        at_decision(rt)
+        before = desk_snapshot(rt)
+        walk_off_and_back(rt)
+        assert desk_snapshot(rt) == before  # still nothing written on the reversible desk
+        rt.page.locator("marble-overlay").get_by_role("button", name="Merge").click()
+        assert rt.run(until=lambda: bool(rt.results), timeout_s=5)
+        assert status(rt) != before[0] and rt._undo is not None  # reversible: Merge arms a real Ctrl+Z
+        rt.page.mouse.click(5, 700)
+        rt.page.keyboard.press("Control+z")
+        assert rt.run(until=lambda: status(rt) == before[0], timeout_s=5)
+        pick(rt, "sam")  # and the person can still be switched with the reversible desk open
+        assert rt.user_id == "sam" and rt.timing.walked_off_ms > 10_000
+    finally:
+        rt.page.context.close()
