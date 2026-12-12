@@ -23,17 +23,30 @@
 
 > Live mode sends the practice desktop's screenshots and your answers to OpenAI, so use only fictional information.
 
-## Marble's track deck (verbatim, slides 8, 9 and 10)
+## Marble's track deck (verbatim, slides 8 to 11)
+One display line of the slide per quoted line (a backslash ends a line). Punctuation is as on the slide; nothing added.
+A sentence the slide wraps across lines is joined with a space.
+
 Slide 8, "The brief":
 > Marble can enable the most intuitive Human-Agent interface to date
 
-> What intuitive looks like
-> 01 **Notice**: Spots the right moment to take work off your plate.
-> 02 **Recall**: Learns how the job is done from sample traces.
-> 03 **Ask**: Asks before an uncertain step instead of guessing.
-> 04 **Finish**: Finishes the job on screen and hands back control.
+> What intuitive looks like\
+> 01\
+> Notice\
+> Spots the right moment to take work off your plate.\
+> 02\
+> Recall\
+> Learns how the job is done from sample traces.\
+> 03\
+> Ask\
+> Asks before an uncertain step instead of guessing.\
+> 04\
+> Finish\
+> Finishes the job on screen and hands back control.
 
-> What you get: Public datasets on SOPs, browser and computer use. A starter: OpenAI Agents SDK + Cua.
+> What you get\
+> Public datasets on SOPs, browser and computer use\
+> A starter: OpenAI Agents SDK + Cua
 
 Slide 9, "The challenge":
 > Task Autocomplete for knowledge work
@@ -41,16 +54,27 @@ Slide 9, "The challenge":
 > Agents are no longer limited by what they can do, but by what they know. Without the right knowledge of the task
 > being executed, automation becomes impossible.
 
-> 01 What you build: A task autocomplete that recognizes what you're working on as you do it and finishes it for you.
-> 02 What you get: Public datasets on computer use, browser use and knowledge work.
-> 03 What we expect: An agent that lives on your computer and can autocomplete your tasks.
+> 01\
+> What you build\
+> A task autocomplete that recognizes what you're working on as you do it and finishes it for you.\
+> 02\
+> What you get\
+> Public datasets on computer use, browser use and knowledge work.\
+> 03\
+> What we expect\
+> An agent that lives on your computer and can autocomplete your tasks.
 
-Slide 10, the example demo (text on the mock-up):
-> Done in 7 seconds. Logged, sent for approval, vendor answered. You never left the task.
-> RECOGNIZED TASK: Log a vendor invoice in the AP tracker. Matched to 37 past runs · 6 steps · about 2 min by hand.
+Slide 10, the example demo (text on the mock-up; the slide is an image, read from a render of the bundled PDF):
+> Done in 7 seconds\
+> Logged, sent for approval, vendor answered. You never left the task.
+
+> RECOGNIZED TASK\
+> Log a vendor invoice in the AP tracker\
+> Matched to 37 past runs · 6 steps · about 2 min by hand
 
 Slide 11:
-> What should your AI coworkers do? Build it with us this weekend.
+> What should your AI coworkers do?\
+> Build it with us this weekend.
 
 Prize, from the same Discord post (FelixMarble): "Each member gets a high quality mechanical keyboard, with your
 preferred layout".
