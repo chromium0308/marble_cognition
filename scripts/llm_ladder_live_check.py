@@ -1,6 +1,10 @@
 """Lychee LLM ladder: at most 3 REAL calls through Leash on SYNTHETIC data, printing tokens and the model that answered.
 Run it on the demo machine with Leash Local up. Never in CI.
 
+Each call is ``POST {OPENAI_BASE_URL}/chat/completions`` with ``model=auto`` (Leash routes only Chat Completions). The
+model, Leash's reason and its saving come from the ``x-leash-model`` / ``x-leash-reason`` / ``x-leash-saved-usd``
+response headers (the model falls back to ``response.model``).
+
     uv run --extra llm python scripts/llm_ladder_live_check.py              # dry run: Leash check + what would be sent
     uv run --extra llm python scripts/llm_ladder_live_check.py --live       # 3 calls max, budget $0.10
 

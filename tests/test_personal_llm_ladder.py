@@ -1,7 +1,7 @@
 """Lychee's LLM token ladder (personal/ladder.py + brain.py). FAKE clients only: no key, no network, no ~/.marble.
 
 Pre-registered in LEDGER.md ("LLM-ladder checks"): off = today, Leash only, privacy allow-list + redaction, prompt size
-bounds, cache = 0 tokens, risky only ever ON, token labels from response.usage / response.model.
+bounds, cache = 0 tokens, risky only ever ON, token labels from response.usage and the x-leash-model header / response.model.
 """
 from __future__ import annotations
 
@@ -31,27 +31,30 @@ def clean_env(monkeypatch, tmp_path):
 
 
 class FakeClient:
-    """``responses.parse`` like the SDK, answering by output schema. Records every request."""
+    """``chat.completions.with_raw_response.parse`` like the SDK, answering by ``response_format``. Records every request.
+    ``headers`` are the raw response's HTTP headers (Leash's ``x-leash-*``); none by default, like a plain OpenAI reply."""
 
-    def __init__(self, answers=None, usage=(1000, 100), model=ANSWERED):
+    def __init__(self, answers=None, usage=(1000, 100), model=ANSWERED, headers=None):
         self.answers = {"DescribeOut": A.DescribeOut(title="Triage new issues", question="Want me to label it 'triage'?",
                                                      risky=False),
                         "AmbiguityOut": A.AmbiguityOut(question="Which label do new bugs get?"),
                         **(answers or {})}
-        self.usage, self.model, self.calls = usage, model, []
-        self.responses = SimpleNamespace(parse=self._parse)
+        self.usage, self.model, self.headers, self.calls = usage, model, dict(headers or {}), []
+        self.chat = SimpleNamespace(completions=SimpleNamespace(with_raw_response=SimpleNamespace(parse=self._parse)))
 
     def _parse(self, **kw):
         self.calls.append(kw)
-        out = self.answers[kw["text_format"].__name__]
+        out = self.answers[kw["response_format"].__name__]
         if isinstance(out, Exception):
             raise out
         tin, tout = self.usage
-        return SimpleNamespace(output_parsed=out, model=self.model,
-                               usage=SimpleNamespace(input_tokens=tin, output_tokens=tout, total_tokens=tin + tout))
+        completion = SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(parsed=out, refusal=None))], model=self.model,
+            usage=SimpleNamespace(prompt_tokens=tin, completion_tokens=tout, total_tokens=tin + tout))
+        return SimpleNamespace(headers=self.headers, parse=lambda: completion)
 
     def sent(self) -> str:
-        return "\n".join(m["content"] for c in self.calls for m in c["input"])
+        return "\n".join(m["content"] for c in self.calls for m in c["messages"])
 
 
 def ladder_on(monkeypatch, tmp_path, client, tiers="1", base=LEASH, logs=None):
@@ -250,9 +253,9 @@ def _branch_harness(monkeypatch, tmp_path, client):
 def test_branch_question_comes_from_the_model_with_its_tokens(monkeypatch, tmp_path):
     client = FakeClient()
     h = _branch_harness(monkeypatch, tmp_path, client)
-    assert [c["text_format"].__name__ for c in client.calls].count("AmbiguityOut") == 1
+    assert [c["response_format"].__name__ for c in client.calls].count("AmbiguityOut") == 1
     assert h.marble._branches[0].question == "Which label do new bugs get?"
-    sent = json.loads(next(c for c in client.calls if c["text_format"] is A.AmbiguityOut)["input"][1]["content"])
+    sent = json.loads(next(c for c in client.calls if c["response_format"] is A.AmbiguityOut)["messages"][1]["content"])
     assert set(sent) == {"trigger", "options"} and len(sent["options"]) == 2
     h.pause_after_event()
     assert h.kind == "ask" and h.window.state["title"] == "Which label do new bugs get?"
@@ -290,7 +293,7 @@ def test_nothing_planted_reaches_leash(monkeypatch, tmp_path):
             return set(o) | {k for v in o.values() for k in keys(v)}
         return {k for v in o for k in keys(v)} if isinstance(o, list) else set()
 
-    user = json.loads(client.calls[0]["input"][1]["content"])
+    user = json.loads(client.calls[0]["messages"][1]["content"])
     assert keys(user) <= A.ALLOWED_KEYS
 
 
@@ -327,6 +330,86 @@ def test_prompt_size_bounds():
     many = [Target(role="button", name=f"Button number {i}") for i in range(100)]
     assert _size(A.plan_pick_candidate(Target(role="button", name="Save"), many)) <= PROMPT_MAX["pick_candidate"]
     assert _size(A.plan_next_step(many, eps[0].events)) <= PROMPT_MAX["next_step"]
+
+
+# --- Leash routes Chat Completions only (/home/user/leash/local/README.md, "What Leash changes") ----------------------
+LEASH_HEADERS = {"x-leash-model": "gpt-5.4-mini", "x-leash-reason": "simple request", "x-leash-saved-usd": "0.000412"}
+
+
+def test_requests_go_to_chat_completions_with_model_auto(monkeypatch, tmp_path):
+    monkeypatch.setenv("MARBLE_LLM_MODEL", "auto")
+    client = FakeClient()
+    ladder_on(monkeypatch, tmp_path, client)
+    harness(tmp_path)
+    (call,) = client.calls
+    assert call["model"] == "auto"
+    assert [m["role"] for m in call["messages"]] == ["system", "user"]
+    json.loads(call["messages"][1]["content"])  # the user message is the sanitised JSON
+    assert call["response_format"] is A.DescribeOut and call["max_tokens"] == A.MAX_OUTPUT_TOKENS
+    assert call["store"] is False
+    assert not {"input", "text_format", "max_output_tokens", "temperature"} & set(call)
+
+
+def test_leash_headers_name_the_model_reason_and_saving(monkeypatch, tmp_path):
+    client = FakeClient(headers=LEASH_HEADERS, model="gpt-5.4-mini-2026-03-05")
+    assist = ladder_on(monkeypatch, tmp_path, client)
+    h = harness(tmp_path)
+    h.pause_after_event()
+    assert h.window.state["tokens"] == "Leash · model: gpt-5.4-mini (simple request) · 1,100 tokens · saved $0.0004"
+    _, usage = A.LLMAssist(client=FakeClient(headers=LEASH_HEADERS), cache_dir=tmp_path / "c2").run_metered(
+        A.plan_describe_routine(routine()))
+    assert (usage.model, usage.reason, usage.saved_usd) == ("gpt-5.4-mini", "simple request", pytest.approx(0.000412))
+    assert assist.spent_tokens() == 1100
+
+
+def test_missing_leash_headers_fall_back_to_response_model_and_never_invent_a_saving(monkeypatch, tmp_path):
+    client = FakeClient(model="gpt-4.1-nano-2025-04-14")  # e.g. a gateway that sent no x-leash-* headers
+    ladder_on(monkeypatch, tmp_path, client)
+    h = harness(tmp_path)
+    h.pause_after_event()
+    line = h.window.state["tokens"]
+    assert line == "Leash · model: gpt-4.1-nano-2025-04-14 · 1,100 tokens"
+    assert "saved" not in line and "(" not in line
+
+
+@pytest.mark.parametrize("headers,want", [
+    ({}, ("", "", None)),
+    ({"x-leash-model": " gpt-5.4 ", "x-leash-reason": "fallback to large model: empty answer",
+      "x-leash-saved-usd": "-0.001200"}, ("gpt-5.4", "fallback to large model: empty answer", -0.0012)),
+    ({"x-leash-model": "gpt-5.4-mini", "x-leash-saved-usd": "not a number"}, ("gpt-5.4-mini", "", None)),
+])
+def test_leash_header_parsing(headers, want):
+    assert A.leash_headers(headers) == want
+    assert A.leash_headers(None) == ("", "", None)
+
+
+def test_saving_shows_only_when_leash_sent_it():
+    assert L.label(A.Usage(1100, "gpt-5.4")) == "Leash · model: gpt-5.4 · 1,100 tokens"
+    assert L.label(A.Usage(1100, "gpt-5.4", reason="long message", saved_usd=0.0)) == \
+        "Leash · model: gpt-5.4 (long message) · 1,100 tokens · saved $0.0000"
+    assert L.label(A.Usage(1100, "gpt-5.4", saved_usd=-0.0012)).endswith("· saved -$0.0012")
+    total = A.Usage(1100, "gpt-5.4-mini", saved_usd=0.0004) + A.Usage(900, "gpt-5.4", reason="long message")
+    assert (total.tokens, total.model, total.reason, total.saved_usd) == (2000, "gpt-5.4", "long message", 0.0004)
+
+
+def test_chat_messages_sent_stay_within_the_prompt_size_bounds(monkeypatch, tmp_path):
+    """The bounds above, measured on what actually goes to Leash's /chat/completions (system + user content)."""
+    client = FakeClient({"MessageOut": A.MessageOut(title="x", description="", priority="", label=""),
+                         "PickOut": A.PickOut(index=0), "NextOut": A.NextOut(index=0, question="Click it?")})
+    a = A.LLMAssist(client=client, cache_dir=tmp_path / "c")
+    r = routine()
+    many = [Target(role="button", name=f"Button number {i}") for i in range(100)]
+    opts = [[Step(kind="click", target=Target(role="option", name=f"Label {i}"))] for i in range(6)]
+    a.describe_routine(r)
+    a.explain_branch(r.trigger, opts)
+    a.extract_message("x " * 2000)
+    a.pick_candidate(Target(role="button", name="Save"), many)
+    a.next_step(many, [])
+    sizes = [sum(len(m["content"]) for m in c["messages"]) for c in client.calls]
+    assert len(sizes) == 5
+    for size, helper in zip(sizes, ["describe_routine", "explain_branch", "extract_message", "pick_candidate",
+                                    "next_step"]):
+        assert size <= PROMPT_MAX[helper], helper
 
 
 def test_describe_is_one_call_not_two():
@@ -472,7 +555,7 @@ def test_linear_demo_rehearsal_with_the_ladder_on(monkeypatch, tmp_path):
         raise
     bad = [(c, d) for c, ok, d in checks if not ok]
     assert not bad, bad
-    assert [c["text_format"].__name__ for c in client.calls].count("MessageOut") == 0  # the demo message is clean
+    assert [c["response_format"].__name__ for c in client.calls].count("MessageOut") == 0  # the demo message is clean
 
 
 # --- tier 1c: locate repair (real headless Chrome) -------------------------------------------------------------------
@@ -519,7 +602,7 @@ def test_locate_repair_picks_exactly_one_and_still_verifies(monkeypatch, tmp_pat
         return await page.inner_text("body")
 
     assert "Saved" in _chrome_page(html)(body)
-    sent = json.loads(client.calls[0]["input"][1]["content"])
+    sent = json.loads(client.calls[0]["messages"][1]["content"])
     assert sent == {"target": {"role": "button", "name": "Save"},
                     "candidates": [{"role": "button", "name": "Cancel"}, {"role": "button", "name": "Save changes"}]}
     assert assist.spent_tokens() == 1100
@@ -634,7 +717,7 @@ def test_option_l_llm_proposal_is_a_pull_request_that_waits_for_merge(monkeypatc
     client = FakeClient({"NextOut": A.NextOut(index=1, question="Want me to open Labels?")})
     h = _force_harness(monkeypatch, tmp_path, client,
                        [Target(role="link", name="Inbox"), Target(role="button", name="Labels")])
-    assert [c["text_format"].__name__ for c in client.calls] == ["NextOut"]
+    assert [c["response_format"].__name__ for c in client.calls] == ["NextOut"]
     st = h.window.state
     assert st["kind"] == "offer" and st["accept"] == "Merge" and st["diff"] == [{"field": "click", "after": "Labels"}]
     assert st["tokens"] == f"Leash · model: {ANSWERED} · 1,100 tokens" and h.performed == []

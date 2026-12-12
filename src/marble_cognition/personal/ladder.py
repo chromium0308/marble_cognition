@@ -68,16 +68,27 @@ def leash_problem(env: Any = None) -> str:
     return ""
 
 
+def _usd(v: float) -> str:
+    sign, v = ("-", -v) if v < 0 else ("", v)
+    return f"{sign}${v:.4f}" if v >= 0.00005 or v == 0 else f"{sign}${v:.6f}"
+
+
 def label(usage: Any) -> str:
     """What the window says a step cost, read from the response (never made up):
-    learned (nothing asked) -> "0 tokens"; a call -> "Leash · model: <response.model> · 1,100 tokens";
+    learned (nothing asked) -> "0 tokens";
+    a call -> "Leash · model: gpt-5.4-mini (simple request) · 1,100 tokens · saved $0.0004", where the model is Leash's
+    ``x-leash-model`` header (else ``response.model``), the reason ``x-leash-reason`` and the saving
+    ``x-leash-saved-usd``; the reason and the saving appear only when Leash sent them;
     a cache hit -> "Leash · model: <model> · 0 tokens · cached"."""
     if usage is None or not getattr(usage, "tokens", 0) and not getattr(usage, "cached", False):
         return LEARNED
     model = str(getattr(usage, "model", "") or "unknown")
     if usage.cached and not usage.tokens:
         return f"Leash · model: {model} · 0 tokens · cached"
-    return f"Leash · model: {model} · {usage.tokens:,} tokens"
+    reason = str(getattr(usage, "reason", "") or "").strip()
+    saved = getattr(usage, "saved_usd", None)
+    line = f"Leash · model: {model}{f' ({reason})' if reason else ''} · {usage.tokens:,} tokens"
+    return line + (f" · saved {_usd(saved)}" if isinstance(saved, (int, float)) else "")
 
 
 class Ladder:

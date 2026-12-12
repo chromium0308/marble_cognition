@@ -22,21 +22,26 @@ def clean_env(monkeypatch, tmp_path):
 
 
 class FakeClient:
-    """Same ``responses.parse`` shape as the SDK. ``outputs`` are popped per call; an Exception instance is raised."""
+    """Same ``chat.completions.with_raw_response.parse`` shape as the SDK. ``outputs`` are popped per call; an Exception
+    instance is raised. ``headers`` are the raw HTTP headers (Leash's ``x-leash-*``); ``model`` is ``response.model``."""
 
-    def __init__(self, outputs, usage=(1000, 100)):
+    def __init__(self, outputs, usage=(1000, 100), headers=None, model=None):
         self.outputs = list(outputs)
         self.calls: list[dict] = []
         self.usage = usage
-        self.responses = SimpleNamespace(parse=self._parse)
+        self.headers = dict(headers or {})
+        self.model = model
+        self.chat = SimpleNamespace(completions=SimpleNamespace(with_raw_response=SimpleNamespace(parse=self._parse)))
 
     def _parse(self, **kw):
         self.calls.append(kw)
         out = self.outputs.pop(0) if len(self.outputs) > 1 else self.outputs[0]
         if isinstance(out, Exception):
             raise out
-        usage = SimpleNamespace(input_tokens=self.usage[0], output_tokens=self.usage[1]) if self.usage else None
-        return SimpleNamespace(output_parsed=out, usage=usage)
+        usage = SimpleNamespace(prompt_tokens=self.usage[0], completion_tokens=self.usage[1]) if self.usage else None
+        completion = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(parsed=out, refusal=None))],
+                                     model=self.model, usage=usage)
+        return SimpleNamespace(headers=self.headers, parse=lambda: completion)
 
 
 def name_out(title="Label new GitHub issues 'triage' after you open them", question="Want me to label it 'triage'?"):
@@ -76,7 +81,7 @@ def test_name_routine_returns_title_and_question(tmp_path):
     c = FakeClient([name_out()])
     assert assist(c, tmp_path).name_routine(routine()) == ("Label new GitHub issues 'triage' after you open them", "Want me to label it 'triage'?")
     assert c.calls[0]["model"] == "gpt-4.1-mini"
-    assert c.calls[0]["text_format"] is A.NameOut
+    assert c.calls[0]["response_format"] is A.NameOut
 
 
 def test_explain_ambiguity_and_classify(tmp_path):
@@ -247,7 +252,7 @@ def test_max_calls_per_process(tmp_path):
 # ------------------------------------------------------------------------------------------------ privacy
 
 def _all_payload(c: FakeClient) -> str:
-    return json.dumps([kw["input"] for kw in c.calls], ensure_ascii=False)
+    return json.dumps([kw["messages"] for kw in c.calls], ensure_ascii=False)
 
 
 def test_planted_values_never_leave_the_machine(tmp_path):
@@ -296,7 +301,7 @@ def test_only_permitted_fields_reach_leash(tmp_path):
     a.classify_risky(r.steps[0], r)
     assert len(c.calls) == 3
     for kw in c.calls:
-        user = json.loads(kw["input"][1]["content"])
+        user = json.loads(kw["messages"][1]["content"])
         assert _keys(user) <= A.ALLOWED_KEYS, _keys(user) - A.ALLOWED_KEYS
     blob = _all_payload(c)
     for leak in ("payroll", "private-co", "github.com", "/acme/", "/runs/", "/approve/", "New issue", "http", ".pdf"):
@@ -326,6 +331,6 @@ def test_no_temperature_is_sent(tmp_path):
 def test_voice_rules_are_in_the_prompt(tmp_path):
     c = FakeClient([name_out()])
     assist(c, tmp_path).name_routine(routine())
-    system = c.calls[0]["input"][0]["content"]
+    system = c.calls[0]["messages"][0]["content"]
     assert "first person" in system and "question mark" in system
     assert "Marble Glass README" in open(A.__file__, encoding="utf-8").read()
