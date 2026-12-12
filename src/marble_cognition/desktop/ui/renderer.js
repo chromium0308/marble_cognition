@@ -239,6 +239,7 @@
 
     teach(s) {
       const discard = simple("teach_discard");
+      const cancel = () => { setLocal(null); flush(); };  // Esc / Cancel leaves the rewording, not the rule
       const parts = [head("", s.caption, s.case, discard), p("title", s.title)];
       if (s.stage === "why") {
         const input = field(s.placeholder, "", () => learn());
@@ -260,13 +261,13 @@
             send({ kind: "teach_edit", text });
           };
           parts.push(input, actions(button("Relearn", { primary: true, act: relearn }),
-            button("Cancel", { cls: "ghost", act: () => setLocal(null) })));
+            button("Cancel", { cls: "ghost", act: cancel })));
         } else {
           parts.push(actions(button("Use this rule", { primary: true, key: "Tab", act: simple("teach_keep") }),
             button("Not quite", { cls: "ghost", act: () => setLocal("edit") }), grow(), tag(s.tag, "caution")));
         }
       }
-      return { dismiss: discard, node: win("md", ...parts) };
+      return { dismiss: s.stage === "learned" && local === "edit" ? cancel : discard, node: win("md", ...parts) };
     },
 
     finish_for_you(s) {
@@ -356,10 +357,10 @@
 
   // What would look different: the ring's remaining time alone must not repaint (it would restart the animation).
   const keyOf = (s) => JSON.stringify({ ...s, remaining_ms: undefined });
-  const identity = (s) => [s.kind, s.case || "", s.stage || "", s.variant || ""].join("|");
+  const identity = (s) => [s.kind, s.case || "", s.stage || "", s.variant || "", s.kind === "hint" ? s.text : ""].join("|");
   const typing = () => {
     const input = stage.querySelector("input");
-    return !!input && (document.activeElement === input || input.value !== "") && local !== "edit";
+    return !!input && (document.activeElement === input || input.value !== "");
   };
 
   function apply(next) {
@@ -390,7 +391,7 @@
     } else if (e.key === "Escape") {
       e.preventDefault();
       const input = stage.querySelector("input");
-      if (inField && input.value) { input.value = ""; input.blur(); }
+      if (inField && input.value && local !== "edit") { input.value = ""; input.blur(); }
       else if (current.dismiss) current.dismiss();
     } else if (e.key === "?" && !inField) {
       e.preventDefault();
@@ -406,7 +407,7 @@
 
   window.marble = {
     render(next) {
-      if (typing() && identity(next) !== identity(state)) { pending = next; return; }
+      if (typing()) { pending = next; return; }  // never repaint under the person's words
       pending = null;
       apply(next);
     },

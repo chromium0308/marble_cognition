@@ -18,4 +18,5 @@
 2026-12-12 15:00 UTC | claude integrator | recording candidate: L3 + int-profiles + L9 round 2 + L6 + E4 (no L10, no L11, per Omen 11:09 UTC); 646 tests pass (chunked), smoke 4/4; do not merge without Chromium's decision | claude/recording-candidate | DONE (awaiting backtest)
 2026-12-12 13:23 UTC | claude builder SHA-5 | SHA-5: route every OpenAI client through the Leash gateway (llm.py helper, OPENAI_BASE_URL, MARBLE_LLM_MODEL) | claude/sha-5-leash | CLAIMED
 2026-12-12 13:30 UTC | claude builder SHA-5 | SHA-5: Leash routing; 699 tests pass | claude/sha-5-leash | DONE (PR open, awaiting review)
-2026-12-12 14:15 UTC | claude builder (SHA-16) | SHA-16 Marble Glass desktop window (src/marble_cognition/desktop/, marble-glass, OverlaySink seam) | sha-16-marble-glass | CLAIMED
+2026-12-12 14:06 UTC | claude builder (SHA-16) | SHA-16 Marble Glass desktop window (src/marble_cognition/desktop/, marble-glass, OverlaySink seam) | sha-16-marble-glass | CLAIMED
+2026-12-12 14:23 UTC | claude builder (SHA-16) | SHA-16 Marble Glass desktop window | sha-16-marble-glass | DONE PR #76

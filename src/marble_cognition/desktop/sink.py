@@ -90,8 +90,11 @@ class DesktopOverlay:
         kind = msg.get("kind") if isinstance(msg, dict) else None
         if kind == "focus" and not msg.get("focused", True) and self.window.focused():
             return  # the desk lost focus to Marble's own window: that is not walking away
-        if kind in ("accept", "dismiss") and self._welcome is not None:
-            return self.on_action({"kind": "keep_all"})  # Tab / Esc answer the window that is showing
+        if self._shown is not None and self._shown.get("kind") == "welcome_back":
+            if kind in ("accept", "dismiss"):
+                return self.on_action({"kind": "keep_all"})  # Tab / Esc answer the window that is showing
+            if kind == "event" and (msg.get("event") or {}).get("type") in ("click", "type"):
+                self._welcome = None  # they are working again: it folds away, nothing is lost
         if kind == "why":
             self._local.append({"kind": "desk_why"})
         self.rt.inbox.append(msg)

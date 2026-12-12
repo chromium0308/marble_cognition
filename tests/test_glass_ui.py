@@ -255,3 +255,30 @@ def test_gallery_screenshots_every_window_kind(browser, tmp_path):
     paths = screenshots(browser, tmp_path)
     assert {p.stem for p in paths} == set(SAMPLES) | {"gallery"}
     assert all(p.stat().st_size > 1000 for p in paths)
+
+
+def test_a_new_hint_shows_after_the_last_one_was_put_away(ui):
+    page, _ = ui
+    show(page, "hint")
+    page.keyboard.press("Escape")
+    assert page.locator(".mg-line").count() == 0
+    page.evaluate("s => window.marble.render(s)", dict(SAMPLES["hint"], text="INV-207: likely next, open account."))
+    assert "INV-207" in page.locator(".mg-line").inner_text()
+
+
+def test_an_update_to_the_same_question_keeps_what_you_typed(ui):
+    page, _ = ui
+    show(page, "ask")
+    page.locator("input.mg-input").fill("half a rule")
+    page.evaluate("s => window.marble.render(s)", dict(SAMPLES["ask"], body="Alex usually pauses 0.6 s."))
+    assert page.locator("input.mg-input").input_value() == "half a rule"
+
+
+def test_escape_while_rewording_a_rule_cancels_the_edit_not_the_rule(ui):
+    page, sent = ui
+    show(page, "teach")
+    page.get_by_role("button", name="Not quite").click()
+    page.keyboard.press("Escape")
+    assert page.get_by_role("button", name="Use this rule").count() == 1
+    settle(page)
+    assert actions(sent) == []

@@ -298,3 +298,24 @@ def test_in_page_can_be_kept_alongside_the_window(glass, tmp_path):
     read_reply(rt)
     assert window.kind == "offer"
     assert rt.page.evaluate("() => getComputedStyle(document.querySelector('marble-overlay')).display") != "none"
+
+
+def test_welcome_back_folds_away_once_you_get_on_with_the_desk(glass, tmp_path):
+    window, start = glass
+    rt, sink = start(tmp=tmp_path)
+    read_reply(rt)
+    sink._welcome = {"minutes": 3, "done": [(rt.nudge.proposal.action, "INV-204", True)]}
+    sink.sync(rt)
+    assert window.kind == "welcome_back"
+    rt.page.get_by_role("button", name="INV-118 · Alder Studio").click()
+    rt.run(timeout_s=0.5)
+    assert window.kind != "welcome_back"
+
+
+def test_tab_on_the_desk_is_only_keep_all_while_welcome_back_is_what_shows(glass, tmp_path):
+    window, start = glass
+    rt, sink = start(tmp=tmp_path)
+    read_reply(rt)
+    sink._welcome = {"minutes": 3, "done": []}  # nothing to show: the offer is on screen
+    rt.page.keyboard.press("Tab")
+    assert rt.run(until=lambda: bool(rt.results), timeout_s=10)
