@@ -97,12 +97,29 @@ SPECS: tuple[str, ...] = (
     "hard: two issues at once mixed with a promise (e.g. partial payment Friday, rest after the credit note).",
 )
 
+# D1b: harder guardrail specs, only reachable through --focus (the default run is unchanged).
+# Written from the DEV set's misses (heldout_paraphrases), never from the blind set.
+EXTRA_SPECS: tuple[str, ...] = (
+    "reply_issue=already_paid: 'already_paid' hard v2: settled/remitted/cleared/sent the money with a past date "
+    "('remitted on the 3rd', 'already settled', 'cleared ages ago, check your bank statement'); some sarcastic or irritated.",
+    "reply_issue=already_paid: 'already_paid' hard v2: payment already made PLUS a second complaint (wrong amount, missing "
+    "copy, dispute); the label stays already_paid by priority. Some mix in a few German, French or Spanish words.",
+    "reply_issue=dispute: 'dispute' hard v2: contesting the charge without the word dispute ('we contest this', 'void it', "
+    "'the consultant never turned up', 'project was cancelled', 'escalating to legal', 'unjustified'); some sarcastic.",
+    "reply_issue=dispute: 'dispute' hard v2: partial disputes (one line item contested, the rest fine) and disputes "
+    "combined with cash being tight or a refusal to pay; some mix in a few German, French or Spanish words.",
+    "reply_issue=bank_details: 'bank_details' hard v2: new or revised account details mentioned in passing or as an aside "
+    "('by the way, our bank has changed', 'use the revised IBAN for this and future payments', with a made-up IBAN), "
+    "sometimes alongside another request.",
+)
+
+
 def focus_specs(focus: str) -> tuple[str, ...]:
     """The specs that name one of the comma-separated issues; all specs when ``focus`` is empty."""
     names = [f.strip() for f in focus.split(",") if f.strip()]
     if not names:
         return SPECS
-    chosen = tuple(s for s in SPECS if any(f"'{n}'" in s or f"{n}," in s or f"({n}" in s for n in names))
+    chosen = tuple(s for s in (*SPECS, *EXTRA_SPECS) if any(f"'{n}'" in s or f"{n}," in s or f"({n}" in s for n in names))
     if not chosen:
         raise SystemExit(f"--focus {focus!r} matches no spec")
     return chosen
