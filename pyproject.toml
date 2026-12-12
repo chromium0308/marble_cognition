@@ -7,11 +7,12 @@ dependencies = ["playwright==1.59.0", "pydantic>=2", "scikit-learn", "joblib"]
 
 [project.optional-dependencies]
 llm = ["openai>=2.0"]
-desktop = ["openai-agents==0.27.0"]
+desktop = ["openai-agents==0.27.0", "pywebview==6.2.1", "pystray==0.19.5", "pillow>=10"]
 
 [project.scripts]
 marble-demo = "marble_cognition.browser.app:main"
 marble-eval = "marble_cognition.evals:main"
+marble-glass = "marble_cognition.desktop.app:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "hypothesis"]
