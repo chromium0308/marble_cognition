@@ -1,27 +1,39 @@
 # Lychee: overnight state
-updated: 2026-12-12 03:15 UTC   by: lychee orchestrator (Claude, for Daksh24v)
+updated: 2026-12-12 06:45 UTC   by: lychee orchestrator (Claude, for Daksh24v)
 
 Goal: Slack bug report → Jira ticket, learned live from ONE demonstration (Notice / Recall / Ask / Finish), plus a macOS
 menu-bar on/off toggle. Contract: [`docs/lychee/CONTRACT.md`](docs/lychee/CONTRACT.md). Base branch `lychee`; lane PRs
 are drafts into `lychee`; nothing goes into `main` except one final draft PR for review.
 
 ## Lanes
-| Lane | Branch | Status | PR | Tests | Review |
-|---|---|---|---|---|---|
-| L1 desks | `lychee-desks` | **MERGED into lychee** | #27 | 198 passed (merged with base) | Omen: RC → fixed → APPROVED |
-| L2 recorder | `lychee-recorder` | fix round 3 running (Chromium N1 blocker: stuck at `created`) | #29 | round 2: 200 passed; with #31: 234 + smoke 11/11 | Omen: fixed round 1; Chromium: RC ×2 |
-| L3 matcher | `lychee-matcher` → fix PR `lychee-matcher-fix` | #28 MERGED (Omen approve); Chromium RC → fix PR #33 open | #28, #33 | #33: 213 passed; needs runtime integration (labels now ask) | Omen: APPROVED #28; Chromium: RC #28, #33 pending |
-| L4 wiring | `lychee-wiring` | fix round running (Chromium B1–B3, S1–S5; Omen: separate Slack-reply confirm; SIGTERM race; #33 integration) | #31 | 229 passed, smoke 11/11 (before fixes) | Omen: tested OK + acceptance gap; Chromium: RC |
-| L5 menu bar | `lychee-menubar` | **MERGED into lychee** | #30 | swift test 13/13; selftests PASS | Chromium: APPROVED ×2 (static); Omen: blocker was no native run → run on this Mac |
-| L6 runbook | `lychee-runbook` (stacked on L4) | DRAFT PR; check requested | #32 | 229 passed; 11 screenshots | asked Omen |
+| Lane | Branch | Status | PR | Review |
+|---|---|---|---|---|
+| L1 desks | `lychee-desks` | **MERGED** | #27 | Omen: RC → fixed → APPROVED |
+| L2 recorder | `lychee-recorder` | **MERGED** (via #31) | #29 | Omen: APPROVED round 2; Chromium: RC ×2, approved pre-round-3; fresh Claude reviewer: RC round 3 → RC round 4 → **APPROVED round 5 (06af046)** |
+| L3 matcher | `lychee-matcher`, `lychee-matcher-fix` | **MERGED** (#28; #33 via #31) | #28, #33 | Omen: APPROVED #28, tested #33; Chromium: RC #28; fresh Claude reviewer: **APPROVED #33** |
+| L4 wiring | `lychee-wiring` | **MERGED** | #31 | Chromium: RC → **APPROVED ce61317**; Omen: smoke 12/12 |
+| L5 menu bar | `lychee-menubar`, `lychee-menubar-2` | **MERGED** | #30, #34 | Chromium: APPROVED #30 ×2; Omen: APPROVED #34 |
+| L6 runbook | `lychee-runbook` | **MERGED** | #32 | Omen: APPROVED 48665ae |
+| polish | `lychee-polish` | **MERGED** | #35 | Omen: Windows acceptance passed; fresh Claude reviewer: RC (double-accept, S-2) → **APPROVED 0e1c0cb** |
 
-## Baseline
-- `lychee` = main @ c8359a1: `uv run pytest -q` → 175 passed.
+## Verified on `lychee` @ c6c4691 (06:40 UTC, macOS)
+- `uv run pytest -q` → 318 passed.
+- `uv run lychee --smoke` → 13/13 steps, 47.6 s.
+- `swift test` (macos/LycheeMenuBar) → 22 tests, 0 failures.
+- Menu bar `--selftest-start-stop` against the real `uv run lychee --headless` → PASS, graceful stop 0.05 s, status `running=false`, no leftover process.
+
+## Open follow-ups (not blocking)
+- Overlay: no `e.repeat` guard, so a held Tab could auto-repeat into the reply card (the card is painted, but the accept wasn't chosen).
+- Recorder: `duration_ms` uses a stale `last_open` after a detour; a retake after the 10-minute timeout with no reopen is ignored.
+- Executor: a silent Cancel failure in `_abandon_form`; Labels are not read back.
+- Not tested: the headed side-by-side windows, the SwiftUI menu UI states in a real GUI session, and Windows liveness (tested only by Omen, on af07c4a).
 
 ## Blockers
-- none external. Open review blockers: #31 B1–B3, #29 N1 (fix rounds running).
+- none.
 
 ## Log (newest first)
+- 06:40 UTC: #35 merged after an independent re-review. `lychee` verified (318 passed, smoke 13/13, swift 22/22, menu-bar selftest PASS).
+- 06:05 UTC: #31 merged (carries #29 and #33), then #32. Chromium did not reply within 2 h on #29 round 3, #33 or #35, so fresh Claude reviewer subagents reviewed them per the hand-off rule (noted on each PR). The #29 reviews found two more retake bugs; fixed in rounds 4–5.
 - 03:15 UTC: #27 and #30 merged into lychee after independent approval. Chromium RC on #31 (keys in auto-focused fields, orphan on partial failure, drafts overwritten) and #29 round 2 (N1). Fixers running. Matcher fix PR #33 makes labels an Ask after one run (adds a second question in the live story).
 - 03:00 UTC: L4 #31 open; combined tree 229 tests, smoke 11/11. Menu bar starts/stops the real runtime (selftest PASS). #28 merged into lychee after Omen's approval. Fixers addressed Omen on #27/#29. L6 runbook started.
 - 02:45 UTC: L1/L2/L3/L5 draft PRs #27/#29/#28/#30 open; test + review requested on issue #1. L4 wiring started on `lychee-wiring` (stacked on L1–L3). Tracking-rows PR into main: #26.

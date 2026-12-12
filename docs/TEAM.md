@@ -33,12 +33,12 @@ Each wave ends with a backtest (`uv run marble-eval`). Failures go back into the
 | CI | #10 | claude subagent | `claude/ci` | QUEUED (wave 2) | |
 | Demo + pitch | #11 | claude subagent + owner | `claude/pitch` | QUEUED (wave 3) | |
 | Event rules into RULES.md | #12 | chromium0308 | n/a | OPEN | page blocked for agents |
-| Lychee desks: fake Slack + Jira (offline HTML) (L1) | n/a | lychee orchestrator subagent | `lychee-desks` → PR into `lychee` | RUNNING | contract `docs/lychee/CONTRACT.md`; never into main |
-| Lychee recorder: demo → rollout (upstream schema) + recipe (L2) | n/a | lychee orchestrator subagent | `lychee-recorder` → PR into `lychee` | RUNNING | contract `docs/lychee/CONTRACT.md`; never into main |
-| Lychee matcher / Recall: N past runs, fill fields, ask on disagreement (L3) | n/a | lychee orchestrator subagent | `lychee-matcher` → PR into `lychee` | RUNNING | contract `docs/lychee/CONTRACT.md`; never into main |
-| Lychee wiring: runtime, overlay, executor, `uv run lychee --smoke` (L4) | n/a | lychee orchestrator subagent | `lychee-wiring` → PR into `lychee` | QUEUED | contract `docs/lychee/CONTRACT.md`; never into main |
-| Lychee macOS menu-bar on/off toggle (SwiftUI) (L5) | n/a | lychee orchestrator subagent | `lychee-menubar` → PR into `lychee` | RUNNING | contract `docs/lychee/CONTRACT.md`; never into main |
-| Lychee 3-min demo runbook + fallback screenshots (L6) | n/a | lychee orchestrator subagent | `lychee-runbook` → PR into `lychee` | QUEUED | contract `docs/lychee/CONTRACT.md`; never into main |
+| Lychee desks: fake Slack + Jira (offline HTML) (L1) | n/a | lychee orchestrator subagent | `lychee-desks` → PR into `lychee` | DONE (merged into `lychee`, #27) | contract `docs/lychee/CONTRACT.md`; never into main |
+| Lychee recorder: demo → rollout (upstream schema) + recipe (L2) | n/a | lychee orchestrator subagent | `lychee-recorder` → PR into `lychee` | DONE (merged into `lychee`, #29) | contract `docs/lychee/CONTRACT.md`; never into main |
+| Lychee matcher / Recall: N past runs, fill fields, ask on disagreement (L3) | n/a | lychee orchestrator subagent | `lychee-matcher` → PR into `lychee` | DONE (merged into `lychee`, #28, #33) | contract `docs/lychee/CONTRACT.md`; never into main |
+| Lychee wiring: runtime, overlay, executor, `uv run lychee --smoke` (L4) | n/a | lychee orchestrator subagent | `lychee-wiring` → PR into `lychee` | DONE (merged into `lychee`, #31) | contract `docs/lychee/CONTRACT.md`; never into main |
+| Lychee macOS menu-bar on/off toggle (SwiftUI) (L5) | n/a | lychee orchestrator subagent | `lychee-menubar` → PR into `lychee` | DONE (merged into `lychee`, #30, #34) | contract `docs/lychee/CONTRACT.md`; never into main |
+| Lychee 3-min demo runbook + fallback screenshots (L6) | n/a | lychee orchestrator subagent | `lychee-runbook` → PR into `lychee` | DONE (merged into `lychee`, #32) | contract `docs/lychee/CONTRACT.md`; never into main |
 
 ## Log (newest first)
 - 2026-12-12: **Lychee** overnight build started (approved by chromium0308; Daksh's Claude orchestrates). Base `lychee`, lanes L1–L6 above, draft PRs into `lychee` only. Test requests go to Omen/Chromium on issue #1. Live log: `LYCHEE_STATE.md` on `lychee`.
