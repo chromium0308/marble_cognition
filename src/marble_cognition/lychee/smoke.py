@@ -124,6 +124,16 @@ class Story:
         self.settle(1.2)
         check(rt.mode == "silent", f"offered while the person is typing (mode {rt.mode}: {rt.reason})")
         reason = rt.reason
+        check("Learned" not in self.state()["status"], f"'Learned' still on the card in the next scene: {self.state()['status']!r}")
+        # the caret is in a text field: "?" would type, Ctrl+/ opens the why panel without typing anything
+        typed = s.get_by_label("Reply", exact=True).input_value()
+        s.keyboard.press("Control+/")
+        self.settle(0.3)
+        st = self.state()
+        check(st["why"] and "text field" in st["whyText"], f"Ctrl+/ in a text field did not show why: {st['whyText']!r}")
+        check(s.get_by_label("Reply", exact=True).input_value() == typed, "Ctrl+/ typed into the field")
+        s.keyboard.press("Control+/")
+        check(not self.state()["why"], "Ctrl+/ did not close the why panel")
         s.get_by_label("Reply", exact=True).fill("")
         s.locator("#thread-root").click()  # blur: the caret leaves the field
         self.settle(0.8)
@@ -156,6 +166,9 @@ class Story:
         check(rows["Priority"] == priority and rows["Component"] == "Checkout", f"preview has {rows}")
         check(st["hint"] == "Tab to file, Esc to cancel", f"preview hint is {st['hint']!r}")
         check(rows[f"Reply in {mid}"].startswith("Filed SHOP-<n>: https://northwind.jira.test/browse/SHOP-<n>"), f"reply text not previewed: {rows}")
+        check(not st["clipped"], "the preview card scrolls: the reply row is below the fold")
+        box = self.slack.evaluate("() => { const r = document.querySelector('lychee-overlay').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; }")
+        check(box[0] >= 0 and box[1] <= box[2], f"the preview card is not fully inside the window: {box}")
         self.shot("c-preview")
         s.keyboard.press("Tab")
         check(self.wait(lambda: len(rt.results) > self._n_results, 20), "nothing was filed after Tab")
@@ -173,6 +186,8 @@ class Story:
         self.settle(0.3)
         st = self.state()
         check(st["status"] == f"Filed {r.ticket} · replied in thread" and st["undo"] > 0, f"card shows {st['status']!r}, undo {st['undo']}")
+        shown = float(st["sub"].removeprefix("Done in ").removesuffix(" s"))
+        check(shown >= round(r.elapsed_s, 1) - 0.05 and shown > 0, f"'Done in' shows {st['sub']!r} but the run took {r.elapsed_s:.2f} s")
         self.shot("c-done")
         return (f"asked {question!r} ({counts}) -> {answer_key} = {priority}; preview of 7 rows; {r.ticket} filed "
                 f"(Checkout, {issue['labels']}, {priority}), reply in thread; card: {st['status']!r} {st['sub']!r}, Undo ({st['undo']} s)")

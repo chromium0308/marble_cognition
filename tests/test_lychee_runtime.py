@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import time
 
 import pytest
 
@@ -197,3 +199,133 @@ def test_end_to_end_smoke_story(tmp_path, capfd):
     out = capfd.readouterr().out
     assert code == 0, out
     assert "FAIL" not in out
+
+
+# --- round 2: heartbeat, parent watch, learned line, accept-to-reply timing ----------------------------------------------
+def test_status_file_heartbeat_keeps_updated_fresh(rig, tmp_path):
+    rig.advance(3000)
+    f = tmp_path / "status.json"
+    first = f.stat().st_mtime_ns
+    rig.rt._status_at = time.monotonic()  # just written, nothing changed: no rewrite
+    rig.rt.write_status()
+    assert f.stat().st_mtime_ns == first
+    rig.rt._status_at = time.monotonic() - 2.0  # 2 s of nothing: rewritten anyway
+    rig.rt.write_status()
+    assert f.stat().st_mtime_ns > first
+    assert json.loads(f.read_text())["running"] is True and not list(tmp_path.glob("*.tmp"))
+
+
+def test_parent_pid_gone_stops_the_loop(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+
+    from marble_cognition.lychee import runtime
+
+    p = subprocess.Popen([sys.executable, "-c", "pass"])
+    p.wait()  # reaped: the pid no longer exists
+    r = Rig(tmp_path, [BUG])
+    r.rt.parent_pid = os.getpid()
+    assert not r.rt.parent_gone()
+    r.rt.parent_pid = p.pid
+    assert r.rt.parent_gone()
+    monkeypatch.setattr(runtime, "PARENT_CHECK_S", 0.0)
+    r.rt.run(timeout_s=5)
+    assert r.rt.stopped and "parent process" in r.rt.stop_reason
+
+
+def test_learned_line_clears_when_the_next_message_arrives(tmp_path):
+    r = Rig(tmp_path, [CHAT])
+    r.rt._flash("Learned: x", ms=4000, kind="learned")
+    r.advance(500)
+    assert r.slack.views[-1].get("status") == "Learned: x"
+    r.slack.data = {"messages": [CHAT, BUG], "open": None}
+    r.advance(300)
+    assert "status" not in r.slack.views[-1]
+
+
+def test_learned_line_expires_after_four_seconds(tmp_path):
+    from marble_cognition.lychee.runtime import LEARNED_MS
+
+    assert LEARNED_MS == 4000
+    r = Rig(tmp_path, [CHAT])
+    r.rt._flash("Learned: x", ms=LEARNED_MS, kind="learned")
+    r.advance(3500)
+    assert r.slack.views[-1].get("status") == "Learned: x"
+    r.advance(1000)
+    assert "status" not in r.slack.views[-1]
+
+
+def test_done_in_counts_from_the_accept_keypress(rig):
+    accept_all(rig)
+    rig.rt.handle({"kind": "accept", "t_ms": rig.t - 3000})  # Tab pressed 3 s ago (page clock)
+    assert rig.rt.results[-1].elapsed_s >= 3.0
+    assert rig.slack.views[-1]["sub"] == "Done in 3.0 s"
+
+
+def test_why_hint_names_the_key_that_works_in_a_text_field(rig):
+    rig.advance(3000)
+    assert "Ctrl+/" in rig.slack.views[-1]["hint"]
+
+
+# --- stopping: SIGTERM must be a clean exit 0 with running:false, every time ------------------------------------------------
+def _descendants(pid):
+    import subprocess
+
+    rows = subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout.split()
+    kids = {}
+    for a, b in zip(rows[::2], rows[1::2]):
+        kids.setdefault(int(b), []).append(int(a))
+    out, todo = [], [pid]
+    while todo:
+        for c in kids.get(todo.pop(), []):
+            out.append(c)
+            todo.append(c)
+    return out
+
+
+def _alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+@pytest.mark.parametrize("round_", range(10))
+def test_sigterm_is_a_clean_exit_with_running_false(tmp_path, round_):
+    import signal
+    import subprocess
+    import sys
+
+    status = tmp_path / "status.json"
+    p = subprocess.Popen([sys.executable, "-m", "marble_cognition.lychee.app", "--headless", "--status-file", str(status),
+                          "--out", str(tmp_path / "out")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and p.poll() is None:
+            try:
+                if json.loads(status.read_text()).get("running") is True:
+                    break
+            except (OSError, ValueError):
+                pass
+            time.sleep(0.1)
+        else:
+            out = p.communicate(timeout=5)[0] if p.poll() is not None else ""
+            if "Executable doesn't exist" in out:
+                pytest.skip("no browser")
+            pytest.fail(f"never reached running:true: {out[-400:]}")
+        time.sleep(0.1 * (round_ % 5))  # land the signal at different points of the loop
+        kids = _descendants(p.pid)
+        p.send_signal(signal.SIGTERM)
+        out = p.communicate(timeout=5)[0]
+        assert p.returncode == 0, out[-600:]
+        assert "reentrant" not in out and "Traceback" not in out, out[-600:]
+        assert json.loads(status.read_text())["running"] is False
+        time.sleep(0.5)
+        assert not [k for k in kids if _alive(k)], f"leftover browser processes: {[k for k in kids if _alive(k)]}"
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait()

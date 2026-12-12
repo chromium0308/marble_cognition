@@ -125,7 +125,7 @@
     if (key === "Tab") tabAt = Date.now();
     if (key === "Tab" && plain && !e.shiftKey && !editable && shown && (mode === "offer" || mode === "preview")) {
       e.preventDefault(); e.stopImmediatePropagation();
-      send({ kind: "accept" });
+      send({ kind: "accept", t_ms: Date.now() });
       return;
     }
     if (key === "Escape" && shown && (mode === "offer" || mode === "ask" || mode === "preview")) {
@@ -151,7 +151,9 @@
       pushAct(true);
       return;
     }
-    if (key === "?" && plain && !editable) {
+    // "?" works outside text fields; Ctrl+/ works everywhere, including inside a field (it types nothing there).
+    const whyKey = (key === "?" && plain && !editable) || (key === "/" && e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey);
+    if (whyKey) {
       e.preventDefault();
       why = !why;
       paint();
@@ -195,7 +197,7 @@
     .opts{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
     .opt{font-size:13px;border:1px solid #ecd3da;border-radius:8px;padding:3px 8px;background:#fff}
     kbd{font:600 12px ui-monospace,Menlo,monospace;background:#f6e4ea;border:1px solid #e3bfca;border-radius:4px;padding:0 5px;margin-right:4px}
-    dl{margin:8px 0 0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12.5px;max-height:190px;overflow:auto}
+    dl{margin:8px 0 0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12.5px;max-height:calc(100vh - 230px);overflow:auto}
     dt{color:#9a7f88;white-space:nowrap}
     dd{margin:0;word-break:break-word;white-space:pre-wrap}
     .status{margin-top:8px;font-size:13px;color:#2a1d22}
@@ -268,7 +270,7 @@
       return {
         app: APP, visible: visible(), mode: view.mode, chip: ui.chip ? ui.chip.textContent : "", sub: ui.sub ? ui.sub.textContent : "",
         options: (view.options || []).slice(), fields: (view.fields || []).slice(), status: view.status || "", undo: view.undo || 0,
-        why: why, whyText: ui.why ? ui.why.textContent : "", hint: view.hint || "", reason: view.reason || "",
+        why: why, clipped: !!ui.dl && !ui.dl.hidden && ui.dl.scrollHeight > ui.dl.clientHeight + 1, whyText: ui.why ? ui.why.textContent : "", hint: view.hint || "", reason: view.reason || "",
       };
     },
   };

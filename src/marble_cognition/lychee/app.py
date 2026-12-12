@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import signal
 import sys
 import time
@@ -24,7 +25,7 @@ from .runtime import OUT, SEEDS, VIEWPORT, LycheeRuntime
 HEADED_HINT = (
     "Lychee: Slack (left) and Jira (right) are open. Do the task once yourself: open a bug thread, copy the link, "
     "Create issue in Jira, fill it, Create, then reply in the thread with the key. Lychee learns it. Then click "
-    "'Deliver next message' and pause on the new bug: Tab accepts, Esc dismisses, ? says why, 1-9 answer, u undoes. "
+    "'Deliver next message' and pause on the new bug: Tab accepts, Esc dismisses, ? (or Ctrl+/ inside a text field) says why, 1-9 answer, u undoes. "
     "Close a window or press Ctrl+C to quit.")
 
 
@@ -111,6 +112,13 @@ def open_desks(browser, recipes, *, out_dir: Path, runs_dir: Path | None = None,
     return rt
 
 
+def _parent_pid() -> int | None:
+    try:
+        return int(os.environ.get("LYCHEE_PARENT_PID", "")) or None
+    except ValueError:
+        return None
+
+
 def run_live(args) -> int:
     out = args.out
     log = Logger(out / "lychee.log")
@@ -118,13 +126,16 @@ def run_live(args) -> int:
     recipes = load_recipes(args.fresh, runs_dir)
     status_file = args.status_file or out / "status.json"
     holder: dict[str, LycheeRuntime] = {}
+    flag: dict[str, int] = {}
+    parent_pid = _parent_pid()
 
     def _stop(signum, _frame):
-        log(f"[signal] {signal.Signals(signum).name}: shutting down")
-        if holder:
-            holder["rt"].stop()
-        else:
-            raise SystemExit(0)
+        # No I/O here: this runs between two bytecodes of the main thread, possibly inside its own print() (a
+        # reentrant stdout write raises). Only set flags; the loop notices, closes the browser and exits 0.
+        flag["signum"] = signum
+        rt = holder.get("rt")
+        if rt is not None:
+            rt.stop()
 
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
@@ -135,9 +146,17 @@ def run_live(args) -> int:
         try:
             rt = open_desks(browser, recipes, out_dir=out, runs_dir=runs_dir, status_file=status_file,
                             headless=args.headless, slow_ms=0 if args.headless else 250, log=log)
+            rt.parent_pid = parent_pid
             holder["rt"] = rt
-            log(HEADED_HINT)
+            if flag:
+                rt.stop()  # a signal arrived while the browser was starting
+            else:
+                log(HEADED_HINT)
             rt.run()
+            if flag:
+                log(f"[signal] {signal.Signals(flag['signum']).name}: shut down")
+            elif rt.stop_reason:
+                log(f"lychee: {rt.stop_reason}; shutting down")
             log(f"lychee: bye. accepts={rt.accepts} dismissals={rt.dismissals} filed={len(rt.results)}")
         finally:
             if rt is not None:

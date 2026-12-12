@@ -35,6 +35,9 @@ VIEWPORT = (1280, 800)
 TICK_MS = 250
 UNDO_MS = 5000
 STATUS_MS = 6000
+LEARNED_MS = 4000  # the "Learned" line is for the scene it happened in, not the next one
+HEARTBEAT_S = 1.5  # status.json is rewritten at least this often (menu bar: > 10 s old = stale)
+PARENT_CHECK_S = 1.0
 LEARNED_TEXT = "Learned: Slack bug → SHOP ticket (from {n} demonstration{s})"
 _OPEN_PREFIX = "open thread "
 _BUSY_STAGES = ("filling", "creating", "created")
@@ -87,7 +90,7 @@ class LycheeRuntime:
                  runs_dir: Path | None = None, status_file: Path | None = None, policy: Policy | None = None,
                  recorder: Recorder | None = None, executor: Any = None, log: Callable[[str], None] = print,
                  clock: Callable[[], int] = _now_ms, slow_ms: int = 0, validate: bool = True,
-                 viewport: tuple[int, int] = VIEWPORT):
+                 viewport: tuple[int, int] = VIEWPORT, parent_pid: int | None = None):
         self.slack, self.jira = slack, jira
         self.pages = (slack, jira)
         self.recipes: list[Recipe] = list(recipes or [])
@@ -100,6 +103,8 @@ class LycheeRuntime:
         self.store = RecipeStore([self.runs_dir])
         self._log, self.now, self.validate = log, clock, validate
         self.stopped = False
+        self.stop_reason = ""
+        self.parent_pid = parent_pid
         self.errors: list[str] = []
         self.inbox: list[dict] = []
         # what the person is doing (from both pages)
@@ -129,6 +134,7 @@ class LycheeRuntime:
         self.learned: list[dict[str, Any]] = []
         self.last_validation: tuple[bool, str] | None = None
         self._status: tuple[str, bool, int] | None = None
+        self._status_kind = ""
         self._busy = ""  # text while the executor is working (filing or undoing)
         self._view: dict | None = None
         self._cache: dict[tuple, matcher.Match | None] = {}
@@ -150,8 +156,14 @@ class LycheeRuntime:
     def run(self, until: Callable[[], bool] | None = None, timeout_s: float | None = None) -> bool:
         """Pump events and tick until `until()` (-> True), timeout (-> False), stop() or a closed page (-> False)."""
         deadline = None if timeout_s is None else time.monotonic() + timeout_s
-        last_tick = 0.0
+        last_tick = last_parent = time.monotonic()
         while not self.stopped and not self.closed():
+            if time.monotonic() - last_parent >= PARENT_CHECK_S:
+                last_parent = time.monotonic()
+                if self.parent_gone():
+                    self.stop_reason = f"parent process {self.parent_pid} is gone"
+                    self.stopped = True
+                    break
             try:
                 self.slack.wait_for_timeout(50)  # lets binding callbacks run
                 busy = self.pump()
@@ -172,7 +184,19 @@ class LycheeRuntime:
         return False
 
     def stop(self) -> None:
-        self.stopped = True
+        self.stopped = True  # a plain assignment: safe to call from a signal handler (no I/O, no locks)
+
+    def parent_gone(self) -> bool:
+        """True once the process named by LYCHEE_PARENT_PID (the menu bar that launched us) no longer exists."""
+        if not self.parent_pid:
+            return False
+        try:
+            os.kill(self.parent_pid, 0)
+        except ProcessLookupError:
+            return True
+        except OSError:
+            return False  # exists, just not ours to signal
+        return False
 
     def pump(self) -> bool:
         busy = bool(self.inbox)
@@ -191,7 +215,7 @@ class LycheeRuntime:
             if msg.get("app") in self.editable:
                 self.editable[msg["app"]] = bool(msg.get("editable"))
         elif kind == "accept":
-            self.accept()
+            self.accept(msg.get("t_ms"))
         elif kind == "dismiss":
             self.dismiss()
         elif kind == "answer":
@@ -249,7 +273,7 @@ class LycheeRuntime:
         text = LEARNED_TEXT.format(n=n, s="" if n == 1 else "s")
         self.learned.append({"recipe": recipe, "paths": paths, "text": text})
         self.log(f"[learn] {text}: {recipe.recipe_id} {recipe.ticket} priority={recipe.fields.get('priority')} saved={[str(p) for p in paths]}")
-        self._flash(text)
+        self._flash(text, ms=LEARNED_MS, kind="learned")
 
     # --- reading the channel ---------------------------------------------------------------------------------------
     def _read_slack(self) -> None:
@@ -270,6 +294,8 @@ class LycheeRuntime:
             if new:
                 self._seen.update(new)
                 self.focus = new[-1]
+                if self._status_kind == "learned":
+                    self._status = None  # the next scene starts clean
         opened = data.get("open")
         if opened != self._open:
             self._open = opened
@@ -367,7 +393,7 @@ class LycheeRuntime:
         elif self.nudge is not None and self.nudge.mode in (Mode.OFFER, Mode.ASK) and self.match is not None:
             sure = self.nudge.mode is Mode.OFFER
             v.update(mode="offer", chip="Tab to file this as a bug" if sure else "Looks like a bug report · Tab to review",
-                     sub=self.match.headline, hint="Esc dismiss · ? why")
+                     sub=self.match.headline, hint="Esc dismiss · ? or Ctrl+/ why")
         if self._status and v["mode"] in ("silent", "offer"):
             v["status"], v["ok"] = self._status[0], self._status[1]
         return v
@@ -397,8 +423,9 @@ class LycheeRuntime:
                 except Exception:
                     pass
 
-    def _flash(self, text: str, ok: bool = True, ms: int = STATUS_MS) -> None:
+    def _flash(self, text: str, ok: bool = True, ms: int = STATUS_MS, kind: str = "") -> None:
         self._status = (text, ok, self.now() + ms)
+        self._status_kind = kind
 
     def _log_mode(self) -> None:
         digits = "".join(c if not c.isdigit() else "#" for c in self.reason)
@@ -423,12 +450,13 @@ class LycheeRuntime:
                 "recipes": len(self.recipes)}
         prev = self._status_written
         changed = prev is None or any(prev.get(k) != data[k] for k in data)
-        if not force and not changed:
-            return
         t = time.monotonic()
+        if not force and not changed and t - self._status_at < HEARTBEAT_S:
+            return
         mode_changed = prev is None or prev.get("mode") != data["mode"] or prev.get("running") != running
-        if not (force or mode_changed or t - self._status_at >= 1.0):
+        if not (force or mode_changed or t - self._status_at >= 1.0 or t - self._status_at >= HEARTBEAT_S):
             return  # reason texts carry changing seconds: rewrite at most once a second
+        # (unchanged content is still rewritten every HEARTBEAT_S so `updated` stays fresh)
         self._status_written, self._status_at = dict(data), t
         data["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         try:
@@ -443,13 +471,13 @@ class LycheeRuntime:
         self.write_status(running=False, force=True)
 
     # --- the person's responses ------------------------------------------------------------------------------------
-    def accept(self) -> None:
+    def accept(self, t_ms: int | None = None) -> None:
         f = self.flow
         if self._busy:
             return
         if f is not None:
             if f.stage == "preview":
-                self._execute(f)
+                self._execute(f, t_ms)
             return
         n = self.nudge
         if n is None or n.mode not in (Mode.OFFER, Mode.ASK) or self.match is None or self.focus is None:
@@ -493,18 +521,22 @@ class LycheeRuntime:
     def _progress_cb(self, text: str) -> None:
         self._busy = text
         self._push(self.now(), force=True)
+        self.write_status()  # heartbeat: filing can take longer than the menu bar's stale limit in a slow headed run
 
-    def _execute(self, f: Flow) -> None:
+    def _execute(self, f: Flow, accepted_ms: int | None = None) -> None:
+        """`accepted_ms`: when Tab was pressed on the preview (page clock). "Done in N s" runs from there to the verified reply."""
         fields = self.final_fields(f)
         self._busy = "Filing…"
         self._push(self.now(), force=True)
         self._executing = True
         start = self.now()
+        t_accept = accepted_ms if isinstance(accepted_ms, int) and 0 < start - accepted_ms < 10_000 else start
         try:
             result = self.executor.file_ticket(f.msg_id, fields, self._progress_cb)
         finally:
             self._executing, self._busy = False, ""
             self._exec_window = (start, self.now())
+        result.elapsed_s = max(result.elapsed_s, (self.now() - t_accept) / 1000)
         self.recorder.reset()  # Lychee's own run is not a demonstration
         self.results.append(result)
         self.flow = None
