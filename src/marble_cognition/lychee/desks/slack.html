@@ -124,6 +124,7 @@
   const el = (id) => document.getElementById(id);
   const msgs = [];            // {id, author, time, text, permalink, replies: [{id, author, text, time}]}
   const queue = DATA.queue.slice();
+  const drafts = new Map();   // msgId -> unsent text of that thread's Reply box (never shown in another thread)
   let openId = null, nextReply = 1, nextMsg = 7, clock = 11 * 60 + 40, toastTimer = null;
 
   const permalink = (id) => DATA.permalink_base + id.slice(2);
@@ -204,7 +205,18 @@
       c.textContent = m.replies.length ? m.replies.length + (m.replies.length === 1 ? " reply" : " replies") : "";
     }
   }
-  function openThread(id) { openId = id; renderThread(); el("reply-text").focus(); }
+  function saveDraft() {
+    if (!openId) return;
+    const v = el("reply-text").value;
+    if (v) drafts.set(openId, v); else drafts.delete(openId);
+  }
+  function openThread(id) {
+    saveDraft();
+    openId = id;
+    el("reply-text").value = drafts.get(id) || "";
+    renderThread();
+    el("reply-text").focus();
+  }
 
   function sendReply() {
     const ta = el("reply-text"), text = ta.value.trim();
@@ -212,6 +224,7 @@
     const r = { id: "R-" + nextReply++, author: ME, text, time: stamp() };
     find(openId).replies.push(r);
     ta.value = "";
+    drafts.delete(openId);
     renderThread(); refreshCounts();
     return r.id;
   }
@@ -246,7 +259,8 @@
   DATA.seed.forEach((m) => add(m, false));
   el("deliver").addEventListener("click", deliverNext);
   el("send-reply").addEventListener("click", sendReply);
-  el("close-thread").addEventListener("click", () => { openId = null; renderThread(); });
+  el("close-thread").addEventListener("click", () => { saveDraft(); openId = null; el("reply-text").value = ""; renderThread(); });
+  el("reply-text").addEventListener("input", saveDraft);
 </script>
 </body>
 </html>

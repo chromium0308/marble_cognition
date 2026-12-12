@@ -157,3 +157,66 @@ def test_jira_cancel_and_delete(jira):
     assert jira.evaluate("window.__jira.lastCreated()") is None
     jira.get_by_role("button", name="Delete SHOP-99").click()
     assert jira.locator("#issues tr").count() == 2
+
+
+def test_slack_reply_draft_is_scoped_per_thread(slack):
+    box = slack.get_by_label("Reply", exact=True)
+    slack.get_by_role("button", name="Open thread M-2").click()
+    box.fill("draft for two")
+    slack.get_by_role("button", name="Open thread M-1").click()
+    assert box.input_value() == ""
+    box.fill("draft for one")
+    slack.get_by_role("button", name="Open thread M-2").click()
+    assert box.input_value() == "draft for two"
+    slack.get_by_role("button", name="Open thread M-1").click()
+    assert box.input_value() == "draft for one"
+
+    # sending clears only that thread's draft and posts to the right thread
+    slack.get_by_role("button", name="Send reply").click()
+    assert [r["text"] for r in slack.evaluate("window.__slack.replies('M-1')")] == ["draft for one"]
+    assert slack.evaluate("window.__slack.replies('M-2')") == []
+    assert box.input_value() == ""
+    slack.get_by_role("button", name="Open thread M-2").click()
+    assert box.input_value() == "draft for two"
+
+    # closing keeps the draft for that thread; another thread never sees it
+    slack.get_by_role("button", name="Close").click()
+    slack.get_by_role("button", name="Open thread M-3").click()
+    assert box.input_value() == ""
+    slack.get_by_role("button", name="Open thread M-2").click()
+    assert box.input_value() == "draft for two"
+
+
+def test_slack_api_returns_copies(slack):
+    slack.get_by_role("button", name="Open thread M-2").click()
+    slack.get_by_label("Reply", exact=True).fill("first")
+    slack.get_by_role("button", name="Send reply").click()
+    replies, msgs = slack.evaluate(
+        """() => {
+            const r = window.__slack.replies('M-2'); r[0].text = 'tampered'; r.push({id: 'X'});
+            const m = window.__slack.messages(); m[1].text = 'tampered'; m[1].replies = 99; m.pop();
+            return [window.__slack.replies('M-2'), window.__slack.messages()];
+        }"""
+    )
+    assert [r["text"] for r in replies] == ["first"]
+    assert len(msgs) == 3 and msgs[1]["replies"] == 1 and "Safari" in msgs[1]["text"]
+    assert "first" in slack.locator("#thread .reply").inner_text()
+
+
+def test_jira_api_returns_copies(jira):
+    jira.get_by_role("button", name="Create issue").click()
+    jira.get_by_label("Summary").fill("Copy check")
+    jira.get_by_label("Labels").fill("safari, regression")
+    jira.get_by_role("button", name="Create", exact=True).click()
+    last, issues = jira.evaluate(
+        """() => {
+            const l = window.__jira.lastCreated(); l.labels.push('evil'); l.labels[0] = 'changed'; l.summary = 'x';
+            for (const i of window.__jira.issues()) { i.labels.push('evil'); i.labels.length = 0; }
+            return [window.__jira.lastCreated(), window.__jira.issues()];
+        }"""
+    )
+    assert last["labels"] == ["safari", "regression"] and last["summary"] == "Copy check"
+    by_key = {i["key"]: i for i in issues}
+    assert by_key["SHOP-101"]["labels"] == ["safari", "regression"]
+    assert by_key["SHOP-98"]["labels"] == ["ios", "regression"]
+    assert jira.locator('#issues tr[data-key="SHOP-101"] .pill').count() == 2
