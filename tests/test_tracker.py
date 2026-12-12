@@ -249,3 +249,55 @@ def test_switch_branch_from_reminder_to_follow_up():
     assert (st.phase, st.chosen_branch, st.history) == (Phase.ACTING, "d", ["a", "b", "c", "d"])
     st = t.observe(ev("Save follow-up"))
     assert (st.phase, st.chosen_branch) == (Phase.DONE, "d")
+
+
+# --- #18: a finished case that is touched again returns to DONE ------------------------------------------------------
+from marble_cognition.tracker import POST_DONE_EDITED_QUIET_MS, POST_DONE_QUIET_MS
+
+
+def _done_inv():
+    t = WorkflowTracker(DATA[INVOICE][0])
+    for i, (target, typ) in enumerate([("INV-204 · Fern Workshop", "click"), ("Read latest reply", "click"),
+                                       ("Schedule follow-up", "click"), ("Follow-up date", "select"),
+                                       ("Save follow-up", "click")]):
+        t.observe(ev(target, typ, t=1000 * i))
+    assert t.state.phase is Phase.DONE
+    return t
+
+
+def test_after_done_focusing_a_field_settles_back_to_done():
+    t = _done_inv()
+    assert t.observe(ev("Follow-up date", "focus", t=10_000)).phase is Phase.ACTING  # might be revising
+    assert t.settle(10_000 + POST_DONE_QUIET_MS - 1).phase is Phase.ACTING
+    assert t.settle(10_000 + POST_DONE_QUIET_MS).phase is Phase.DONE
+    assert t.state.case_id == "INV-204"
+
+
+def test_after_done_closing_the_form_is_done_again():
+    t = _done_inv()  # the save left "Schedule follow-up" open
+    assert t.observe(ev("Schedule follow-up", t=10_000)).phase is Phase.DONE  # closes it
+    assert t.observe(ev("Prepare reminder", t=11_000)).phase is Phase.ACTING  # opens the other form
+    assert t.observe(ev("Prepare reminder", t=12_000)).phase is Phase.DONE  # and closes it
+
+
+def test_after_done_editing_is_acting_until_a_longer_pause():
+    t = _done_inv()
+    t.observe(ev("Follow-up date", "focus", t=10_000))
+    assert t.observe(ev("Follow-up date", "select", t=10_500, value="2026-12-16")).phase is Phase.ACTING
+    assert t.settle(10_500 + POST_DONE_QUIET_MS).phase is Phase.ACTING  # editing is legitimately ACTING
+    assert t.settle(10_500 + POST_DONE_EDITED_QUIET_MS).phase is Phase.DONE
+
+
+def test_after_done_saving_again_is_done_immediately():
+    t = _done_inv()
+    t.observe(ev("Follow-up date", "select", t=10_000, value="2026-12-16"))
+    assert t.observe(ev("Save follow-up", t=11_000)).phase is Phase.DONE
+    assert t.settle(11_000 + POST_DONE_EDITED_QUIET_MS).phase is Phase.DONE
+
+
+def test_settle_never_ends_a_first_attempt():
+    t = WorkflowTracker(DATA[INVOICE][0])
+    for target in ("INV-204 · Fern Workshop", "Read latest reply", "Schedule follow-up"):
+        t.observe(ev(target))
+    assert t.state.phase is Phase.ACTING
+    assert t.settle(10 ** 9).phase is Phase.ACTING  # not done yet: no quiet period makes it done
