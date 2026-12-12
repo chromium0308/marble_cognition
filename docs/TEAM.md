@@ -37,16 +37,16 @@ The backtester runs on the PR merged onto current `main` (`uv run pytest`, `uv r
 | CI | #10 | claude subagent | `claude/ci` | DONE: PR #17 merged | |
 | Demo + pitch | #11 | claude subagent + owner | `claude/pitch` | folded into L6 (#49) | |
 | Event rules into RULES.md | #12 | chromium0308 | n/a | OPEN | deadline known; judging criteria still open |
-| L1 Rule language + evaluator + features | #38 | claude | `claude/rules` | OPEN | brief 5.1–5.3; wave A |
-| L11 Reply classifier | #46 | claude | `claude/classifier` | OPEN | brief 5.1b; G-conv-2; wave A |
-| L12 Learned tracker label map | #47 | claude | `claude/labels` | OPEN | brief 5.1c; G-conv-4; wave A |
-| L4 Expense claims workflow | #41 | claude | `claude/expense` | OPEN | brief 8a; G-learn-4 groundwork; wave A |
-| L7 Trust ladder | #42 | claude | `claude/trust` | OPEN | brief 5.7; G-trust-1..6; wave A |
-| L2 Learner + verifier + replay cache | #39 | claude | `claude/learner` | OPEN | brief 5.4, 5.5, 5.9; G-learn-1/3/5/6; wave B |
-| L10 Convert purchase + invoice to learned rules | #45 | claude | `claude/convert` | OPEN | brief 2b, 6; G-conv-1/3/5, G-learn-2; wave B |
-| L8 Personal profiles | #43 | claude | `claude/profiles` | OPEN | brief 5.8 §1–5; G-user-1/2/5/6; wave B |
-| L3 Teach mode in browser | #40 | claude | `claude/teach` | OPEN | brief 5.6; demo steps 1–5; wave B |
-| L9 Fill in the gaps | #44 | claude | `claude/resume` | OPEN | brief 5.8 §6; G-user-3/4/7; wave C |
+| L1 Rule language + evaluator + features | #38 | claude | `claude/rules` | DONE (landed via #73) | brief 5.1–5.3; wave A |
+| L11 Reply classifier | #46 | claude | `claude/classifier` | OPEN (PR #54, after qualifying) | brief 5.1b; G-conv-2; wave A |
+| L12 Learned tracker label map | #47 | claude | `claude/labels` | DONE (#52) | brief 5.1c; G-conv-4; wave A |
+| L4 Expense claims workflow | #41 | claude | `claude/expense` | DONE (#51) | brief 8a; G-learn-4 groundwork; wave A |
+| L7 Trust ladder | #42 | claude | `claude/trust` | DONE (landed via #73) | brief 5.7; G-trust-1..6; wave A |
+| L2 Learner + verifier + replay cache | #39 | claude | `claude/learner` | DONE (landed via #73) | brief 5.4, 5.5, 5.9; G-learn-1/3/5/6; wave B |
+| L10 Convert purchase + invoice to learned rules | #45 | claude | `claude/convert` | OPEN (PR #70, after qualifying) | brief 2b, 6; G-conv-1/3/5, G-learn-2; wave B |
+| L8 Personal profiles | #43 | claude | `claude/profiles` | DONE (landed via #73) | brief 5.8 §1–5; G-user-1/2/5/6; wave B |
+| L3 Teach mode in browser | #40 | claude | `claude/teach` | DONE (landed via #73) | brief 5.6; demo steps 1–5; wave B |
+| L9 Fill in the gaps | #44 | claude | `claude/resume` | DONE (landed via #73) | brief 5.8 §6; G-user-3/4/7; wave C |
 | L5 Holdout + backtest of learned rules, trust, profiles | #48 | **codex** | `codex/backtest-learned` | OPEN | brief 7, 8a; all G-learn/G-trust/G-user; wave C |
 | L6 Demo script + recorded fallback | #49 | orchestrator | `orchestrator/demo` | OPEN | brief 12, 5.9; after the freeze |
 | S1 Support triage (stretch) | #50 | any idle builder | `stretch/support-triage` | OPEN | brief 8b; merges only through the 8b gate |
