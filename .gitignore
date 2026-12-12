@@ -7,3 +7,6 @@ out/
 private/
 node_modules/
 *.log
+data/profiles/*
+!data/profiles/alex/
+!data/profiles/sam/

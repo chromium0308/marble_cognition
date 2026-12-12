@@ -4,6 +4,7 @@ CSEE x OpenAI hackathon, **Marble's computer-use track** (Munich): a computer-us
 
 - **The problem:** [`PROBLEM.md`](PROBLEM.md)
 - **Agent / team instructions:** [`AGENTS.md`](AGENTS.md)
+- **Build brief (learn the rule, earn trust, learn the person):** [`docs/LEARN_THE_RULE.md`](docs/LEARN_THE_RULE.md)
 - **Working standard:** [`framework/`](framework/README.md) (12 principles, playbooks, standards)
 - **Coordination:** [`PREFLIGHT.md`](PREFLIGHT.md) · [`STATE.md`](STATE.md) · [`CLAIMS.md`](CLAIMS.md) · [`LEDGER.md`](LEDGER.md) · [`QUEUE.md`](QUEUE.md) · [`gates.tsv`](gates.tsv)
 - **Organisers' rules (quoted):** [`docs/RULES.md`](docs/RULES.md)

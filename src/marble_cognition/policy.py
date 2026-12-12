@@ -10,8 +10,9 @@ Implements the policy v1 table in docs/DESIGN.md. Rows are checked top to bottom
        >= HINT_CONFIDENCE and the person has been idle >= HINT_IDLE_MS (they seem stuck on an obvious step).
     5. AT_DECISION: SILENT until idle >= IDLE_BEFORE_OFFER_MS. Then OFFER if the proposal has an action and
        confidence >= effective threshold; ASK if it abstains or is below threshold. No proposal yet -> SILENT.
-    A "waiting" abstain (no question, rationale starting "Waiting:") -> SILENT in any phase (after rows 1-2): the
-    facts aren't revealed yet and the next obvious click shows them, so a question would be noise.
+    A "waiting" abstain (Proposal.waiting, no action) -> SILENT in any phase (after rows 1-2): the facts aren't
+    revealed yet and the next obvious click shows them, so a question would be noise.
+    PAUSED (the person left mid-case) -> SILENT on the real desk; fill-in-the-gaps works on a hidden branch (L9).
 
 Trust adaptation: the effective offer threshold is
     offer_confidence + TRUST_MAX_BUMP * dismissals_total / (dismissals_total + accepts_total + TRUST_PRIOR)
@@ -61,9 +62,9 @@ def _pct(x: float) -> str:
 
 
 def is_waiting(proposal: Proposal | None) -> bool:
-    """An abstain that means "the facts aren't on screen yet" (decider.waiting_proposal), not "I'm unsure"."""
-    return (proposal is not None and proposal.action is None and not proposal.question
-            and proposal.rationale.startswith("Waiting:"))
+    """An abstain that means "the facts aren't on screen yet" (decider.waiting_proposal), not "I'm unsure".
+    Reads the explicit flag, so learned-rule or LLM text that happens to start with "Waiting:" can't trigger it."""
+    return proposal is not None and proposal.waiting and proposal.action is None and not proposal.question
 
 
 def _silent(reason: str) -> Nudge:
@@ -115,6 +116,10 @@ class QuietPolicy:
         # 2b. Facts not revealed yet (any phase): the next obvious click shows them, so say why we wait, nothing more.
         if is_waiting(proposal):
             return _silent(proposal.rationale.strip())
+
+        # 2c. Left mid-case: nothing on the real desk (fill in the gaps, if any, happens on a hidden branch).
+        if state.phase == Phase.PAUSED:
+            return _silent("Quiet: you stepped away mid-case, so I'm leaving the desk as you left it")
 
         idle = self.idle_ms(state, activity)
         idle_txt = "no activity yet" if idle is None else f"you paused {_secs(idle)}"

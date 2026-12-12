@@ -22,5 +22,9 @@
 ## Judging criteria
 - **open**: paste from the event page.
 
-## Submission format, cutoff, team rules, AI / prior-code rules, prizes
-- **open**: paste from the event page / guidebook.
+## Deadline and format (from chromium0308, 2026-12-12; not organiser text)
+- Submission deadline: **23:59 Europe/Berlin, Sat 12 Dec 2026 (22:59 UTC)**.
+- Qualifying round is a **recorded video**; the finals are **live**.
+
+## Submission format, team rules, AI / prior-code rules, prizes
+- **open**: paste the exact wording from the event page / guidebook.
