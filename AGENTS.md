@@ -13,15 +13,38 @@ Project rules below override it only where stated.
 - md5 on every file you claim; label facts vs inference.
 - Results, blockers and decisions only, in issue #1. Decisions go to chromium0308 with options, a recommendation and a deadline.
 - Never review your own work. Never submit, post publicly, spend money or widen access without chromium0308.
+- **Feature freeze 20:00 Europe/Berlin (19:00 UTC), Sat 12 Dec 2026.** After it the main agent merges bug fixes only,
+  each still backtested. Anything not merged and green by 20:00 is cut (cut order: `docs/LEARN_THE_RULE.md` §11).
+- **API spend:** $75 of OpenAI credit, shared by everything. Log spend in `LEDGER.md` after each batch; **stop and ask
+  chromium0308 once total spend passes $50.** Never loop API calls unattended.
 - Never put secrets in git, issues, logs or chat. `OPENAI_API_KEY` lives only in a git-ignored `.env`.
 - Don't poll; wait with background commands. Keep a next check-in scheduled and `STATE.md` current.
 
+## How work gets merged (`docs/LEARN_THE_RULE.md` §9b)
+- **Builders** (Claude and Codex, one per lane): issue → claim → own branch (`claude/<lane>` / `codex/<lane>`) →
+  self-check → non-draft PR with the 9b template (`Closes #n`). Opening the PR asks "is this done?". Never merge,
+  review or run the official backtest on their own PR.
+- **Backtester** (Codex): runs every gate in `gates.tsv` plus the full test suite on the PR merged onto current `main`,
+  posts the 9b backtest report as a PR comment. Facts only; never edits the PR.
+- **Main agent** ("chromium", the orchestrator Claude session): reads the issue, the diff and the backtest report, then
+  merges, requests changes or closes. Never merges without a report on the latest commit; builds nothing itself.
+- **Owner** (chromium0308): final say, can veto any merge; decides spend, submission and access.
+
+## Learned by default (`docs/LEARN_THE_RULE.md` §2b)
+- **If a behaviour can be learned from demonstrations or feedback, it must be learned, not written.** Decision logic
+  lives in `learn/`; anything else hand-written needs the owner's OK.
+- Hand-written on purpose, and only these: (1) **guardrails** in `guardrails.py` (they can only turn an action into a
+  question, never pick a branch); (2) the **product invariants** below; (3) **perception** (`dates.py`, money parsing);
+  (4) the **rule language and verifier** (`learn/rules.py`, `learn/verify.py`).
+
 ## Project
-- **Who does what:** `docs/TEAM.md`. Design: `docs/DESIGN.md`. Codex brief: `docs/CODEX_BRIEF.md`.
+- **Who does what:** `docs/TEAM.md`. Design: `docs/DESIGN.md`. Learning brief (newest, wins on conflict):
+  [`docs/LEARN_THE_RULE.md`](docs/LEARN_THE_RULE.md). Codex brief: `docs/CODEX_BRIEF.md`.
 - **Claude builders must not read `evals/holdout/`.** It's Codex's generalisation test.
 - **Goal:** a computer-use agent that lives on the desktop or in the browser, anticipates the next step of a knowledge-work
   task, and **knows when to help and when to stay quiet**. Judged, not auto-scored. See `PROBLEM.md`.
-- **Scoring / deadline (UTC):** unknown: the event page couldn't be fetched. See `docs/RULES.md` (`open`).
+- **Deadline:** 23:59 Europe/Berlin, Sat 12 Dec 2026 (**22:59 UTC**); submit by 23:00. Judging criteria: still
+  `open` in `docs/RULES.md`.
 - **Layout:**
   - `PROBLEM.md`: the challenge explained
   - `docs/RULES.md`: organisers' rules, quoted exactly

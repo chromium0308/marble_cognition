@@ -35,6 +35,7 @@ class Phase(str, Enum):
     AT_DECISION = "at_decision"  # just finished a node whose next step depends on a condition (the branch)
     ACTING = "acting"  # the person has started carrying out a branch (form open, typing)
     DONE = "done"  # the case's terminal action was saved / receipt seen
+    PAUSED = "paused"  # left mid-case (tab switch, or idle past their walked-off time); docs/LEARN_THE_RULE.md 5.8
 
 
 @dataclass
@@ -74,6 +75,8 @@ class Proposal:
     rationale: str  # one sentence the person can check: "Reply names a date (Fri 11 Dec) ..."
     evidence: tuple[str, ...] = ()  # quoted facts and/or demonstration ids that support it
     question: str | None = None  # focused question to ask when abstaining or unsure
+    rule_id: str | None = None  # the rule that produced this proposal (learned or hand-written), keys the trust ladder
+    waiting: bool = False  # abstain because facts aren't on screen yet (decider.waiting_proposal): policy stays silent
 
 
 class Mode(str, Enum):
@@ -81,6 +84,8 @@ class Mode(str, Enum):
     HINT = "hint"  # passive ghost text; no focus steal, no sound
     OFFER = "offer"  # visible chip "Tab to <label>"; still never steals focus
     ASK = "ask"  # a focused question at a branch the agent can't settle alone
+    ACT = "act"  # rule earned the Do rung: execute, verify the receipt, show "Undo (5 s)"; never while someone works
+    REVIEW = "review"  # back from a paused case: show the PR-style card for the branch the agent finished
 
 
 @dataclass(frozen=True)
@@ -92,6 +97,7 @@ class Activity:
     dismissals_this_case: int = 0
     dismissals_total: int = 0
     accepts_total: int = 0
+    user_id: str = "default"  # whose profile (rules, trust, rhythm) applies; fictional demo users only
 
 
 @dataclass(frozen=True)
