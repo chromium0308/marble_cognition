@@ -203,6 +203,20 @@ def test_send_shortcuts_are_risky(key):
     assert routines.is_risky([Step(kind="key", target=box("Message"), value=key)])
 
 
+@pytest.mark.parametrize("target", [
+    box("Message #general"),
+    box("Message Body"),
+    Target(role="textbox", tag="div", selector="#chatComposer"),
+])
+def test_plain_enter_on_message_composers_is_risky(target):
+    assert routines.is_risky([Step(kind="key", target=target, value="Enter")])
+
+
+def test_plain_enter_in_search_remains_non_risky():
+    target = Target(role="searchbox", name="Search messages", tag="input")
+    assert not routines.is_risky([Step(kind="key", target=target, value="Enter")])
+
+
 def test_forward_menu_action_is_risky_but_browser_navigation_is_not():
     assert routines.is_risky([Step(kind="click", target=btn("Forward", role="menuitem"))])
     assert not routines.is_risky([Step(kind="click", target=btn("Back", role="link"))])
@@ -257,6 +271,22 @@ def test_suggest_expires_the_trigger_at_the_live_secret_barrier(field, value_cla
     assert routines.suggest(rs, live_open(extra=[secret]), LIVE) is None
     restarted = live_open(extra=[secret, nav(GH, 2, "/issues/413", LIVE)])
     assert routines.suggest(rs, restarted, LIVE) is not None
+
+
+def test_opaque_navigation_cannot_be_a_trigger_and_expires_a_live_trigger():
+    samples = issues(3)
+    opaque = [ep.model_copy(update={"events": [
+        ep.events[0].model_copy(update={"opaque_navigation": True}), *ep.events[1:]]
+    }) for ep in samples]
+    rules = routines.learn(opaque)
+    assert all(rule.trigger[0].kind != "navigate" for rule in rules)
+    assert routines.suggest(rules, live_open(), LIVE) is None
+    ordinary = routines.learn(samples)
+    assert routines.suggest(ordinary, live_open(), LIVE) is not None
+    boundary = nav(GH, 1, "/issues/412", LIVE).model_copy(update={"opaque_navigation": True})
+    assert routines.suggest(ordinary, live_open(extra=[boundary]), LIVE) is None
+    restarted = live_open(extra=[boundary, nav(GH, 2, "/issues/413", LIVE)])
+    assert routines.suggest(ordinary, restarted, LIVE) is not None
 
 
 def test_confidence_grows_with_support_and_stays_in_range():

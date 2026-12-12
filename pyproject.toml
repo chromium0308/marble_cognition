@@ -13,6 +13,7 @@ desktop = ["openai-agents==0.27.0", "pywebview==6.2.1", "pystray==0.19.5", "pill
 marble-demo = "marble_cognition.browser.app:main"
 marble-eval = "marble_cognition.evals:main"
 marble-glass = "marble_cognition.desktop.app:main"
+marble = "marble_cognition.personal.app:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "hypothesis"]
