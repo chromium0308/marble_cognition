@@ -33,7 +33,10 @@ PROFILE_DIR = HOME / "chrome-profile"
 SCRIPT = Path(__file__).with_name("capture.js")
 IDLE_GAP_S = 90.0
 CAPTURED_SCHEMES = ("http", "https", "file")
-SECRET_WORDS = re.compile(r"pass ?(word|code)|\botp\b|\bcvv\b|\bcvc\b|\bcard\b|\biban\b|\bssn\b|\bpin\b", re.I)
+SECRET_WORDS = re.compile(
+    r"pass ?(word|code|phrase)|\botp\b|\bcvv2?\b|\bcvc\b|\bcard\b|\biban\b|\bssn\b|\bsocial security\b|\bpin\b|"
+    r"\bsecrets?\b|\btokens?\b|\bapi ?key\b|\bprivate ?key\b|\bbearer\b|\bauth(orization)? ?code\b|"
+    r"\brecovery ?codes?\b|\bsecurity ?code\b", re.I)  # whole words: "Pinned" and "tokenizer docs" are not secrets
 SECRET_ROLES_OK = {"button", "link", "tab", "menuitem"}  # a "Pay by card" button is not a secret field
 
 CHROME_ARGS = [
@@ -126,8 +129,8 @@ class EpisodeStore:
                     continue  # a torn last line from a crash is skipped, not fatal
 
     def append(self, event: PageEvent) -> None:
-        if event.value_class == "secret":
-            event = event.model_copy(update={"value": None})
+        if event.value_class == "secret" or (event.kind in ("input", "select") and looks_secret(event.target)):
+            event = event.model_copy(update={"value_class": "secret", "value": None})
         with self._lock:
             with self.path.open("a", encoding="utf-8") as f:
                 f.write(event.model_dump_json() + "\n")

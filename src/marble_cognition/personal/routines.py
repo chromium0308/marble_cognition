@@ -29,6 +29,7 @@ from datetime import datetime, timedelta, timezone
 
 from pydantic import BaseModel, Field
 
+from .capture import SECRET_WORDS
 from .contracts import Episode, LearnedRoutine, PageEvent, Step, Suggestion, Target
 
 MAX_PATTERN = 8  # longest run of actions mined
@@ -133,8 +134,7 @@ def _key(kind: str, target: Target | None, url: str | None, value: str | None) -
 def _looks_secret_target(t: Target | None) -> bool:
     if t is None or t.role in ("button", "link", "tab", "menuitem"):
         return False
-    return bool(re.search(r"pass ?(word|code)|\botp\b|\bcvv\b|\bcvc\b|\bcard\b|\biban\b|\bssn\b|\bpin\b",
-                          _words(t.name) + " " + _words(t.selector), re.I))
+    return bool(SECRET_WORDS.search(_words(t.name) + " " + _words(t.selector)))
 
 
 def _iso_today(value: str | None, ts: float) -> bool:

@@ -5,7 +5,10 @@
   window.__marbleCaptureInstalled = true;
   if (window !== window.top) return; // top frame only
 
-  const SECRET_WORDS = /pass ?(word|code)|\botp\b|\bcvv\b|\bcvc\b|\bcard\b|\biban\b|\bssn\b|\bpin\b/i;
+  // Whole words, kept equal to SECRET_WORDS in capture.py: "Pinned" and "tokenizer docs" are not secrets.
+  const SECRET_WORDS = new RegExp("pass ?(word|code|phrase)|\\botp\\b|\\bcvv2?\\b|\\bcvc\\b|\\bcard\\b|\\biban\\b|\\bssn\\b|" +
+    "\\bsocial security\\b|\\bpin\\b|\\bsecrets?\\b|\\btokens?\\b|\\bapi ?key\\b|\\bprivate ?key\\b|\\bbearer\\b|" +
+    "\\bauth(orization)? ?code\\b|\\brecovery ?codes?\\b|\\bsecurity ?code\\b", "i");
   const ACTION_ROLES = new Set([
     "button", "link", "menuitem", "menuitemcheckbox", "menuitemradio", "tab", "checkbox", "radio",
     "switch", "option", "combobox",
