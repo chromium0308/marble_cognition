@@ -6,3 +6,4 @@
 2026-12-11 19:35 UTC | claude subagent decider | #4 decider | claude/decider | DONE PR #15
 2026-12-11 19:35 UTC | claude subagent browser | #5 browser runtime + overlay | claude/browser | DONE PR #16
 2026-12-12 01:46 UTC | Codex | #8 independent reader review of PRs #17 and #20 | codex/integration-review | CLAIMED
+2026-12-12 01:47 UTC | Codex | #8 independent reader review | codex/integration-review | DONE #17 pass; #20 undo snapshot blocker

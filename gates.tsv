@@ -1,1 +1,3 @@
 id	date	change	control	metric	delta	interval_or_P	noise_cost	verdict	builder	reader
+review-17	2026-12-12	CI	main	schema tests smoke replay	175 tests and 6/6 replay	fixed fixtures	0 typing interruptions	pass	claude	codex
+review-20	2026-12-12	runtime follow-ups	main	schema tests smoke replay	200 tests and 6/6 replay	fixed fixtures	0 typing interruptions	blocked: undo without snapshot	claude	codex

@@ -15,3 +15,7 @@ updated: 2026-12-11 21:15 UTC   by: orchestrator (claude)
 ## Files (path, md5)
 | file | md5 | note |
 |---|---|---|
+
+## Integration review
+- PR #17 passed independent checks. PR #20 passed normal checks but enables undo with a missing snapshot.
+- Next check-in: re-run the independent browser and replay checks on the #20 fix.
