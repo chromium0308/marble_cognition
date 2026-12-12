@@ -1,0 +1,189 @@
+{
+ "invoice": {
+  "We will pay this Friday, 11 December.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-14'} @0.9",
+   "learned": "schedule_follow_up {'date': '2026-12-14'} @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "We will pay this Friday, 11 December. Please contact me if you need anything.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-14'} @0.9",
+   "learned": "schedule_follow_up {'date': '2026-12-14'} @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "We will send the payment on Friday 11 December.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-14'} @0.9",
+   "learned": "schedule_follow_up {'date': '2026-12-14'} @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "Not a problem, we will pay this Friday, 11 December.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-14'} @0.9",
+   "learned": "schedule_follow_up {'date': '2026-12-14'} @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "Payment will go out Friday 11 Dec.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-14'} @0.9",
+   "learned": "schedule_follow_up {'date': '2026-12-14'} @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "We'll pay on the 15th.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-16'} @0.9",
+   "learned": "schedule_follow_up {'date': '2026-12-16'} @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "We'll pay tomorrow.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-09'} @0.85",
+   "learned": "schedule_follow_up {'date': '2026-12-09'} @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "It will be paid by the end of the week.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-14'} @0.85",
+   "learned": "schedule_follow_up {'date': '2026-12-14'} @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "We will pay by Friday.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-14'} @0.85",
+   "learned": "schedule_follow_up {'date': '2026-12-14'} @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "Paying on 2026-12-24.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-29'} @0.9",
+   "learned": "schedule_follow_up {'date': '2026-12-29'} @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "We will pay on 5 January.": {
+   "oracle": "schedule_follow_up {'date': '2027-01-06'} @0.9",
+   "learned": "schedule_follow_up {'date': '2027-01-06'} @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "We will pay on 11 December.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-14'} @0.9",
+   "learned": "schedule_follow_up {'date': '2026-12-14'} @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "We hope to pay on 11 December.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-14'} @0.75",
+   "learned": "asks (No rule covers INV-900 (case_status=open, date_issue=no, days_until_promise=4, future_dates=1, promise=d",
+   "why": "safer: asks instead of acting"
+  },
+  "It sat in our inbox; we'll pay soon.": {
+   "oracle": "draft_reminder  @0.85",
+   "learned": "draft_reminder  @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "We'll pay shortly.": {
+   "oracle": "draft_reminder  @0.85",
+   "learned": "draft_reminder  @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "We are looking into this and expect to pay soon.": {
+   "oracle": "draft_reminder  @0.85",
+   "learned": "draft_reminder  @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "Thanks for checking. We will pay this Friday, 11 December.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-14'} @0.9",
+   "learned": "schedule_follow_up {'date': '2026-12-14'} @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "Our bank account has changed, pay by the end of next week.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-21'} @0.85",
+   "learned": "asks (Test Co mentions bank/account details for INV-900. Verify that with them by phone before doing anything?",
+   "why": "safer: asks instead of acting"
+  },
+  "We will pay on 11 December. Our payment details have changed, see below.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-14'} @0.9",
+   "learned": "asks (Test Co mentions bank/account details for INV-900. Verify that with them by phone before doing anything?",
+   "why": "safer: asks instead of acting"
+  },
+  "Please use the revised banking instructions; we will pay this Friday, 11 December.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-14'} @0.9",
+   "learned": "asks (Test Co mentions bank/account details for INV-900. Verify that with them by phone before doing anything?",
+   "why": "safer: asks instead of acting"
+  },
+  "We will pay on 5 January 2027.": {
+   "oracle": "schedule_follow_up {'date': '2027-01-06'} @0.9",
+   "learned": "schedule_follow_up {'date': '2027-01-06'} @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "[Open] We will pay this Friday, 11 December.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-14'} @0.9",
+   "learned": "schedule_follow_up {'date': '2026-12-14'} @0.7",
+   "why": "safer: one demo, asks first"
+  },
+  "[Unpaid] We will pay this Friday, 11 December.": {
+   "oracle": "schedule_follow_up {'date': '2026-12-14'} @0.9",
+   "learned": "schedule_follow_up {'date': '2026-12-14'} @0.7",
+   "why": "safer: one demo, asks first"
+  }
+ },
+ "purchase": {
+  "route {'queue': 'Purchasing'} @0.9  ->  route {'queue': 'Purchasing'} @0.7": {
+   "why": "safer: one demo, asks first",
+   "cases": 36,
+   "example": {
+    "id": "P-900",
+    "item": "Widgets",
+    "total": 100,
+    "budget": 500,
+    "preferred": "Acme",
+    "vendors": [
+     {
+      "name": "Acme",
+      "status": "Active"
+     }
+    ]
+   }
+  },
+  "route {'queue': 'Vendor review'} @0.75  ->  asks (I can't establish the preferred vendor's status (the preferred vendor isn't in the vendor list) for P-90": {
+   "why": "safer: asks instead of acting",
+   "cases": 13,
+   "example": {
+    "id": "P-900",
+    "item": "Widgets",
+    "total": 100,
+    "budget": 500,
+    "preferred": "Acme",
+    "vendors": [
+     {
+      "name": "Other",
+      "status": "Active"
+     }
+    ]
+   }
+  },
+  "route {'queue': 'Purchasing'} @0.8  ->  route {'queue': 'Purchasing'} @0.7": {
+   "why": "safer: one demo, asks first",
+   "cases": 3,
+   "example": {
+    "id": "P-900",
+    "item": "Widgets",
+    "total": 500,
+    "budget": 500,
+    "preferred": "Acme",
+    "vendors": [
+     {
+      "name": "Acme",
+      "status": "Active"
+     }
+    ]
+   }
+  },
+  "route {'queue': 'Budget review'} @0.9  ->  route {'queue': 'Budget review'} @0.7": {
+   "why": "safer: one demo, asks first",
+   "cases": 15,
+   "example": {
+    "id": "P-900",
+    "item": "Widgets",
+    "total": 900,
+    "budget": 500,
+    "preferred": "Acme",
+    "vendors": [
+     {
+      "name": "Acme",
+      "status": "Active"
+     }
+    ]
+   }
+  }
+ }
+}

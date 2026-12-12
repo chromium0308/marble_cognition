@@ -4,8 +4,11 @@ import pytest
 
 from marble_cognition import decider as D
 from marble_cognition.dates import find_dates, next_business_day
-from marble_cognition.decider import (PURCHASE_RULES, LLMDecider, RuleDecider, demo_feedback, make_decider,
-                                      merge_stricter)
+from oracle.old_decider import OldRuleDecider, oracle_text_provider
+
+from marble_cognition.decider import LLMDecider, RuleDecider, demo_feedback, make_decider, merge_stricter
+from marble_cognition.learn import features as F
+from marble_cognition.learn.team import team_ruleset
 from marble_cognition.models import INVOICE, PURCHASE, CaseFacts, TrackerState
 from marble_cognition.traces import invoice_cases, load_all, purchase_cases
 
@@ -13,9 +16,23 @@ TODAY = "2026-12-07"  # Monday
 RD = RuleDecider()
 
 
+OLD = OldRuleDecider()
+
+
+@pytest.fixture(autouse=True)
+def reader():
+    """No trained reply model is committed, so wherever the learned decider reads a reply here it uses the old regexes
+    (``oracle_text_provider``) as a stand-in for a perfect classifier."""
+    F.set_text_provider(oracle_text_provider(TODAY))
+    yield
+    F.set_text_provider(None)
+
+
 def inv(reply, **extra):
+    """The ORACLE's answer: these invoice cases pin the old hand-written decider. How the learned decider compares is
+    tests/test_convert_oracle.py (G-conv-3)."""
     fields = {"id": "INV-900", "name": "Test Co", **({"reply": reply} if reply is not None else {}), **extra}
-    return RD.propose(CaseFacts(INVOICE, "INV-900", fields, TODAY), TrackerState(INVOICE))
+    return OLD.propose(CaseFacts(INVOICE, "INV-900", fields, TODAY), TrackerState(INVOICE))
 
 
 def pur(total=100, budget=500, preferred="Acme", vendors=None):
@@ -31,7 +48,7 @@ def test_inv_118_draft_reminder():
     p = RD.propose(CaseFacts(INVOICE, c["id"], c, TODAY), TrackerState(INVOICE))
     assert p.action and p.action.kind == "draft_reminder"
     assert "INV-118" in p.action.params["body"] and "Alder Studio" in p.action.params["body"]
-    assert p.confidence >= 0.8 and any("soon" in e or "looking into" in e for e in p.evidence)
+    assert p.confidence == 0.7 and p.rule_id == "vague_reminder" and "demo-01" in p.evidence  # one demo: ask first
 
 
 def test_inv_204_schedule_follow_up():
@@ -40,8 +57,16 @@ def test_inv_204_schedule_follow_up():
     assert p.action and p.action.kind == "schedule_follow_up"
     assert p.action.params == {"date": "2026-12-14"}
     assert p.action.label == "Schedule follow-up for Mon 14 Dec"
-    assert p.confidence >= 0.8 and p.question is None
+    assert p.confidence == 0.7 and p.question is None and p.rule_id == "dated_follow_up"  # one demo: the policy asks first
     assert any("Friday, 11 December" in e for e in p.evidence)
+
+
+@pytest.mark.parametrize("i", [0, 1])
+def test_no_reply_model_means_the_sample_invoices_are_asked_never_acted_on(i):
+    F.set_text_provider(None)  # what runs today: no trained model, every text feature is UNKNOWN
+    c = invoice_cases()[i]
+    p = RD.propose(CaseFacts(INVOICE, c["id"], c, TODAY), TrackerState(INVOICE))
+    assert p.action is None and p.question and "no trained reply model" in p.question
 
 
 EXPECTED_QUEUE = {"P-101": "Purchasing", "P-102": "Vendor review", "P-103": "Budget review", "P-104": "Vendor review"}
@@ -52,7 +77,8 @@ def test_purchase_samples(case):
     p = RD.propose(CaseFacts(PURCHASE, case["id"], case, TODAY), TrackerState(PURCHASE))
     assert p.action and p.action.kind == "route"
     assert p.action.params == {"queue": EXPECTED_QUEUE[case["id"]]}
-    assert p.confidence >= 0.8 and p.question is None
+    # evidence-derived confidence: P-102 and P-104 support the vendor rule (0.82); P-101 and P-103 stand alone (0.70, so ask)
+    assert p.confidence == (0.82 if case["id"] in ("P-102", "P-104") else 0.7) and p.question is None
     assert any(e.startswith(case["id"]) for e in p.evidence), "should cite the demo the rule came from"
 
 
@@ -60,9 +86,9 @@ def test_rules_agree_with_demo_receipts():
     """Each rule's queue matches the expected_receipt of every demo it claims as its source."""
     _, rollouts = load_all()[PURCHASE]
     receipts = {r.id: r.expected_receipt for r in rollouts}
-    for rule in PURCHASE_RULES:
+    for rule in team_ruleset(PURCHASE).rules:
         for demo in rule.source:
-            assert receipts[demo].endswith(rule.queue), (rule.id, demo)
+            assert receipts[demo].endswith(rule.action.params["queue"]), (rule.id, demo)
     assert set(demo_feedback()) == {"P-101", "P-102", "P-103", "P-104"}
 
 
@@ -155,17 +181,19 @@ def test_please_contact_me_is_not_a_contact_change():
 
 def test_budget_equal_total_is_purchasing_on_boundary():
     p = pur(total=500, budget=500)
-    assert p.action.params["queue"] == "Purchasing" and p.confidence == 0.8
+    assert p.action.params["queue"] == "Purchasing" and p.confidence == 0.7  # one demo (P-101): ask, never offer
 
 
 def test_preferred_missing_from_list_goes_to_vendor_review():
+    # difference from the old rules (listed in tests/test_convert_oracle.py): no demo shows a vendor missing from the list,
+    # so no rule covers it. The old rules offered vendor review at 0.75 (the policy asked); now it asks outright.
     p = pur(preferred="Acme", vendors=[{"name": "Other", "status": "Active"}])
-    assert p.action.params["queue"] == "Vendor review" and "Other" in p.rationale
+    assert p.action is None and p.question
 
 
 def test_inactive_never_switches_to_alternate():
     p = pur(vendors=[{"name": "Acme", "status": "inactive"}, {"name": "Beta", "status": "Active"}])
-    assert p.action.params["queue"] == "Vendor review" and "don't switch" in p.rationale
+    assert p.action.params["queue"] == "Vendor review" and "not approval to switch" in p.rationale
 
 
 def test_both_rules_fire_vendor_first_low_confidence():

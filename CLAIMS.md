@@ -14,6 +14,13 @@
 2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L6 Lychee 3-min demo runbook + fallback screenshots | lychee-runbook | DONE merged into lychee (#32), 2026-12-12 06:40 UTC
 2026-12-12 09:32 UTC | claude builder L12 labels | L12 (#47): learned tracker label map replaces `_LABELS` (learn/labels.py, gate G-conv-4) | claude/l12-labels | CLAIMED
 2026-12-12 09:36 UTC | claude builder L12 labels | L12 (#47): learned label map in, `_LABELS` deleted, G-conv-4 builder pass | claude/l12-labels | DONE PR #52 (awaiting backtest)
+2026-12-12 09:35 UTC | builder (claude) for chromium | #37 land the learning brief: docs + models.py contract changes | orchestrator/land-learning-brief | CLAIMED
+2026-12-12 09:38 UTC | builder (claude) for chromium | #38 L1 rule language + evaluator + features (learn/rules.py, features.py, evaluate.py) | claude/l1-rules | CLAIMED
+2026-12-12 10:20 UTC | builder (claude) for chromium | #38 L1 rule language + evaluator + features | claude/l1-rules | DONE PR (awaiting backtest)
+2026-12-12 11:30 UTC | builder (claude) for chromium | #39 L2 learner + verifier + replay cache (learn/learner.py, verify.py, demos.py, MARBLE_LEARNER selector) | claude/l2-learner | CLAIMED
+2026-12-12 12:00 UTC | builder (claude) for chromium | #39 L2 learner + verifier + replay cache | claude/l2-learner | DONE PR (awaiting backtest)
+2026-12-12 12:20 UTC | builder (claude) for chromium | #45 L10 convert purchase + invoice decisions to learned rules (data/learned/team, guardrails.py, tests/oracle, CI grep) | claude/l10-convert | CLAIMED
+2026-12-12 13:40 UTC | builder (claude) for chromium | #45 L10 convert purchase + invoice to learned rules | claude/l10-convert | DONE PR (awaiting backtest)
 2026-12-12 09:38 UTC | Codex | #48 L5 first PR: expense holdout, G-user-2 traces and gate entry point under evals/ | codex/l5-holdout | CLAIMED
 2026-12-12 09:42 UTC | Codex | #48 L5 first PR: 6 frozen cases, 2 rhythm traces, 14 gate slots | codex/l5-holdout | DONE fixture self-check; independent review pending
 2026-12-12 09:30 UTC | claude subagent expense | #41 L4 expense claims workflow (desk, workflow, E-301..E-304, features_expense) | claude/l4-expense | CLAIMED

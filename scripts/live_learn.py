@@ -213,6 +213,10 @@ def readiness(call: Call) -> str | None:
         vals = F.features(d.facts)
         known = [n for n, v in vals.items() if n in spec and spec[n].kind != "number"
                  and not isinstance(v.value if isinstance(v, F.Scored) else v, F.Unknown)]
+        missing = [r.feature for r in F.required_facts(call.workflow_id) if isinstance(vals.get(r.feature), F.Unknown)]
+        if missing:  # the evaluator abstains without these, so a rule learned here could never fire
+            return (f"{d.id}: required {', '.join(missing)} UNKNOWN (reply classifier, L11 #54, is not on main), "
+                    "so there is nothing the learner could condition on")
         if not known:
             return (f"{d.id}: every bool/enum feature is UNKNOWN (reply classifier, L11 #54, is not on main), "
                     "so there is nothing the learner could condition on")

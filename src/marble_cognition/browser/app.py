@@ -88,6 +88,12 @@ def _smoke_invoice(rt: DeskRuntime, out: Path) -> tuple[bool, str]:
     page.get_by_role("button", name="Read latest reply").click()
     if not _wait_for_nudge(rt, ("offer", "ask")):
         return False, f"no offer after reading the reply (last: {rt.nudge.reason if rt.nudge else None})"
+    if rt.mode == "ask":  # no trained reply model yet: the reply can't be read, so it asks; answer as demo-02's operator did
+        page.screenshot(path=str(out / "smoke-invoice-ask.png"))
+        page.locator("marble-overlay input").fill("follow up on 14/12")
+        page.locator("marble-overlay input").press("Enter")
+        if not _wait_for_nudge(rt, ("offer",), timeout_s=5):
+            return False, f"answer did not turn into an offer ({rt.nudge.reason})"
     page.screenshot(path=str(out / "smoke-invoice-offer.png"))
     action = rt.nudge.proposal.action if rt.nudge.proposal else None
     if rt.mode != "offer" or action is None or action.kind != "schedule_follow_up":

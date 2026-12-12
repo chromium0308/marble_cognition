@@ -6,7 +6,6 @@ read, gives UNKNOWN, so whatever reads these asks instead of guessing. Lane L1 r
 """
 from __future__ import annotations
 
-from ..decider import parse_money
 from ..models import CaseFacts
 
 UNKNOWN = None
@@ -27,6 +26,7 @@ DESCRIPTIONS: dict[str, str] = {
 
 def features(facts: CaseFacts) -> dict[str, Feature]:
     """Every key of DESCRIPTIONS, always; UNKNOWN where the claim doesn't show it."""
+    from ..decider import parse_money  # late: decider imports the learned path, which imports this module
     f = facts.fields or {}
     amount, limit = parse_money(f.get("amount")), parse_money(f.get("policy_limit"))
     attached = f.get("receipt_attached")

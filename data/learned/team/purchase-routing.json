@@ -1,0 +1,80 @@
+{
+  "workflow_id": "purchase-routing",
+  "version": 1,
+  "rules": [
+    {
+      "id": "preferred_inactive",
+      "when": [
+        {
+          "feature": "preferred_status",
+          "op": "eq",
+          "value": "inactive"
+        }
+      ],
+      "action": {
+        "kind": "route",
+        "params": {
+          "queue": "Vendor review"
+        },
+        "label": null
+      },
+      "say": "The preferred vendor is inactive, so it goes to vendor review. An active alternate is not approval to switch.",
+      "source": [
+        "P-102",
+        "P-104"
+      ],
+      "pinned": false
+    },
+    {
+      "id": "over_budget",
+      "when": [
+        {
+          "feature": "over_budget",
+          "op": "is_true",
+          "value": null
+        }
+      ],
+      "action": {
+        "kind": "route",
+        "params": {
+          "queue": "Budget review"
+        },
+        "label": null
+      },
+      "say": "The total {total} exceeds the remaining budget {budget}, so it goes to budget review.",
+      "source": [
+        "P-103"
+      ],
+      "pinned": false
+    },
+    {
+      "id": "clear",
+      "when": [
+        {
+          "feature": "over_budget",
+          "op": "is_false",
+          "value": null
+        },
+        {
+          "feature": "preferred_status",
+          "op": "eq",
+          "value": "active"
+        }
+      ],
+      "action": {
+        "kind": "route",
+        "params": {
+          "queue": "Purchasing"
+        },
+        "label": null
+      },
+      "say": "The total {total} is within the budget {budget} and the preferred vendor is active, so it goes to Purchasing.",
+      "source": [
+        "P-101"
+      ],
+      "pinned": false
+    }
+  ],
+  "precedence": [],
+  "default": "ask"
+}
