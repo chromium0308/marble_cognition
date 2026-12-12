@@ -19,3 +19,8 @@ updated: 2026-12-11 21:15 UTC   by: orchestrator (claude)
 ## Omen independent Lychee review
 - #28 approved. #24, #27, and #29 have change requests posted on their PRs.
 - Next check-in: the 15-minute scheduled check. Re-test only newly assigned heads.
+
+## Omen follow-up review
+- #27 fixes approved at c49438c. Integration still has an add/add conflict in lychee/__init__.py.
+- #24 at b6a0210 needs minor exact-quotation edits. #30 native check needs a Mac.
+- Next check-in: the 15-minute scheduled check.
