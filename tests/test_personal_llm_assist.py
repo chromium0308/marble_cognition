@@ -261,21 +261,46 @@ def test_planted_values_never_leave_the_machine(tmp_path):
     blob = _all_payload(c)
     for s in SECRETS:
         assert s not in blob, s
-    assert "github.com" in blob and "/acme/w/issues/4" in blob  # paths and origins do go
     assert "fills_a_value" in blob and "secret" in blob  # value_class, not value
 
 
 def test_sanitiser_allow_list():
     e = event("input", "Email", value=SECRETS[0], value_class="email", key="p")
     d = A.sanitise_event(e)
-    assert set(d) <= {"kind", "origin", "path", "title", "target", "value_class", "key"}
-    assert d["path"] == "/acme/w/issues/new" and d["origin"] == "https://github.com" and "key" not in d
+    assert set(d) == {"kind", "target", "value_class"} and d["value_class"] == "email" and d["target"]["name"] == "Email"
     assert A.sanitise_event(event(key="Enter"))["key"] == "Enter"
     assert A.sanitise_event(event(key="Ctrl+S"))["key"] == "Ctrl+S"
     t = A.sanitise_target(Target(role="link", name="See https://x.test/p?token=" + SECRETS[3], selector="#s", href="https://x.test/a/b?c=" + SECRETS[3]))
-    assert t == {"role": "link", "name": "See https://x.test/p", "href_path": "/a/b"}
-    assert A._path("https://x.test/reset/ab12cd34ef56ab78cd90") == "/reset/:id"
-    assert A._path("https://x.test/u/jo@example.com/x") == "/u/:id/x"
+    assert t == {"role": "link", "name": "See <link>"}
+    assert A.sanitise_step(Step(kind="navigate", url="https://bank.example.test/accounts/42")) == {"kind": "navigate"}
+
+
+def _keys(obj) -> set[str]:
+    if isinstance(obj, dict):
+        return set(obj) | set().union(*(_keys(v) for v in obj.values()))
+    if isinstance(obj, list):
+        return set().union(*(_keys(v) for v in obj)) if obj else set()
+    return set()
+
+
+def test_only_permitted_fields_reach_leash(tmp_path):
+    """Regression for Omen's review of #81: the real request carries names, roles and kinds only, never where the
+    owner works (origin, host, URL or href path, page title, routine title)."""
+    c = FakeClient([name_out(), A.AmbiguityOut(question="Submit or draft?"), A.RiskOut(risky=True)])
+    a = assist(c, tmp_path)
+    r = routine(origin="https://payroll.private-co.example", title="Pay the team on payroll.private-co.example",
+                steps=[Step(kind="click", target=Target(role="link", name="Download PDF", href="https://payroll.private-co.example/runs/2026-12.pdf")),
+                       Step(kind="navigate", url="https://payroll.private-co.example/approve/run-77")])
+    a.name_routine(r)
+    a.explain_ambiguity(episodes())
+    a.classify_risky(r.steps[0], r)
+    assert len(c.calls) == 3
+    for kw in c.calls:
+        user = json.loads(kw["input"][1]["content"])
+        assert _keys(user) <= A.ALLOWED_KEYS, _keys(user) - A.ALLOWED_KEYS
+    blob = _all_payload(c)
+    for leak in ("payroll", "private-co", "github.com", "/acme/", "/runs/", "/approve/", "New issue", "http", ".pdf"):
+        assert leak not in blob, leak
 
 
 # ------------------------------------------------------------------------------------------------ merge_risky, request shape

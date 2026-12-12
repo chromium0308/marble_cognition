@@ -13,9 +13,11 @@ Guarantees
 - Off whenever it cannot work: ``MARBLE_LLM_OFF=1``, no ``OPENAI_API_KEY`` or no ``openai`` package means every helper
   returns ``None`` and nothing is imported or called. Errors, timeouts and bad outputs return ``None`` too; the helpers
   never raise.
-- PRIVACY: one sanitiser (``sanitise_*``) builds every prompt from an allow-list: element role/name/tag, event kind,
-  origin, URL *path* (never query or fragment), page title, ``value_class``. ``PageEvent.value``, ``Step.value``,
-  ``Target.selector`` and ``href`` query strings are never sent. Page text is treated as data, not instructions.
+- PRIVACY: one sanitiser (``sanitise_*``) builds every prompt from an allow-list (``ALLOWED_KEYS``): element
+  role/name/tag, event or step kind, ``value_class``, named keys, whether a step fills a value, support and the risky
+  flag. Nothing that says WHERE the owner works leaves the machine: no origin, no URL or href (not even the path), no
+  page title, no routine title, and any URL inside an element name becomes ``<link>``. ``PageEvent.value``,
+  ``Step.value`` and ``Target.selector`` are never sent. Page text is treated as data, not instructions.
 - CACHE: sha256(helper, model, sanitised input) under ``~/.marble/personal/llm_cache/`` (``MARBLE_ASSIST_CACHE``).
   A hit makes no call.
 - SPEND: hard cap ``MARBLE_ASSIST_BUDGET_USD`` (default $1.00), cumulative in ``spend.json`` inside the cache directory,
@@ -90,50 +92,29 @@ _SYSTEM_RISK = (
 # ------------------------------------------------------------------------------------------------ sanitiser
 # The ONLY code that turns Marble's own objects into prompt text. Allow-list in, nothing else out.
 
-_URL_QUERY = re.compile(r"(https?://[^\s?#]+)[?#]\S*")
+_URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
+
+# Every key any prompt payload may contain (the regression test checks the real request against this set).
+ALLOWED_KEYS = frozenset({"kind", "role", "name", "tag", "target", "value_class", "key", "fills_a_value",
+                          "support", "trigger", "steps", "risky_so_far", "routine", "step"})
 _KEY_NAMED = re.compile(r"(?:(?:Ctrl|Cmd|Alt|Shift|Meta)\+)*(?:[A-Z][a-z]{1,}|F\d{1,2})")
 _KEY_COMBO = re.compile(r"(?:(?:Ctrl|Cmd|Alt|Shift|Meta)\+)+[A-Za-z0-9]")
 
 
 def _text(s: str | None, limit: int = 80) -> str:
-    out = _URL_QUERY.sub(r"\1", " ".join((s or "").split()))
+    out = _URL.sub("<link>", " ".join((s or "").split()))
     return out[:limit]
-
-
-def _mask_segment(seg: str) -> str:
-    if "@" in seg or (len(seg) >= 16 and any(c.isdigit() for c in seg)) or re.fullmatch(r"[0-9a-fA-F]{12,}", seg):
-        return ":id"  # emails and token-like ids inside a path
-    return seg[:40]
-
-
-def _path(url: str | None) -> str:
-    """URL path only: no scheme, host, query, fragment or userinfo."""
-    try:
-        path = urlsplit(url or "").path or ""
-    except ValueError:
-        return ""
-    return "/".join(_mask_segment(s) for s in path.split("/"))[:120]
-
-
-def _origin(origin: str | None) -> str:
-    try:
-        p = urlsplit(origin or "")
-        return f"{p.scheme}://{p.hostname}" if p.scheme and p.hostname else ""
-    except ValueError:
-        return ""
 
 
 def sanitise_target(t: Target | None) -> dict[str, str] | None:
     if t is None:
         return None
     out = {"role": _text(t.role, 30), "name": _text(t.name), "tag": _text(t.tag, 20)}
-    if t.href:
-        out["href_path"] = _path(t.href)
-    return {k: v for k, v in out.items() if v}  # Target.selector is dropped here, on purpose
+    return {k: v for k, v in out.items() if v}  # Target.selector and href are dropped here, on purpose
 
 
 def sanitise_event(e: PageEvent) -> dict[str, Any]:
-    out: dict[str, Any] = {"kind": e.kind, "origin": _origin(e.origin), "path": _path(e.url), "title": _text(e.title)}
+    out: dict[str, Any] = {"kind": e.kind}  # no origin, URL or page title: they say where the owner works
     tg = sanitise_target(e.target)
     if tg:
         out["target"] = tg
@@ -149,15 +130,13 @@ def sanitise_step(s: Step) -> dict[str, Any]:
     tg = sanitise_target(s.target)
     if tg:
         out["target"] = tg
-    if s.url:
-        out["path"] = _path(s.url)
     if s.value:
         out["fills_a_value"] = True  # Step.value itself is never sent
     return out
 
 
 def sanitise_routine(r: LearnedRoutine) -> dict[str, Any]:
-    return {"origin": _origin(r.origin), "title": _text(r.title), "support": r.support,
+    return {"support": r.support,  # no origin and no title: the title is rebuilt from names, not sent
             "trigger": [sanitise_step(s) for s in r.trigger[:MAX_EVENTS]],
             "steps": [sanitise_step(s) for s in r.steps[:MAX_EVENTS]], "risky_so_far": bool(r.risky)}
 
