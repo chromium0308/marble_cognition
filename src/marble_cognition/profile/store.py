@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..policy import PolicyConfig
+from .habits import HabitBook
 from .rhythm import Rhythm, Thresholds, thresholds
 from .rules import PersonalDecider, PersonalRule
 
@@ -47,6 +48,7 @@ class UserProfile:
     name: str
     rules: list[PersonalRule] = field(default_factory=list)
     rhythm: Rhythm = field(default_factory=Rhythm)
+    habits: HabitBook = field(default_factory=HabitBook)  # what review outcomes taught (profile/habits.py)
 
     # --- what the rest of the system reads -----------------------------------------------------------------------
     def thresholds(self) -> Thresholds:
@@ -73,7 +75,7 @@ class UserProfile:
                 f"Pause before an offer: {t.idle_before_offer_ms / 1000:.1f} s; typing quiet: "
                 f"{t.typing_quiet_ms / 1000:.1f} s; walked off after {t.walked_off_ms / 1000:.0f} s "
                 f"({tag}, {len(self.rhythm.between_steps_ms)} steps)")})
-        return rows
+        return rows + self.habits.rows()
 
     def forget(self, kind: str, key: str = "") -> bool:
         if kind == "rule":
@@ -84,6 +86,8 @@ class UserProfile:
             had = self.rhythm.samples > 0
             self.rhythm = Rhythm()
             return had
+        if kind == "habit":
+            return self.habits.forget(key)
         return False
 
     def to_json(self) -> dict:
@@ -117,13 +121,17 @@ class ProfileStore:
         rhythm = Rhythm()
         if (d / "rhythm.json").exists():
             rhythm = Rhythm.from_json(json.loads((d / "rhythm.json").read_text(encoding="utf-8")))
-        return UserProfile(user_id, str(meta.get("name") or user_id), rules, rhythm)
+        habits = HabitBook()
+        if (d / "habits.json").exists():
+            habits = HabitBook.from_json(json.loads((d / "habits.json").read_text(encoding="utf-8")))
+        return UserProfile(user_id, str(meta.get("name") or user_id), rules, rhythm, habits)
 
     def save(self, p: UserProfile) -> None:
         d = self.path(p.user_id)
         d.mkdir(parents=True, exist_ok=True)
         _atomic_write(d / "profile.json", p.to_json())
         _atomic_write(d / "rhythm.json", p.rhythm.to_json())
+        _atomic_write(d / "habits.json", p.habits.to_json())
 
     def create_new_person(self) -> UserProfile:
         """A blank profile (no rules, no rhythm): defaults everywhere. Ids person-1, person-2, ..."""

@@ -81,6 +81,7 @@ class Step:
     rule_id: str | None
     confidence: float | None
     rationale: str
+    habit: str | None = None  # the person's habit that filled a value in this step (profile/habits.py)
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,7 @@ class ReviewCard:
     question: str | None  # the open question on a draft card
     proposal: Proposal
     away: str = ""  # why we think they were away, for the "?" reason
+    receipt: str = ""  # what the hidden branch's own desk showed after the planned write (profile/resume.py); "" = no branch
 
     @property
     def action(self) -> Action | None:
@@ -125,6 +127,8 @@ class ReviewCard:
                 parts.append(f"rule {s.rule_id}")
             if s.confidence is not None:
                 parts.append(f"{round(s.confidence * 100)}% sure")
+            if s.habit:
+                parts.append(s.habit)
             return " · ".join(parts)
 
         return {
@@ -136,6 +140,7 @@ class ReviewCard:
             "diff": [{"field": d.field, "before": d.before, "after": d.after} for d in self.diff],
             "checks": [{"name": c.name, "ok": c.ok, "detail": c.detail} for c in self.checks],
             "question": self.question or "",
+            "receipt": self.receipt,
             "buttons": list(self.buttons),
         }
 

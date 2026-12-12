@@ -1,0 +1,304 @@
+"""L9 (#44): fill in the gaps, the hidden branch and the review outcomes, in real Chrome. Gates G-user-3, G-user-4, G-user-7.
+
+The invariants: the real desk is never written before an explicit Merge (DOM snapshot); Close leaves it byte for byte
+as it was; Check out fills and stops before Save; a gap is a draft card with only Close and the question; Merge /
+Check out / Close feed the trust ledger and the habits of the person on screen, and nobody else.
+"""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from marble_cognition.browser.app import open_desk
+from marble_cognition.browser.overlay import overlay_state
+from marble_cognition.models import Activity, Mode, Phase, TrackerState
+from marble_cognition.policy import QuietPolicy
+from marble_cognition.profile import ProfileStore
+from marble_cognition.profile.habits import SIGN_OFF, HabitBook, apply_habits, sign_off_of
+from marble_cognition.profile.seed import seed
+from marble_cognition import gaps
+from marble_cognition.models import Action
+from marble_cognition.tracker import WorkflowTracker
+from marble_cognition.traces import load_all
+from marble_cognition.trust import TrustLedger
+
+PACK = [
+    {"id": "INV-311", "name": "Birch Studio", "reply": "We will pay by the end of next week."},
+    {"id": "INV-312", "name": "Cedar Works", "reply": "Please note our bank details have changed: use the new IBAN."},
+    {"id": "INV-313", "name": "Larch Co", "reply": "We will pay by the end of next week."},
+]
+FOLLOW_KEY = "invoice-follow-up:schedule_follow_up"
+REMINDER_KEY = "invoice-follow-up:draft_reminder"
+
+
+@pytest.fixture(scope="module")
+def browser():
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        try:
+            b = pw.chromium.launch(channel="chrome", headless=True)
+        except Exception as e:
+            pytest.skip(f"Chrome can't launch: {e}")
+        yield b
+        b.close()
+
+
+@pytest.fixture
+def rig(browser, tmp_path):
+    made = []
+
+    def build(user="sam", trust=True):
+        store = ProfileStore(tmp_path / "profiles")
+        seed(store)
+        ledger = TrustLedger(tmp_path / "trust.json") if trust else None
+        parts = {"trust": ledger, "policy": QuietPolicy(trust=ledger)} if trust else {}
+        rt = open_desk(browser, "invoice", out=tmp_path, log=lambda *_: None, user_id=user, store=store,
+                       learn_seeded=False, **parts)
+        cases = tmp_path / "cases.json"
+        cases.write_text(json.dumps(PACK), encoding="utf-8")
+        rt.page.locator("#load").set_input_files(str(cases))
+        rt.run(timeout_s=0.3)
+        made.append(rt)
+        return rt, store, ledger
+
+    yield build
+    for rt in made:
+        rt.page.context.close()
+
+
+def read_reply(rt, case="INV-311 · Birch Studio"):
+    rt.page.get_by_role("button", name=case).click()
+    rt.page.get_by_role("button", name="Read latest reply").click()
+    rt.run(timeout_s=0.4)
+    assert rt.tracker.state.phase is Phase.AT_DECISION
+
+
+def desk_dom(page) -> str:
+    """The whole real desk as the DOM holds it (every field value too), minus our own overlay."""
+    return page.evaluate("""() => {
+        const c = document.documentElement.cloneNode(true);
+        c.querySelectorAll('marble-overlay, script, style').forEach(e => e.remove());
+        const fields = [...document.querySelectorAll('input, textarea')].map(e => e.id + '=' + e.value);
+        return c.outerHTML + '\\n' + fields.join('|');}""")
+
+
+def status(page) -> str:
+    return " ".join(page.locator("#status").text_content().split())
+
+
+def away(rt):
+    rt.handle({"kind": "visibility", "hidden": True})
+    assert rt.run(until=lambda: rt._gap is not None and rt._gap["card"] is not None, timeout_s=5)
+
+
+def back(rt):
+    rt.handle({"kind": "visibility", "hidden": False})
+    assert rt.run(until=lambda: rt.mode == "review", timeout_s=5)
+
+
+def standing(ledger, user, key):
+    s = ledger.standing(user, key)
+    return s.accepts, s.outcomes
+
+
+# --- pure: the tracker owns PAUSED ------------------------------------------------------------------------------------
+def test_the_tracker_owns_paused_and_resumes_on_the_next_event():
+    from marble_cognition.models import UIEvent
+
+    wf, _ = load_all()["invoice-follow-up"]
+    t = WorkflowTracker(wf)
+    t.observe(UIEvent(1, "click", "INV-204 · Fern Workshop"))
+    t.observe(UIEvent(2, "click", "Read latest reply"))
+    assert t.state.phase is Phase.AT_DECISION
+    act = Activity(now_ms=100_000, ms_since_keystroke=None, ms_since_pointer=500, focused_editable=False)
+    assert t.away(act, hidden=False, timing=gaps.Timing()) is None and t.state.phase is Phase.AT_DECISION
+    assert t.away(act, hidden=True, timing=gaps.Timing()) == "you switched away"
+    assert t.state.phase is Phase.PAUSED
+    t.observe(UIEvent(3, "click", "Read latest reply"))  # they are back
+    assert t.state.phase is Phase.AT_DECISION
+    t.away(act, hidden=True, timing=gaps.Timing())
+    t.resume()
+    assert t.state.phase is Phase.AT_DECISION
+
+
+def test_the_tracker_never_pauses_while_typing_or_when_idle_between_cases():
+    from marble_cognition.models import UIEvent
+
+    wf, _ = load_all()["invoice-follow-up"]
+    t = WorkflowTracker(wf)
+    act = Activity(now_ms=100_000, ms_since_keystroke=500, ms_since_pointer=40_000, focused_editable=False)
+    assert t.away(act, True, gaps.Timing()) is None  # no case: nothing to pause
+    t.observe(UIEvent(1, "click", "INV-204 · Fern Workshop"))
+    assert t.away(act, True, gaps.Timing()) is None  # a keystroke half a second ago
+    assert t.away(Activity(100_000, None, 40_000, True), True, gaps.Timing()) is None  # a focused field
+    assert t.state.phase is not Phase.PAUSED
+
+
+# --- pure: habits ----------------------------------------------------------------------------------------------------
+def test_a_habit_needs_three_consistent_cases_and_no_recent_counter_example():
+    b = HabitBook()
+    for _ in range(2):
+        b.observe(SIGN_OFF, "Best,\nSam")
+    assert b.get(SIGN_OFF) is None
+    b.observe(SIGN_OFF, "Best,\nSam")
+    assert b.get(SIGN_OFF) == "Best,\nSam"
+    b.observe(SIGN_OFF, "Regards,\nSam")  # a counter-example in the last 5
+    assert b.get(SIGN_OFF) is None
+    assert HabitBook.from_json(b.to_json()).seen == b.seen
+
+
+def test_a_habit_fills_the_sign_off_and_never_picks_a_branch():
+    body = "Hello A,\n\nPlease tell us the date.\n\nKind regards,\nAccounts"
+    assert sign_off_of(body) == "Kind regards,\nAccounts"
+    b = HabitBook({SIGN_OFF: ["Best,\nSam"] * 3})
+    action, note = apply_habits(b, Action("draft_reminder", {"body": body}, "Draft"))
+    assert action.params["body"].endswith("Best,\nSam") and "Please tell us the date." in action.params["body"] and note
+    follow = Action("schedule_follow_up", {"date": "2026-12-14"}, "Follow up")
+    assert apply_habits(b, follow) == (follow, None)
+
+
+# --- G-user-7: while away the real desk is untouched, the branch has the work and its receipt -------------------------
+def test_while_away_main_has_zero_writes_and_the_branch_holds_the_planned_receipt(rig):
+    rt, store, L = rig("alex")
+    read_reply(rt)
+    main0 = desk_dom(rt.page)
+    away(rt)
+    assert desk_dom(rt.page) == main0 and not rt.results  # zero writes while away
+    branch = rt._gap["branch"]
+    assert branch is not None and branch.page is not rt.page and len(rt.page.context.pages) == 2
+    card = rt._gap["card"]
+    assert card.kind == "ready" and card.action.kind == "schedule_follow_up"
+    # the branch really did the work, on its own copy
+    assert status(branch.page) == f"Status: {card.action.label.replace('Schedule follow-up for ', 'Follow-up on ')}" \
+        or status(branch.page) == f"Status: Follow-up on {card.action.params['date']}"
+    assert branch.receipt == f"Follow-up on {card.action.params['date']}" == card.receipt
+    # every planned step is a commit with the rule behind it
+    assert [c.label for c in branch.commits][-1] == card.action.label and all(c.ok for c in branch.commits)
+    assert all(c.rule_id and c.rule_id.startswith("personal:") for c in branch.commits)
+    assert [r for r in branch.replayed] == ["INV-311 · Birch Studio", "Read latest reply"] and not branch.skipped
+    back(rt)
+    assert desk_dom(rt.page) == main0  # the review card is up and the desk still has not been touched
+    shown = overlay_state(rt.page)["review"]
+    assert "rule personal:vague_week_monday" in shown and card.action.label in shown
+    assert rt.page.locator("marble-overlay").get_by_role("button", name="Merge").is_visible()
+
+
+# --- G-user-3: Merge, Check out, Close -----------------------------------------------------------------------------
+def test_merge_gives_the_receipt_the_persons_own_rules_give_and_feeds_the_ledger(rig, browser, tmp_path):
+    rt, store, L = rig("alex")
+    read_reply(rt)
+    away(rt)
+    planned = rt._gap["branch"].receipt
+    back(rt)
+    rt.page.locator("marble-overlay").get_by_role("button", name="Merge").click()
+    assert rt.run(until=lambda: bool(rt.results), timeout_s=5)
+    assert rt.results[-1][1].ok and status(rt.page) == f"Status: {planned}"
+    assert rt._gap is None and len(rt.page.context.pages) == 1  # the branch is gone
+    assert standing(L, "alex", "personal:vague_week_monday") == (1, 1) or standing(L, "alex", FOLLOW_KEY) == (1, 1)
+    # control: the same person accepting their own offer on the same case gets the same receipt
+    ctl, _, _ = rig("alex", trust=False)
+    read_reply(ctl)
+    assert ctl.run(until=lambda: ctl.mode == "offer", timeout_s=5)
+    ctl.handle({"kind": "accept"})
+    assert ctl.run(until=lambda: bool(ctl.results), timeout_s=5)
+    assert status(ctl.page) == status(rt.page)
+
+
+def test_check_out_fills_the_fields_and_stops_before_save(rig):
+    rt, store, L = rig("alex")
+    read_reply(rt)
+    away(rt)
+    planned = rt._gap["card"].action.params["date"]
+    back(rt)
+    rt.page.locator("marble-overlay").get_by_role("button", name="Check out").click()
+    assert rt.run(until=lambda: rt._gap is None, timeout_s=5)
+    assert rt.page.locator("#date").input_value() == planned
+    assert status(rt.page) == "Status: Open" and not rt.page.locator("#notice").text_content().strip()  # no Save pressed
+    assert len(rt.page.context.pages) == 1
+
+
+def test_close_leaves_the_desk_byte_for_byte_and_feeds_only_this_persons_ledger(rig):
+    rt, store, L = rig("alex")
+    read_reply(rt)
+    main0 = desk_dom(rt.page)
+    away(rt)
+    back(rt)
+    rt.page.locator("marble-overlay").get_by_role("button", name="Close").click()
+    assert rt.run(until=lambda: rt._gap is None, timeout_s=5)
+    assert desk_dom(rt.page) == main0 and not rt.results  # field diff = 0
+    assert len(rt.page.context.pages) == 1
+    outcomes = [h["outcome"] for s in L.standings("alex") for h in s.history]
+    assert outcomes == ["dismiss"] and L.standings("sam") == []
+
+
+# --- G-user-4: a gap is a draft with the open question ------------------------------------------------------------
+def test_a_gap_is_a_draft_with_only_close_and_the_question_and_changes_nothing(rig):
+    rt, store, L = rig("sam")
+    read_reply(rt, "INV-312 · Cedar Works")  # bank details changed: the decider abstains, a pinned stop
+    main0 = desk_dom(rt.page)
+    away(rt)
+    card = rt._gap["card"]
+    assert card.kind == "draft" and card.question and card.buttons == ("close",)
+    assert not rt._gap["branch"].commits and desk_dom(rt.page) == main0
+    back(rt)
+    shown = overlay_state(rt.page)["review"]
+    assert card.question[:30] in shown and "Close" in shown and "Merge" not in shown and "Check out" not in shown
+    assert rt.review("merge") is None and rt.review("checkout") is None and not rt.results  # nothing to merge
+    assert desk_dom(rt.page) == main0
+    rt.page.locator("marble-overlay").get_by_role("button", name="Close").click()
+    assert rt.run(until=lambda: rt._gap is None, timeout_s=5)
+    assert desk_dom(rt.page) == main0 and L.standings("sam") == []  # a draft has no rule to dismiss
+
+
+def test_a_plan_over_what_the_person_already_typed_is_a_draft(rig):
+    rt, store, L = rig("sam")
+    read_reply(rt)
+    # their own half-written draft sits in the field (set without events: the tracker still says "deciding")
+    rt.page.evaluate("() => { document.getElementById('body').value = 'Hi, quick note'; }")
+    main0 = desk_dom(rt.page)
+    away(rt)
+    card = rt._gap["card"]
+    assert card.kind == "draft" and "already started" in card.question and desk_dom(rt.page) == main0
+
+
+# --- learning from the review: the right person's ledger and habits -----------------------------------------------
+def test_merge_teaches_the_persons_sign_off_habit_and_nobody_elses(rig):
+    rt, store, L = rig("sam")
+    read_reply(rt)
+    away(rt)
+    card = rt._gap["card"]
+    assert card.kind == "ready" and card.action.kind == "draft_reminder"
+    back(rt)
+    rt.handle({"kind": "review", "choice": "merge"})
+    rt.run(timeout_s=0.3)
+    assert status(rt.page) == "Status: Reminder drafted"
+    assert standing(L, "sam", card.proposal.rule_id) == (1, 1) and L.standings("alex") == []
+    assert store.load("sam").habits.seen[SIGN_OFF] == ["Kind regards,\nAccounts"]
+    assert store.load("alex").habits.seen == {}
+
+
+def test_a_learned_habit_fills_the_branch_and_check_out_plus_own_save_teaches_the_next_one(rig):
+    rt, store, L = rig("sam")
+    rt.profile.habits = HabitBook({SIGN_OFF: ["Best,\nSam"] * 3})
+    read_reply(rt)
+    away(rt)
+    card, branch = rt._gap["card"], rt._gap["branch"]
+    assert card.kind == "ready" and card.action.params["body"].endswith("Best,\nSam")
+    assert any(c.habit and "Best, / Sam" in c.habit for c in branch.commits)
+    assert "habit: you close reminders" in json.dumps(card.view())
+    assert branch.page.locator("#body").input_value().endswith("Best,\nSam")  # the branch used the habit
+    back(rt)
+    rt.handle({"kind": "review", "choice": "checkout"})
+    rt.run(timeout_s=0.3)
+    assert status(rt.page) == "Status: Open"
+    body = rt.page.locator("#body").input_value()
+    assert body.endswith("Best,\nSam")
+    # the person edits the sign-off and saves it themselves: that is the new signal, and Check out cost one rung
+    rt.page.locator("#body").fill(body.replace("Best,\nSam", "Cheers,\nSam"))
+    rt.page.get_by_role("button", name="Save draft").click()
+    rt.run(timeout_s=0.6)
+    assert rt.profile.habits.seen[SIGN_OFF][-1] == "Cheers,\nSam" and store.load("sam").habits.seen[SIGN_OFF][-1] == "Cheers,\nSam"
+    assert [h["outcome"] for s in L.standings("sam") for h in s.history] == ["edit"]
+    assert L.standings("alex") == []
