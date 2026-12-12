@@ -262,3 +262,13 @@ def test_seeded_replay_with_why_offers_the_ambiguity_the_fake_model_wrote(monkey
                                       "vendors": [{"name": "Acme", "status": "Inactive"}]}, "2026-12-07")
     out = V.learn_and_verify(L.make_learner(), DEMOS, PURCHASE, current_facts=f)
     assert out.learned and out.question and "preferred_status is inactive" in out.question
+
+
+def test_teach_replay_falls_back_to_simple_on_a_miss_and_says_so(tmp_path, capsys):
+    demos = purchase_demos(with_why=True)
+    strict, soft = L.ReplayLearner(tmp_path), L.ReplayWithSimpleFallback(tmp_path)
+    with pytest.raises(L.ReplayMiss):
+        strict.learn(demos, PURCHASE)
+    out = soft.learn(demos, PURCHASE)
+    assert out and soft.fell_back
+    assert "replay miss" in capsys.readouterr().err
