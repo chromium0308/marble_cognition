@@ -37,6 +37,11 @@ def team_dir() -> Path:
     return Path(os.environ.get("MARBLE_TEAM_RULES") or TEAM_DIR)
 
 
+def canonical_sha256(path: Path) -> str:
+    """SHA-256 of the file with CRLF turned into LF, so a Windows checkout (autocrlf) hashes the same as a Linux one."""
+    return hashlib.sha256(Path(path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def _c(feature: str, op: str, value=None) -> Condition:
     return Condition(feature=feature, op=op, value=value)
 
@@ -117,15 +122,15 @@ def build(directory: Path | None = None) -> dict[str, Path]:
         if not v.accepted:
             raise ValueError(f"{wid}: the verifier rejected the seed rules: {list(v.problems)}")
         path = out / f"{wid}.json"
-        path.write_text(dumps(rs), encoding="utf-8")
+        path.write_bytes(dumps(rs).encode("utf-8"))  # LF on every platform
         paths[wid] = path
         manifest[wid] = {
             "file": path.name, "version": rs.version, "rules": [r.id for r in rs.rules],
             "demos": [d.id for d in demos_for(wid)], "replay": dict(v.replay), "leave_one_out": dict(v.loo),
-            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "sha256": canonical_sha256(path),
             "origin": "seed rules written by hand from the sample demos, verified by learn/verify.py; no model call",
         }
-    (out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (out / "manifest.json").write_bytes((json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
     return paths
 
 

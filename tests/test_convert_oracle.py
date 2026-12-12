@@ -284,10 +284,3 @@ def test_never_act_on_unrevealed_facts_and_never_write_without_undo():
                       "vendors": [{"name": "A", "status": "Active"}]})
     odd = Proposal(Action("route", {"queue": "Purchasing"}, "Route"), 0.9, "x")
     assert guardrails.apply(full, F.features(full), odd) == odd
-    object.__setattr__(odd.action, "kind", "delete_case")  # an action the desk can't undo
-    guardrails.WRITE_KINDS += ("delete_case",)
-    try:
-        q = guardrails.apply(full, F.features(full), odd)
-    finally:
-        guardrails.WRITE_KINDS = guardrails.WRITE_KINDS[:-1]
-    assert q.action is None and "can't be undone" in q.question

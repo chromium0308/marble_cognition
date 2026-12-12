@@ -8,7 +8,7 @@ Four guardrails, each line commented with why:
      learned reply classifier. If either fires, we ask.
   2. never switch vendor: an inactive or missing preferred vendor goes to vendor review, whatever else a rule says.
   3. never act on facts not on screen (or not readable): wait for the click, or ask.
-  4. never write without an undo path: an action the desk can't undo is a question, never a write.
+  4. never write without an undo path: the executor says what can be restored; anything else is a question.
 
 The same "never switch vendor" rule is also registered as a *pinned rule* in the rule language, so the verifier, the trust
 ladder and the panels treat it like any rule (``learn.verify.pinned_rules`` reads it from here).
@@ -64,8 +64,41 @@ def _plain(v: Any) -> Any:
 
 # ------------------------------------------------------------------------------------------------ 4. undo
 
-UNDOABLE_KINDS = ("route", "draft_reminder", "schedule_follow_up")  # the desk's 5 s undo covers each of these writes
-WRITE_KINDS = ("route", "draft_reminder", "schedule_follow_up")  # open_case only navigates; every other kind is a write
+NAVIGATION_KINDS = ("open_case",)  # moves to another case, writes nothing
+
+
+def _executor():
+    """The executor is the single source of truth for what can be written and what can be restored."""
+    try:
+        from .browser import executor
+    except Exception:  # can't inspect it: fail closed (ask) rather than assume an undo path
+        return None
+    return executor
+
+
+def _prior_state(facts: CaseFacts) -> dict[str, Any]:
+    """What the desk showed before the write, in the shape ``executor.restorable`` reads (status + draft/date fields)."""
+    f = facts.fields or {}
+    status = re.sub(r"^status:\s*", "", " ".join(str(f.get("status") or "").split()), flags=re.I)
+    return {"status": status, "body": f.get("body"), "date": f.get("date"), "receipt": f.get("receipt")}
+
+
+def can_execute(action: Any) -> bool:
+    """The executor knows how to carry this action out (or it is plain navigation)."""
+    ex = _executor()
+    return ex is not None and (action.kind in ex.WRITES or action.kind in NAVIGATION_KINDS)
+
+
+def can_undo(facts: CaseFacts, action: Any) -> bool:
+    """The executor could truly restore the case after this write (``executor.restorable``); navigation needs no undo."""
+    if action.kind in NAVIGATION_KINDS:
+        return True
+    ex = _executor()
+    if ex is None or action.kind not in ex.WRITES:
+        return False
+    desk = "purchase" if facts.workflow_id == PURCHASE else "invoice"
+    return bool(ex.restorable(desk, action, _prior_state(facts)))
+
 
 # ------------------------------------------------------------------------------------------------ pinned rule (rule language)
 
@@ -109,8 +142,11 @@ def _readable_date(s: Any) -> bool:
     return True
 
 
-def apply(facts: CaseFacts, feats: Mapping[str, Any], proposal: Proposal) -> Proposal:
-    """The proposal, or an abstain with a question. Only ever stricter."""
+def apply(facts: CaseFacts, feats: Mapping[str, Any], proposal: Proposal, *, acting: bool = False) -> Proposal:
+    """The proposal, or an abstain with a question. Only ever stricter.
+
+    ``acting=True`` is the Do rung: the agent would write by itself, so an undo path must exist (guardrail 4). An offer
+    (``acting=False``) is still the person's click, so it needs only an action the executor can carry out."""
     from . import decider as perception  # reading what is on screen; imported late because decider calls into learn/
 
     if proposal.action is None:
@@ -119,10 +155,14 @@ def apply(facts: CaseFacts, feats: Mapping[str, Any], proposal: Proposal) -> Pro
     f = facts.fields or {}
     name, case = str(f.get("name") or "the customer"), str(f.get("id") or facts.case_id)
 
-    # 4. never write without an undo path: an action outside the undoable set is asked about, never written
-    if proposal.action.kind in WRITE_KINDS and proposal.action.kind not in UNDOABLE_KINDS:
-        return _stop(proposal, "undo", f"'{proposal.action.label}' can't be undone",
-                     f"'{proposal.action.label}' can't be undone. Do it yourself?")
+    # 4. never write without an undo path. Derived from the executor, not from a list kept here: an action it can't carry
+    #    out is a question always; at the Do rung (acting) a write it can't restore is a question too
+    if not can_execute(proposal.action):
+        return _stop(proposal, "undo", f"'{proposal.action.label}' isn't something the desk can carry out and undo",
+                     f"I can't do '{proposal.action.label}' safely. Do it yourself?")
+    if acting and not can_undo(facts, proposal.action):
+        return _stop(proposal, "undo", f"'{proposal.action.label}' can't be undone, so I won't do it on my own",
+                     f"'{proposal.action.label}' can't be undone. Do it yourself, or go ahead?")
 
     if facts.workflow_id == PURCHASE:
         # 3. never act on facts not on screen: the budget and vendor list appear only after a click
