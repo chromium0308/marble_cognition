@@ -33,6 +33,7 @@ from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from ..llm import model_override, openai_client
 from . import features as F
 from .demos import Demonstration, action_json
 from .rules import Condition, Precedence, RuleSet, dumps
@@ -221,13 +222,11 @@ class OpenAILearner:
 
     @property
     def model(self) -> str:
-        return self._model or os.environ.get("OPENAI_LEARNER_MODEL") or os.environ.get("OPENAI_MODEL") or DEFAULT_MODEL
+        return self._model or model_override() or os.environ.get("OPENAI_LEARNER_MODEL") or os.environ.get("OPENAI_MODEL") or DEFAULT_MODEL
 
     def _get_client(self) -> Any:
         if self._client is None:
-            import openai  # the ``llm`` extra
-
-            self._client = openai.OpenAI(timeout=self.timeout)
+            self._client = openai_client(timeout=self.timeout)
         return self._client
 
     def learn(self, demos: Sequence[Demonstration], workflow_id: str, current: RuleSet | None = None) -> list[RuleSet]:
