@@ -242,3 +242,18 @@ def test_slack_copy_link_reaches_the_system_clipboard(browser, granted):
         assert page.locator("#paste-target").input_value() == permalink
     finally:
         ctx.close()
+
+
+@pytest.mark.parametrize("sabotage", [
+    "document.getElementById('priority').addEventListener('change', e => { e.target.value = ''; })",  # a pick that does not take
+    "document.querySelector('#priority option:nth-child(2)').remove()",  # the option is missing (P1 gone)
+])
+def test_executor_refuses_when_a_select_pick_does_not_take(slack, jira, sabotage):
+    from marble_cognition.lychee.executor import Executor
+    jira.evaluate(sabotage)
+    before = len(jira.evaluate("window.__jira.issues()"))
+    res = Executor(slack, jira, timeout_ms=1500).file_issue(
+        "M-4", {"summary": "Checkout is broken", "steps": "click it", "component": "Checkout", "priority": "P1", "labels": "x", "link": "https://x/p"})
+    assert not res.ok and res.refused and not res.ticket and "Priority" in res.message and "P1" in res.message and "not filing" in res.message
+    assert len(jira.evaluate("window.__jira.issues()")) == before  # Create was never clicked
+    assert not jira.locator("#create-form").is_visible()  # and no half-filled form is left to block the next try

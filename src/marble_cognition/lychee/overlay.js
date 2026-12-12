@@ -130,7 +130,7 @@
     if (key === "Tab") tabAt = Date.now();
     if (key === "Tab" && plain && !e.shiftKey && !editable && shown && (mode === "offer" || mode === "preview" || mode === "reply")) {
       e.preventDefault(); e.stopImmediatePropagation();
-      send({ kind: "accept", t_ms: Date.now() });
+      send({ kind: "accept", stage: mode, t_ms: Date.now() });
       return;
     }
     if (key === "Escape" && shown && (mode === "offer" || mode === "ask" || mode === "preview" || mode === "reply")) {
@@ -321,7 +321,7 @@
     for (const b of v.buttons || []) {
       const n = el("button", "btn" + (b.primary ? " primary" : ""), b.label);
       n.type = "button";
-      n.addEventListener("click", (e) => { e.stopPropagation(); act.last_action_ms = Date.now(); send({ kind: b.kind }); pushAct(true); });
+      n.addEventListener("click", (e) => { e.stopPropagation(); act.last_action_ms = Date.now(); send(b.stage ? { kind: b.kind, stage: b.stage } : { kind: b.kind }); pushAct(true); });
       ui.btns.append(n);
     }
     ui.btns.hidden = !(v.buttons || []).length;

@@ -124,10 +124,15 @@ def test_no_recipes_means_no_offer(tmp_path):
     assert r.rt.mode == "silent" and "haven't learned" in r.rt.reason
 
 
+def accept_msg(rt):
+    """What the overlay sends: an accept naming the card it was pressed on (the offer, or the flow's stage)."""
+    return {"kind": "accept", "stage": rt.flow.stage if rt.flow is not None else "offer"}
+
+
 def accept_all(rig, answer=0):
     rig.advance(3000)
     assert rig.rt.mode == "offer"
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     assert rig.rt.mode == "ask"
     asked = []
     while rig.rt.mode == "ask":  # every question, in order: the first option for labels, `answer` for priority
@@ -139,9 +144,9 @@ def accept_all(rig, answer=0):
 
 def file_and_reply(rig, t_ms=None):
     """Tab on the preview files the Jira issue; the card then asks about the reply; Tab again sends it."""
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     assert rig.rt.mode == "reply" and not rig.ex.replied
-    rig.rt.handle({"kind": "accept", **({"t_ms": t_ms} if t_ms else {})})
+    rig.rt.handle({**accept_msg(rig.rt), **({"t_ms": t_ms} if t_ms else {})})
 
 
 def test_ask_preview_execute_and_undo(rig):
@@ -150,12 +155,12 @@ def test_ask_preview_execute_and_undo(rig):
     assert rows["Priority"] == "P2" and rows["Reply in M-4"].startswith("Filed SHOP-<n>: https://")
     assert list(rows)[:6] == ["Summary", "Steps to reproduce", "Component", "Labels", "Priority", "Slack link"]
     assert not rig.ex.filed  # nothing is written before the Tab on the preview
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     v = rig.slack.views[-1]
     assert v["mode"] == "reply" and not rig.ex.replied  # Jira is filed; Slack waits for its own confirmation
     assert v["chip"] == "Filed SHOP-102. Reply in thread M-4?" and "Filed SHOP-102: https://northwind.jira.test/browse/SHOP-102" in v["sub"]
     assert v["hint"] == "Tab to send the reply, Esc to skip"
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     assert rig.ex.replied == [("M-4", "SHOP-102")]
     msg_id, fields = rig.ex.filed[0]
     assert msg_id == "M-4" and fields["priority"] == "P2" and fields["component"] == "Checkout"
@@ -366,12 +371,12 @@ def test_sigterm_is_a_clean_exit_with_running_false(tmp_path, round_):
 
 def test_labels_and_priority_are_both_asked_and_none_means_no_labels(rig):
     rig.advance(3000)
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     seen = []
     while rig.rt.mode == "ask":
         v = rig.slack.views[-1]
         seen.append((rig.rt.flow.open_ask().field, v["options"]))
-        rig.rt.handle({"kind": "accept"})  # Tab during a question never files
+        rig.rt.handle(accept_msg(rig.rt))  # Tab during a question never files
         assert not rig.ex.filed
         ask = rig.rt.flow.open_ask()
         pick = len(ask.options) - 1 if ask.field == "labels" else 0
@@ -379,14 +384,14 @@ def test_labels_and_priority_are_both_asked_and_none_means_no_labels(rig):
     fields = [f for f, _ in seen]
     assert fields[0] == "labels" and "priority" in fields, seen
     assert seen[0][1][-1] == "(no labels)"
-    rig.rt.handle({"kind": "accept"})  # preview -> Jira
+    rig.rt.handle(accept_msg(rig.rt))  # preview -> Jira
     assert rig.ex.filed[0][1]["labels"] == ""
 
 
 # --- review round: separate reply confirmation, partial failure, drafts, thread switch, races, errors -------------------------
 def test_esc_on_the_reply_skips_it_keeps_the_ticket_and_offers_undo(rig):
     accept_all(rig)
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     rig.rt.handle({"kind": "dismiss"})  # Esc on the reply card
     assert not rig.ex.replied and rig.rt.filed["M-4"] == "SHOP-102"
     v = rig.slack.views[-1]
@@ -405,14 +410,14 @@ def test_reply_failure_keeps_the_key_marks_filed_and_offers_undo(rig):
     assert v["mode"] == "done" and "SHOP-102 created, reply failed" in v["status"] and v["undo"] == 5
     rig.advance(6000)
     assert rig.rt.mode == "silent" and "already filed" in rig.rt.reason
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     assert len(rig.ex.filed) == 1
 
 
 def test_refusal_to_overwrite_work_shows_a_clear_card_and_writes_nothing(rig):
     rig.ex.refuse = "You have an unsent draft in M-4; Lychee won't overwrite it"
     accept_all(rig)
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     v = rig.slack.views[-1]
     assert rig.rt.flow is None and not rig.ex.filed and not rig.rt.filed
     assert v["status"] == "Not done: You have an unsent draft in M-4; Lychee won't overwrite it" and v["ok"] is False
@@ -423,13 +428,13 @@ def test_opening_another_thread_cancels_the_flow(rig):
     rig.slack.data = {"messages": [BUG, CHAT], "open": "M-5"}
     rig.advance(300)
     assert rig.rt.flow is None and not rig.ex.filed
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     assert not rig.ex.filed
 
 
 def test_opening_another_thread_on_the_reply_card_skips_the_reply(rig):
     accept_all(rig)
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     rig.slack.data = {"messages": [BUG, CHAT], "open": "M-5"}
     rig.advance(300)
     assert rig.rt.flow is None and not rig.ex.replied and rig.rt.filed["M-4"] == "SHOP-102"
@@ -444,7 +449,7 @@ def test_open_thread_and_tab_in_one_batch_never_mix_messages(tmp_path):
     r.slack.data = {"messages": [other, BUG], "open": "M-7"}
     r.rt._read_slack()  # an Open thread click in the same pump moves the focus to M-7, but nothing is re-decided yet
     assert r.rt.focus == "M-7"
-    r.rt.handle({"kind": "accept"})  # Tab in the same batch: must not build M-7's flow from M-4's match
+    r.rt.handle(accept_msg(r.rt))  # Tab in the same batch: must not build M-7's flow from M-4's match
     assert r.rt.flow is None and not r.ex.filed
 
 
@@ -452,7 +457,7 @@ def test_message_text_changing_under_a_flow_cancels_the_write(rig):
     accept_all(rig)
     rig.slack.data = {"messages": [{**BUG, "text": BUG["text"] + " (edited)"}], "open": None}
     rig.rt._read_slack()
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     assert not rig.ex.filed and rig.rt.flow is None
 
 
@@ -466,7 +471,7 @@ def test_a_policy_error_goes_silent_with_the_reason_and_drops_the_offer(rig):
     rig.rt.policy.decide = boom
     rig.advance(300)
     assert rig.rt.mode == "silent" and rig.rt.reason.startswith("error: ValueError: kaput")
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     assert rig.rt.flow is None
     assert json.loads((rig.rt.status_file).read_text())["mode"] == "silent"
 
@@ -572,15 +577,15 @@ def test_open_thread_and_tab_in_one_batch_at_the_preview_does_not_file(rig):
     accept_all(rig)
     # "Open thread M-5" and Tab arrive together: no tick has seen the switch yet
     rig.slack.data = {"messages": [BUG, CHAT], "open": "M-5"}
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     assert not rig.ex.filed and rig.rt.flow is None and not rig.rt.filed
 
 
 def test_open_thread_and_tab_in_one_batch_at_the_reply_card_does_not_send(rig):
     accept_all(rig)
-    rig.rt.handle({"kind": "accept"})  # Jira filed, the reply awaits its own Tab
+    rig.rt.handle(accept_msg(rig.rt))  # Jira filed, the reply awaits its own Tab
     rig.slack.data = {"messages": [BUG, CHAT], "open": "M-5"}
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     assert not rig.ex.replied and rig.rt.flow is None and rig.rt.filed["M-4"] == "SHOP-102"
     assert rig.slack.views[-1]["mode"] == "done" and "reply skipped" in rig.slack.views[-1]["status"]
 
@@ -588,7 +593,7 @@ def test_open_thread_and_tab_in_one_batch_at_the_reply_card_does_not_send(rig):
 def test_the_own_thread_open_does_not_block_the_accept(rig):
     accept_all(rig)
     rig.slack.data = {"messages": [BUG], "open": "M-4"}  # the person opened the thread of the message being filed
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     assert rig.ex.filed and rig.rt.mode == "reply"
 
 
@@ -596,23 +601,23 @@ def test_every_step_has_a_clickable_button(rig):
     rig.advance(3000)
     v = rig.slack.views[-1]
     assert v["mode"] == "offer" and [b["label"] for b in v["buttons"]] == ["Review", "Dismiss"] and v["msg_id"] == "M-4"
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     v = rig.slack.views[-1]
     assert v["mode"] == "ask" and v["options"] and [b["label"] for b in v["buttons"]] == ["Not now"]
     while rig.rt.mode == "ask":
         rig.rt.handle({"kind": "answer", "index": 0})  # what clicking an option sends
     v = rig.slack.views[-1]
     assert [b["label"] for b in v["buttons"]] == ["File it", "Cancel"] and v["buttons"][0]["kind"] == "accept"
-    rig.rt.handle({"kind": "accept"})  # the "File it" click
+    rig.rt.handle(accept_msg(rig.rt))  # the "File it" click
     v = rig.slack.views[-1]
     assert [b["label"] for b in v["buttons"]] == ["Send the reply", "Skip the reply"] and v["buttons"][1]["kind"] == "dismiss"
-    rig.rt.handle({"kind": "accept"})  # "Send the reply"
+    rig.rt.handle(accept_msg(rig.rt))  # "Send the reply"
     assert rig.ex.replied and rig.slack.views[-1]["sub"].startswith("Done in")
 
 
 def test_a_skipped_reply_does_not_claim_done_in(rig):
     accept_all(rig)
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     rig.rt.handle({"kind": "dismiss"})
     v = rig.slack.views[-1]
     assert v["status"] == "Filed SHOP-102 · reply skipped" and "Done in" not in v["sub"] and v["sub"] == "Undo deletes the issue"
@@ -620,7 +625,28 @@ def test_a_skipped_reply_does_not_claim_done_in(rig):
 
 def test_the_seeded_labels_question_reads_naturally(rig):
     rig.advance(3000)
-    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle(accept_msg(rig.rt))
     v = rig.slack.views[-1]
     assert v["chip"] == "Add label 'regression'? 1 of your 2 past runs with this wording had it."
     assert v["options"] == ["firefox, regression", "firefox", "(no labels)"] and v["sub"] == ""
+
+
+def test_double_accept_on_the_preview_files_but_never_replies(rig):
+    accept_all(rig)
+    rig.rt.inbox += [{"kind": "accept", "stage": "preview"}, {"kind": "accept", "stage": "preview"}]  # a double-click / held Tab
+    rig.rt.pump()
+    assert len(rig.ex.filed) == 1 and rig.ex.replied == []
+    assert rig.rt.mode == "reply"  # the reply card is waiting for its own, deliberate accept
+
+
+def test_an_accept_without_the_current_stage_is_ignored(rig):
+    accept_all(rig)
+    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle({"kind": "accept", "stage": "reply"})
+    rig.rt.handle({"kind": "accept", "stage": "offer"})
+    assert not rig.ex.filed and rig.rt.mode == "preview"
+    rig.rt.handle({"kind": "accept", "stage": "preview"})
+    rig.rt.handle({"kind": "accept", "stage": "preview"})  # stale
+    assert len(rig.ex.filed) == 1 and rig.ex.replied == []
+    rig.rt.handle({"kind": "accept", "stage": "reply"})
+    assert rig.ex.replied == [("M-4", "SHOP-102")]

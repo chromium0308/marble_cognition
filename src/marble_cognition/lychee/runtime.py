@@ -133,9 +133,12 @@ def _now_ms() -> int:
     return int(time.time() * 1000)  # same epoch as the page's Date.now()
 
 
-def _btn(label: str, kind: str, primary: bool = False) -> dict[str, Any]:
+def _btn(label: str, kind: str, primary: bool = False, stage: str | None = None) -> dict[str, Any]:
     """A clickable step on the card (works while a text box has the keyboard). `kind` is the bridge message it sends."""
-    return {"label": label, "kind": kind, "primary": primary}
+    b = {"label": label, "kind": kind, "primary": primary}
+    if stage:
+        b["stage"] = stage  # an accept names the card it was clicked on
+    return b
 
 
 def _option_label(o: str) -> str:
@@ -272,7 +275,7 @@ class LycheeRuntime:
             if msg.get("app") in self.editable:
                 self.editable[msg["app"]] = bool(msg.get("editable"))
         elif kind == "accept":
-            self.accept(msg.get("t_ms"))
+            self.accept(msg.get("t_ms"), msg.get("stage"))
         elif kind == "dismiss":
             self.dismiss()
         elif kind == "answer":
@@ -459,10 +462,10 @@ class LycheeRuntime:
                      hint=f"Press 1–{len(ask.options)} to answer · Esc to cancel", buttons=[_btn("Not now", "dismiss")])
         elif f is not None and f.stage == "reply":
             v.update(mode="reply", chip=f"Filed {f.ticket}. Reply in thread {f.msg_id}?", sub=f"“Filed {f.ticket}: {f.url}”",
-                     hint="Tab to send the reply, Esc to skip", buttons=[_btn("Send the reply", "accept", True), _btn("Skip the reply", "dismiss")])
+                     hint="Tab to send the reply, Esc to skip", buttons=[_btn("Send the reply", "accept", True, "reply"), _btn("Skip the reply", "dismiss")])
         elif f is not None and f.stage == "preview":
             v.update(mode="preview", chip="Ready to file", fields=self._preview_rows(f), hint="Tab to file, Esc to cancel",
-                     buttons=[_btn("File it", "accept", True), _btn("Cancel", "dismiss")])
+                     buttons=[_btn("File it", "accept", True, "preview"), _btn("Cancel", "dismiss")])
         elif self.undo_info and now < self.undo_info.until_ms:
             r = self.results[-1]
             skipped = r.ok and r.message.endswith("reply skipped")  # no reply was written, so there is no "Done in N s" to claim
@@ -472,7 +475,7 @@ class LycheeRuntime:
             sure = self.nudge.mode is Mode.OFFER
             v.update(mode="offer", chip="Tab to file this as a bug" if sure else "Looks like a bug report · Tab to review",
                      sub=self.match.headline, hint="Esc dismiss · ? or Ctrl+/ why",
-                     buttons=[_btn("Review", "accept", True), _btn("Dismiss", "dismiss")])
+                     buttons=[_btn("Review", "accept", True, "offer"), _btn("Dismiss", "dismiss")])
         if v["mode"] in ("offer", "ask", "preview", "reply"):
             v["msg_id"] = f.msg_id if f is not None else self.focus  # the overlay keeps the card off this message's text
         if self._status and v["mode"] in ("silent", "offer"):
@@ -553,9 +556,14 @@ class LycheeRuntime:
         self.write_status(running=False, force=True)
 
     # --- the person's responses ------------------------------------------------------------------------------------
-    def accept(self, t_ms: int | None = None) -> None:
+    def accept(self, t_ms: int | None = None, stage: str | None = None) -> None:
+        """`stage` is the card the person saw when they accepted (offer | preview | reply). An accept for any other stage is stale
+        (a double-click or held Tab queued it before the card changed): ignore it, so one press never confirms two writes."""
         f = self.flow
         if self._busy:
+            return
+        if stage != (f.stage if f is not None else "offer"):
+            self.log(f"[accept] ignored: it was for the {stage!r} card, now {f.stage if f is not None else 'offer'!r}")
             return
         if f is not None:
             # A write needs the thread the person confirmed. "Open thread M-7" and Tab can arrive in one batch, before any

@@ -80,7 +80,7 @@ With one run, a field seen once that isn't explained by the message is also an A
 `uv run lychee` opens both desks (headed, offline Playwright, Chrome), installs a new `lychee/overlay.js` (copy ideas
 from `browser/overlay.js`, don't edit it), records the first manual run as a recipe, then on a new matching message
 offers at a pause using `marble_cognition.policy.QuietPolicy` (imported). Nothing is written without an explicit accept,
-and **each write has its own confirmation**:
+and **each write has its own confirmation**. An accept (Tab or a card button) names the card it was given on (`stage`: `offer`, `preview` or `reply`); the runtime ignores one that does not match the current stage, so a double-click or held Tab cannot confirm the next card. Before Create, the executor reads Component and Priority back and refuses (no ticket) if they differ:
 
 1. **Offer** (at a pause, never while the person types). Tab (or the **Review** button) accepts, Esc (or **Dismiss**) dismisses,
    `?` shows why (**Ctrl+/** works inside a text field, where `?` would type).

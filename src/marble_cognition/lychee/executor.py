@@ -94,12 +94,28 @@ class Executor:
             for label, k in (("Component", "component"), ("Priority", "priority")):
                 if fields.get(k):
                     step = f"choose {label}"
-                    j.get_by_label(label, exact=True).select_option(label=_field_text(fields[k]), timeout=to)
+                    try:
+                        j.get_by_label(label, exact=True).select_option(label=_field_text(fields[k]), timeout=to)
+                    except Exception:  # the option is not there (or never settles): refuse like a pick that did not take
+                        self._abandon_form(j)
+                        return ExecResult(False, f"Couldn't set {label} to {_field_text(fields[k])} \u2014 not filing", refused=True,
+                                          elapsed_s=time.monotonic() - t0)
                     self._pause(j)
             for label, k in (("Labels", "labels"), ("Slack link", "link")):
                 step = f"fill {label}"
                 j.get_by_label(label, exact=True).fill(_field_text(fields.get(k)), timeout=to)
             self._pause(j)
+            step = "verify the choices"
+            for label, k in (("Component", "component"), ("Priority", "priority")):
+                want = _field_text(fields.get(k)) if fields.get(k) else ""
+                if not want:
+                    continue
+                got = j.get_by_label(label, exact=True).evaluate(
+                    "el => el.selectedOptions.length ? el.selectedOptions[0].label.trim() : ''", timeout=to)
+                if str(got).strip() != want.strip():
+                    self._abandon_form(j)
+                    return ExecResult(False, f"Couldn't set {label} to {want} (it shows {got or 'nothing'}) \u2014 not filing",
+                                      refused=True, elapsed_s=time.monotonic() - t0)
             step = "click Create"
             j.get_by_role("button", name="Create", exact=True).click(timeout=to)
 
@@ -125,6 +141,13 @@ class Executor:
             return ExecResult(False, f"{key} created, but {msg}" if key else msg, ticket=key, url=url, elapsed_s=time.monotonic() - t0)
         finally:
             self._guard(False)
+
+    def _abandon_form(self, j) -> None:
+        """A refused filing leaves no half-filled form behind (that would block the next try)."""
+        try:
+            j.locator("#cancel").click(timeout=self.timeout_ms)
+        except Exception:
+            pass
 
     def send_reply(self, msg_id: str, key: str, progress: Callable[[str], None] = lambda _t: None) -> ExecResult:
         """Reply `Filed <key>: <url>` in the message's thread and verify it is visible. Never overwrites a draft."""
