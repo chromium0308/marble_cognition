@@ -446,3 +446,80 @@ def test_n5_thread_ids_compared_canonically():
     events = script()  # lower-case reopen after create is the same thread
     events[-2:-2] = [ev("slack", "click", "Open thread m-2", 22000, msg_id="m-2")]
     assert len(run(events)[1]) == 1
+
+
+# -- round 4: retake after an unreplied create -----------------------------------------------------------
+def _retake(t0, reopen):
+    s = [ev("slack", "click", "Open thread M-2", t0, x=1, y=1, msg_id="M-2")] if reopen else []
+    return s + [ev("jira", "click", "Create issue", t0 + 100, x=5, y=5),
+                ev("jira", "type", "Summary", t0 + 200, "Checkout button does nothing (retake)"),
+                ev("jira", "click", "Create", t0 + 300, x=5, y=5),
+                ev("jira", "observe", "Created SHOP-102", t0 + 400, "https://northwind.jira.test/browse/SHOP-102"),
+                ev("slack", "type", "Reply", t0 + 500, "Filed SHOP-102", msg_id="M-2"),
+                ev("slack", "click", "Send reply", t0 + 600, x=1, y=1, msg_id="M-2")]
+
+
+def test_r4_retake_on_same_thread_with_reopen():
+    rec, out = run(_m2_unreplied(None) + _retake(40_000, reopen=True))
+    assert [r.ticket for r in out] == ["SHOP-102"] and rec.restarts == 1 and rec.stage == "idle"
+    assert out[0].source["msg_id"] == "M-2" and out[0].source["author"] == "Ana"
+    targets = [s["target"] for s in out[0].steps]
+    assert targets.count("Create issue") == 1 and targets.count("Create") == 1
+    assert out[0].steps[0]["target"] == "Open thread M-2"
+
+
+def test_r4_retake_on_same_thread_without_reopen():
+    rec, out = run(_m2_unreplied(None) + _retake(40_000, reopen=False))
+    assert [r.ticket for r in out] == ["SHOP-102"] and rec.restarts == 1 and rec.stage == "idle"
+    assert out[0].source["msg_id"] == "M-2"
+    assert [s["target"] for s in out[0].steps].count("Create") == 1
+
+
+def test_r4_retake_mid_run_stage_and_restart_count():
+    rec, out = run(_m2_unreplied(None) + _retake(40_000, reopen=True)[:2])
+    assert out == [] and rec.restarts == 1 and rec.stage == "filling"
+
+
+def test_r4_second_receipt_without_create_click_abandons():
+    rec, out = run(_m2_unreplied(None)
+                   + [ev("jira", "observe", "Created SHOP-102", 30_000)])
+    assert out == [] and rec.restarts == 1 and rec.stage == "idle"
+    rec, _ = run(_m2_unreplied(None) + [ev("jira", "observe", "Created SHOP-101", 30_000)])
+    assert rec.restarts == 0 and rec.stage == "created"  # the same toast again is ignored
+
+
+def test_r4_reply_sent_without_key_keeps_run_on_same_thread():
+    rec, _ = run(_m2_unreplied("Filed it") + [ev("jira", "click", "Create issue", 40_000)])
+    assert rec.restarts == 0 and rec.stage == "created"
+
+
+def test_r4_rejected_create_without_edit_accepts_second_click():
+    events = script()
+    i = next(n for n, e in enumerate(events) if e["target"] == "Create")
+    events[i + 1:i + 1] = [ev("jira", "click", "Create", 21_000, x=700, y=100)]  # no toast came, clicked again
+    events = [e for e in events if e["target"] != "Created SHOP-101"]
+    events.insert(i + 2, ev("jira", "observe", "Created SHOP-101", 21_300, URL))
+    _, out = run(events)
+    assert len(out) == 1 and out[0].ticket == "SHOP-101"
+    assert [s["target"] for s in out[0].steps].count("Create") == 1
+
+
+def test_r4_quick_double_create_click_is_one_create():
+    events = script()
+    i = next(n for n, e in enumerate(events) if e["target"] == "Create")
+    events.insert(i + 1, ev("jira", "click", "Create", 20_100, x=700, y=100))  # within LATE_EDIT_MS: ignored
+    _, out = run(events)
+    assert len(out) == 1 and [s["target"] for s in out[0].steps].count("Create") == 1
+
+
+def test_r4_reply_event_from_other_thread_does_not_move_run():
+    events = script()
+    # reply typed (before the receipt) tagged with another thread while filling: thread stays put
+    events.insert(5, ev("slack", "type", "Reply", 3000, "draft", msg_id="M-9"))
+    rec, out = run(events)
+    assert len(out) == 1 and out[0].ticket == "SHOP-101" and out[0].source["msg_id"] == "M-2"
+    # after create, a reply tagged M-9 neither completes the run nor turns a later Create issue into a restart
+    events = script()[:-2] + [ev("slack", "type", "Reply", 24000, "Filed SHOP-101", msg_id="M-9"),
+                              ev("slack", "click", "Send reply", 25000, msg_id="M-9")]
+    rec, out = run(events)
+    assert out == [] and rec.stage == "created" and rec._seg.thread == "M-2"
