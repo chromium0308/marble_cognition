@@ -5,6 +5,12 @@
 2026-12-11 19:35 UTC | claude subagent policy | #3 policy | claude/policy | DONE PR #14
 2026-12-11 19:35 UTC | claude subagent decider | #4 decider | claude/decider | DONE PR #15
 2026-12-11 19:35 UTC | claude subagent browser | #5 browser runtime + overlay | claude/browser | DONE PR #16
+2026-12-12 09:30 UTC | claude subagent l11 | #46 L11 learned reply classifier (data script, trainer, learn/text.py, guardrail tripwire) | claude/l11-classifier | CLAIMED
+2026-12-12 09:32 UTC | claude builder L12 labels | L12 (#47): learned tracker label map replaces `_LABELS` (learn/labels.py, gate G-conv-4) | claude/l12-labels | CLAIMED
+2026-12-12 09:36 UTC | claude builder L12 labels | L12 (#47): learned label map in, `_LABELS` deleted, G-conv-4 builder pass | claude/l12-labels | DONE PR #52 (awaiting backtest)
+2026-12-12 09:35 UTC | builder (claude) for chromium | #37 land the learning brief: docs + models.py contract changes | orchestrator/land-learning-brief | CLAIMED
+2026-12-12 UTC | claude builder L11 sync | #46 L11: merged main (#52) and #53 contracts; G-conv-2 still pending data (no key) | claude/l11-classifier | SYNCED PR #54 (awaiting backtest)
+2026-12-12 UTC | claude builder L11 offline | #46 L11: template data + hand-written eval sets + committed model (no API) | claude/l11-classifier | PUSHED PR #54 (round 3, awaiting backtest)
 2026-12-12 01:56 UTC | Daksh (claude session) | quote Marble's track deck in RULES.md, map it in PROBLEM.md | docs/marble-deck | DONE (this PR)
 2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L1 Lychee desks: fake Slack + Jira (offline HTML) | lychee-desks | DONE merged into lychee (#27), 2026-12-12 06:40 UTC
 2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L2 Lychee recorder: demo → rollout (upstream schema) + recipe | lychee-recorder | DONE merged into lychee (#29), 2026-12-12 06:40 UTC
@@ -12,8 +18,6 @@
 2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L4 Lychee wiring: runtime, overlay, executor, `uv run lychee --smoke` | lychee-wiring | DONE merged into lychee (#31), 2026-12-12 06:40 UTC
 2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L5 Lychee macOS menu-bar on/off toggle (SwiftUI) | lychee-menubar | DONE merged into lychee (#30 + #34), 2026-12-12 06:40 UTC
 2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L6 Lychee 3-min demo runbook + fallback screenshots | lychee-runbook | DONE merged into lychee (#32), 2026-12-12 06:40 UTC
-2026-12-12 09:32 UTC | claude builder L12 labels | L12 (#47): learned tracker label map replaces `_LABELS` (learn/labels.py, gate G-conv-4) | claude/l12-labels | CLAIMED
-2026-12-12 09:36 UTC | claude builder L12 labels | L12 (#47): learned label map in, `_LABELS` deleted, G-conv-4 builder pass | claude/l12-labels | DONE PR #52 (awaiting backtest)
 2026-12-12 09:38 UTC | Codex | #48 L5 first PR: expense holdout, G-user-2 traces and gate entry point under evals/ | codex/l5-holdout | CLAIMED
 2026-12-12 09:42 UTC | Codex | #48 L5 first PR: 6 frozen cases, 2 rhythm traces, 14 gate slots | codex/l5-holdout | DONE fixture self-check; independent review pending
 2026-12-12 09:30 UTC | claude subagent expense | #41 L4 expense claims workflow (desk, workflow, E-301..E-304, features_expense) | claude/l4-expense | CLAIMED
