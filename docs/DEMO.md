@@ -90,3 +90,34 @@ Cut order: 09's "?" claim, then 07's learned wording, then 08's Close take, then
 Not claimed on this candidate: learned invoice decisions, a reply classifier, the "non-restorable write becomes a
 question" guardrail, the paraphrased bank-details sentence, the expense desk (03), the unlisted-vendor question in the
 browser (02b), any headed run of 01 to 07 or F1 to F3, any human (non-harness) switch-away.
+
+## Run the backend
+
+From a fresh clone (needs `uv` and Google Chrome). Everything here is offline and spends nothing.
+
+```sh
+git submodule update --init
+uv sync --locked                          # `--extra llm` only for the OpenAI paths
+uv run pytest -q -k "not headed"          # headless
+uv run marble-demo --smoke                # headless, 4 checks
+uv run pytest -q tests/test_decider.py -k "inv_118 or inv_204 or purchase_samples"   # offline replay of the 6 sample rollouts
+```
+
+The commands below open a **visible** Chrome window and run until you close it:
+
+```sh
+uv run marble-demo --desk invoice --user alex --trust [--reversible]   # --reversible: invoice desk only
+uv run marble-demo --desk purchase --case P-104 --user sam --trust
+uv run marble-demo --teach --fresh --user alex                         # --teach is always the purchase desk
+uv run marble-demo --desk expense --case E-301 --user new --trust
+```
+
+Environment variables (names only; none is needed for the commands above):
+
+- `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_LEARNER_MODEL`, `MARBLE_LLM_MODEL`: live LLM paths.
+  Leave `OPENAI_API_KEY` unset to stay offline.
+- `MARBLE_DECIDER=rules`: force the rules decider even with a key.
+- `MARBLE_LEARNER` (`simple` is teach mode's default, `replay`, `openai`), `MARBLE_LEARNER_CACHE`,
+  `MARBLE_LEARNER_RECORD`. In teach mode, a `replay` miss uses `simple` and warns on stderr.
+
+The seam for a new frontend is described in [`BACKEND.md`](BACKEND.md).
