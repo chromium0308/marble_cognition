@@ -7,12 +7,15 @@ surviving interpretation becomes the action; none or several -> None, so we neve
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, timedelta
 
-from ..dates import find_dates, fmt_short
+from ..dates import WEEKDAYS, find_dates, fmt_short
 from ..models import PURCHASE, Action, CaseFacts, Proposal
+from ..traces import EXPENSE
 
 QUEUES = {"purchasing": "Purchasing", "vendor": "Vendor review", "budget": "Budget review"}
+# Expense answers: the whole answer must be exactly one queue name, as typed. No words, no questions, no guessing.
+_EXPENSE_QUEUES = {q.lower(): q for q in ("Approve", "Return to employee", "Manager review")}
 _NEG = re.compile(r"\b(?:not|no|never|don't|dont|do not|won't|wont|without|instead of|rather than|skip)\b|n't\b")
 _CLAUSE = re.compile(r"[,.;:!?]|\bbut\b|\band\b|\bthen\b")
 
@@ -25,12 +28,30 @@ def _negated(text: str, start: int) -> bool:
     return bool(_NEG.search(" ".join(words)))
 
 
+_WEEKDAY = re.compile(r"\b(?:" + "|".join(sorted(WEEKDAYS, key=len, reverse=True)) + r")\b")
+
+
+def _answer_date(m, today: date) -> date:
+    """A bare weekday in an answer ("monday") said on that weekday means the next one, not today.
+
+    The person is answering "when should we follow up?": following up today is never what "monday" means on a Monday.
+    "this monday" keeps today (they said so explicitly).
+    """
+    phrase = m.phrase.lower()
+    if m.date == today and not m.explicit and _WEEKDAY.search(phrase) and not phrase.startswith("this"):
+        return today + timedelta(days=7)
+    return m.date
+
+
 def _hits(text: str, word: str) -> list[int]:
     return [m.start() for m in re.finditer(rf"\b{word}", text)]
 
 
 def answer_to_action(text: str, facts: CaseFacts, proposal: Proposal | None = None) -> Action | None:
     low = " ".join(text.lower().replace("’", "'").split())
+    if facts.workflow_id == EXPENSE:
+        queue = _EXPENSE_QUEUES.get(low.rstrip("."))
+        return Action("route", {"queue": queue}, f"Route {facts.case_id} to {queue}") if queue else None
     if facts.workflow_id == PURCHASE:
         queues = {q for k, q in QUEUES.items() for i in _hits(low, k) if not _negated(low, i)}
         if len(queues) != 1:
@@ -51,9 +72,10 @@ def answer_to_action(text: str, facts: CaseFacts, proposal: Proposal | None = No
     for m in find_dates(low, today):
         if _negated(low, m.start):
             continue
-        if m.issues or m.date < today or m.date.weekday() >= 5:
+        d = _answer_date(m, today)
+        if m.issues or d < today or d.weekday() >= 5:
             return None  # they named a date we can't use: ask again rather than pick something else
-        dates.add(m.date)
+        dates.add(d)
     options += [Action("schedule_follow_up", {"date": d.isoformat()}, f"Schedule follow-up for {fmt_short(d)}")
                 for d in sorted(dates)]
     return options[0] if len(options) == 1 else None
