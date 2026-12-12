@@ -97,6 +97,27 @@ def _purchase(page, action: Action, case_id: str) -> Result:
     return Result(True, f"receipt {got}")
 
 
+def fill(page, desk: Desk, action: Action, case_id: str) -> Result:
+    """"Check out" a plan: type the planned value into the desk's own field and stop. No Save / Route click, so the
+    desk records nothing; the person reviews what is there and saves it themselves."""
+    facts = extract_facts(page, desk)
+    if facts is None or facts.case_id != case_id:
+        return Result(False, f"{case_id} is no longer on screen; nothing was changed")
+    if desk != "invoice" or action.kind not in ("draft_reminder", "schedule_follow_up"):
+        return Result(True, f"nothing to fill in: '{action.label}' is the final step, left for you")
+    box, details, key = (("#body", "draft", "body") if action.kind == "draft_reminder" else ("#date", "follow", "date"))
+    try:
+        with marked(page):
+            _open(page, details)
+            page.locator(box).fill(action.params[key])
+            got = page.locator(box).input_value()
+    except Exception as e:
+        return Result(False, f"could not fill in {action.label}: {type(e).__name__}: {str(e).splitlines()[0]}")
+    if got != action.params[key]:
+        return Result(False, f"expected '{action.params[key]}' in the field, saw '{got}'")
+    return Result(True, "filled in, not saved: review it and save it yourself")
+
+
 # --- undo ------------------------------------------------------------------------------------------------------------
 PURCHASE_NO_UNDO = "Routing can't be undone here: ask Purchasing"
 WRITES = {"draft_reminder", "schedule_follow_up", "route"}
