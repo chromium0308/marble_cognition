@@ -477,7 +477,9 @@ def test_r4_retake_on_same_thread_without_reopen():
 
 def test_r4_retake_mid_run_stage_and_restart_count():
     rec, out = run(_m2_unreplied(None) + _retake(40_000, reopen=True)[:2])
-    assert out == [] and rec.restarts == 1 and rec.stage == "filling"
+    assert out == [] and rec.restarts == 0 and rec.stage == "created"  # Create issue alone: no restart yet
+    rec, out = run(_m2_unreplied(None) + _retake(40_000, reopen=True)[:5])  # the new receipt restarts
+    assert out == [] and rec.restarts == 1 and rec.stage == "created"
 
 
 def test_r4_second_receipt_without_create_click_abandons():
@@ -488,9 +490,31 @@ def test_r4_second_receipt_without_create_click_abandons():
     assert rec.restarts == 0 and rec.stage == "created"  # the same toast again is ignored
 
 
-def test_r4_reply_sent_without_key_keeps_run_on_same_thread():
+def test_r4_reply_sent_without_key_then_retake_completes():
     rec, _ = run(_m2_unreplied("Filed it") + [ev("jira", "click", "Create issue", 40_000)])
-    assert rec.restarts == 0 and rec.stage == "created"
+    assert rec.restarts == 0 and rec.stage == "created"  # a lone Create issue click does not restart
+    rec, out = run(_m2_unreplied("Filed it") + _retake(40_000, reopen=True))
+    assert [r.ticket for r in out] == ["SHOP-102"] and rec.restarts == 1 and rec.stage == "idle"
+    assert out[0].source["author"] == "Ana"
+    assert [s["target"] for s in out[0].steps].count("Create issue") == 1
+
+
+def test_r5_detour_then_retake_completes():
+    det = [ev("slack", "click", "Open thread M-7", 22000, msg_id="M-7"),
+           ev("slack", "click", "Open thread M-2", 23000, msg_id="M-2")]
+    rec, out = run(_m2_unreplied(None) + det + _retake(40_000, reopen=False))
+    assert [r.ticket for r in out] == ["SHOP-102"] and rec.restarts == 1 and rec.stage == "idle"
+    assert out[0].source["msg_id"] == "M-2"
+    assert out[0].fields["summary"] == "Checkout button does nothing (retake)"
+
+
+def test_r5_stray_create_issue_before_reply_keeps_demo():
+    s = script()
+    s.insert(-2, ev("jira", "click", "Create issue", 21000))
+    s.insert(-2, ev("jira", "type", "Summary", 21100, "stray edit"))
+    rec, out = run(s)
+    assert [r.ticket for r in out] == ["SHOP-101"] and rec.restarts == 0
+    assert out[0].fields["summary"] == "Checkout button does nothing on Safari"
 
 
 def test_r4_rejected_create_without_edit_accepts_second_click():

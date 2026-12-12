@@ -5,8 +5,9 @@ A demonstration starts when a Slack thread is opened ("Open thread M-n"), runs t
 "Send reply" is clicked in Slack after a Reply that contains the ticket key. Opening a different thread
 before the issue is created abandons the segment and starts a new one; once the ticket exists the run is
 kept (a stray thread click does not lose it) and only a reply in the original thread completes it. A created
-run is abandoned (`restarts += 1`) when the person starts a new one (Create issue while another thread is open)
-or when no completing reply arrives within CREATED_TIMEOUT_MS of event time, so one slip never blocks recording.
+run is abandoned (`restarts += 1`) when the person starts a new one in another thread (Create issue there), when
+a Created receipt with a different key arrives (the run is rebuilt from the latest Create issue click on the same
+thread; a lone Create issue click only remembers its position), or when no completing reply arrives within CREATED_TIMEOUT_MS of event time, so one slip never blocks recording.
 Thread ids are compared in canonical upper-case form (`m-2` == `M-2`); ticket keys match case-insensitively.
 
 Provenance: `Recorder(provenance=...)` accepts only "synthetic" or "live". Live runs are labelled
@@ -117,8 +118,7 @@ class _Segment:
         self.created_t = 0  # event time of the receipt
         self.other_open: LiveEvent | None = None  # another thread opened while created
         self.last_open: LiveEvent | None = None  # original thread reopened while created
-        self.detour = False  # another thread was opened while created, then we came back
-        self.sent = False  # a reply was sent from the original thread
+        self.retake: list[LiveEvent] | None = None  # Jira events from the latest Create issue click while created
 
 
 class Recorder:
@@ -215,7 +215,7 @@ class Recorder:
                 return
             if seg.stage == _CREATED:  # ticket exists: keep the run, wait for the reply in the original thread
                 seg.thread = mid
-                seg.other_open, seg.detour = ev, True
+                seg.other_open = ev
                 return
             self.restarts += 1
             log.info("recorder: %s abandoned, restarting on %s", seg.msg_id, mid)
@@ -246,7 +246,6 @@ class Recorder:
                 self._record(seg, ev, "read")
             return None
         if ev.type == "click" and label == "send reply" and in_thread:
-            seg.sent = True
             if seg.reply_ev is not None:
                 self._record(seg, seg.reply_ev, "reply")
                 seg.reply_ev = None
@@ -258,14 +257,15 @@ class Recorder:
 
     def _jira(self, seg: _Segment, ev: LiveEvent, label: str) -> Recipe | None:
         if seg.stage == _CREATED:
-            if ev.type == "click" and label == "create issue" and (
-                    seg.thread != seg.msg_id or not (seg.sent or seg.detour)):
-                return self._restart_created(seg, ev, label)
+            if ev.type == "click" and label == "create issue":
+                if seg.thread != seg.msg_id:  # started in another thread: that is a new run
+                    return self._restart_created(seg, ev, label)
+                seg.retake = [ev]  # same thread: only remember it; the receipt decides whether it was a retake
+            elif seg.retake is not None and ev.type in ("click", "type", "select"):
+                seg.retake.append(ev)
             m = _CREATED_RE.match(label) if ev.type == "observe" else None
-            if m and not seg.sent and m.group(1).upper() != seg.key:  # a second ticket: the first run is abandoned
-                self.restarts += 1
-                log.info("recorder: %s created but a second ticket appeared, abandoned", seg.msg_id)
-                self._seg = None
+            if m and m.group(1).upper() != seg.key:  # a different ticket: the run is rebuilt or abandoned
+                return self._rebuild_from_retake(seg, ev, label)
             return None
         if ev.type == "observe":
             m = _CREATED_RE.match(label)
@@ -303,6 +303,23 @@ class Recorder:
         seg.values[key] = ev.value or ""
         self._record(seg, ev, "priority" if key == "priority" else "fill")
         return None
+
+    def _rebuild_from_retake(self, seg: _Segment, ev: LiveEvent, label: str) -> Recipe | None:
+        """A Created receipt with a new key: rebuild the run from the latest Create issue click, same source."""
+        self.restarts += 1
+        if not seg.retake:
+            log.info("recorder: %s created but a second ticket appeared, abandoned", seg.msg_id)
+            self._seg = None
+            return None
+        log.info("recorder: %s retaken, rebuilt from the latest Create issue click", seg.msg_id)
+        opener = seg.last_open or LiveEvent("slack", seg.retake[0].t_ms, "click", f"Open thread {seg.msg_id}",
+                                            msg_id=seg.msg_id)
+        new = self._seg = _Segment(seg.msg_id, opener.t_ms)
+        new.source = seg.source
+        self._record(new, opener, "read")
+        for e in seg.retake:
+            self._jira(new, e, _norm(e.target))
+        return self._jira(new, ev, label)
 
     def _restart_created(self, seg: _Segment, ev: LiveEvent, label: str) -> Recipe | None:
         """A new run starts while an unfinished created run waits for its reply: abandon it, follow the open thread."""
