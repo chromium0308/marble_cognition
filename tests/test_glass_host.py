@@ -31,6 +31,13 @@ def test_the_region_rounds_28px_corners_and_pills():
     assert win_glass.region_box(30, 30, 999, 1.0) == (0, 0, 31, 31, 30, 30)  # the dot stays a circle
 
 
+def test_if_windows_keeps_the_window_bigger_than_the_shape_the_corner_stays_docked_and_clipped():
+    region = win_glass.region_box(30, 30, 999, 1.0)
+    assert win_glass.anchor((1874, 994, 30, 30), (30, 30), region) == ((1874, 994), region)
+    # the page is anchored to the window's bottom-right, so the clip moves there too
+    assert win_glass.anchor((1874, 994, 30, 30), (120, 40), region) == ((1784, 984), (90, 10, 121, 41, 30, 30))
+
+
 def test_the_tint_is_packed_as_abgr():
     assert win_glass.gradient(0x2A, 0x25, 0x22, 0x40) == 0x4022252A
 
