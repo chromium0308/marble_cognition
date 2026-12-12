@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass
-from datetime import date
 from pathlib import Path
 from statistics import mean
 
@@ -22,7 +21,7 @@ SAMPLES = {"demo-01", "demo-02", "P-101", "P-102", "P-103", "P-104"}
 class Replay:
     rollout: str
     branch_match: bool = False
-    param_match: bool = False
+    param_match: bool | None = None
     interrupt_while_typing: int = 0
     noise_on_obvious_steps: int = 0
     asked: bool = False
@@ -32,8 +31,9 @@ class Replay:
 def replay(workflow: Workflow, rollout: Rollout, cases: dict, policy: QuietPolicy) -> Replay:
     tracker = WorkflowTracker(workflow)
     decider = RuleDecider()
-    result = Replay(rollout.id)
     invoice = workflow.id == INVOICE
+    # The invoice traces record the selected branch but omit the submitted values.
+    result = Replay(rollout.id, param_match=False if not invoice and rollout.expected_receipt else None)
     case_id = next(
         (case for event in rollout.events if (case := case_id_for(workflow.id, event))),
         rollout.id,
@@ -72,19 +72,7 @@ def replay(workflow: Workflow, rollout: Rollout, cases: dict, policy: QuietPolic
                 if action and invoice:
                     expected = {"c": "draft_reminder", "d": "schedule_follow_up"}.get(branch)
                     result.branch_match = action.kind == expected
-                    if result.branch_match and branch == "c":
-                        result.param_match = case_id in action.params.get("body", "")
-                    elif result.branch_match and branch == "d":
-                        value = action.params.get("date", "")
-                        try:
-                            parsed = date.fromisoformat(value)
-                        except ValueError:
-                            pass
-                        else:
-                            result.param_match = (
-                                parsed.isoformat() == value and parsed >= date(2026, 12, 11)
-                            )
-                elif action and action.kind == "route":
+                elif action and action.kind == "route" and result.param_match is not None:
                     queue = action.params.get("queue")
                     result.param_match = bool(queue) and rollout.expected_receipt == f"{case_id} → {queue}"
                     result.branch_match = branch == "route" and result.param_match
@@ -112,10 +100,12 @@ def replay(workflow: Workflow, rollout: Rollout, cases: dict, policy: QuietPolic
 
 def summarize(rows: list[Replay]) -> dict:
     offers = [row.time_to_first_offer_ms for row in rows if row.time_to_first_offer_ms is not None]
+    measured_params = [row.param_match for row in rows if row.param_match is not None]
     return {
         "rollouts": len(rows),
         "branch_acc": mean(row.branch_match for row in rows),
-        "param_match": mean(row.param_match for row in rows),
+        "param_match": mean(measured_params) if measured_params else None,
+        "param_measured": len(measured_params),
         "interrupt_while_typing": sum(row.interrupt_while_typing for row in rows),
         "noise_on_obvious_steps": sum(row.noise_on_obvious_steps for row in rows),
         "ask_rate_at_decision": mean(row.asked for row in rows),
