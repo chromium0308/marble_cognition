@@ -70,6 +70,15 @@ def suggestion_window(kind: str, s: Suggestion, standing: Standing) -> dict[str,
             "accept": "Do it", "tag": tag}
 
 
+def choose_window(question: str, options: list) -> dict[str, Any]:
+    """Ask which of the person's usual choices to make; nothing is preselected, because Marble doesn't know."""
+    return {"kind": "ask", "caption": "Need your call", "case": "", "title": question,
+            "body": "You don't always do the same thing here, so I won't guess.",
+            "chips": [{"label": label, "send": f"option:{i}", "selected": False}
+                      for i, (label, _s) in enumerate(options)],
+            "input": False, "accept": "Do it", "tag": "Ask"}
+
+
 def doing(title: str) -> dict[str, Any]:
     return {"kind": "undo", "text": f"Doing: {title}", "case": "", "can_undo": False, "seconds": UNDO_S,
             "remaining_ms": UNDO_S * 1000, "busy": True}

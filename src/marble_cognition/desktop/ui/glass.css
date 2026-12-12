@@ -36,3 +36,6 @@ body.host #stage .mg-glass { background: var(--glass-strong); }
 body.preview { height: auto; min-height: 100%; overflow: visible; background: var(--desk); }
 body.preview #shot { display: inline-flex; padding: var(--space-6); }
 body.preview #stage { position: static; }
+
+/* `marble`: a long list of routines scrolls inside the window. */
+.mg-list.scroll { max-height: 300px; overflow-y: auto; }

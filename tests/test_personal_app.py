@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 
@@ -76,7 +77,7 @@ class FakeStore:
 
 class FakeLearner:
     def __init__(self, routines):
-        self.routines, self.confidence, self.ambiguity, self.asked = routines, 0.9, False, 0
+        self.routines, self.confidence, self.branches, self.asked = routines, 0.9, [], 0
         self.risky_steps = False
 
     def learn(self, episodes):
@@ -93,8 +94,8 @@ class FakeLearner:
     def is_risky(self, steps):
         return self.risky_steps
 
-    def ambiguous(self, suggestion, routines, live):
-        return self.ambiguity
+    def ambiguous(self, episodes):
+        return list(self.branches)
 
 
 class FakeWindow:
@@ -377,6 +378,49 @@ def test_pause_stops_watching_and_offering(h):
 def test_quit(h):
     h.say("quit")
     assert h.marble.quit
+
+
+def branch():
+    def pick(name):
+        return [Step(kind="click", target=Target(role="menuitem", name=name))]
+
+    return SimpleNamespace(origin=ORIGIN, trigger=[Step(kind="click", target=Target(role="button", name="Labels"))],
+                           options=[pick("bug"), pick("triage")], counts=[3, 2], evidence=["e1", "e2"],
+                           question="After you click 'Labels' you pick different things. Which should I do?")
+
+
+def test_a_branch_asks_which_and_does_only_the_chosen_one(h):
+    h.learner.branches = [branch()]
+    h.run(h.marble.relearn())
+    h.pause_after_event()
+    assert h.kind == "ask" and h.window.state["title"].startswith("After you click")
+    assert [c["label"] for c in h.window.state["chips"]] == ["bug", "triage"]
+    assert not any(c["selected"] for c in h.window.state["chips"])
+    h.say("answer", text="option:1")
+    assert [s.target.name for s in h.performed] == ["triage"]
+    h.tick(after=6)
+    assert h.ledger.standings("me") == [] or h.ledger.standing("me", "r1").outcomes == 0
+
+
+def test_skipping_a_branch_question_does_nothing(h):
+    h.learner.branches = [branch()]
+    h.run(h.marble.relearn())
+    h.pause_after_event()
+    h.say("dismiss")
+    h.tick(after=10)
+    assert h.performed == [] and h.kind == "presence"
+
+
+def test_an_episode_ending_triggers_relearning(h):
+    h.event()
+    h.learner.routines = [routine("r2")]
+    h.event(episode="ep2")
+    h.tick(after=1)
+    assert [r.rule_id for r in h.marble.routines] == ["r1"]  # same stretch of work so far
+    h.clock.t += 120
+    h.event(episode="ep3")
+    h.tick()
+    assert [r.rule_id for r in h.marble.routines] == ["r2"]
 
 
 def test_pause_rhythm_is_learned_when_there_is_enough_to_learn_from():

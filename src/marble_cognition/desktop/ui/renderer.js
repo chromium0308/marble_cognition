@@ -37,6 +37,7 @@
     rules: SVG('<path d="M3 4h10M3 8h10M3 12h6"/>', 1.6),
     trust: SVG('<path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/>', 1.6),
     pause: SVG('<path d="M6 4v8M10 4v8"/>', 1.6),
+    forget: SVG('<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>', 1.6),
     play: SVG('<path d="M5.5 3.8l6.5 4.2-6.5 4.2z"/>', 1.6),
   };
   const icon = (name, cls) => {
@@ -218,7 +219,8 @@
         dismiss: later,
         node: win("", head("stop", "Stopped", s.case, later), p("title", s.title),
           s.quote ? el("div", "mg-raised", el("p", "mg-quote", s.quote)) : null, p("body", s.body),
-          actions(button("Open case", { act: simple("open_case") }), button("Later", { cls: "ghost", act: later }), grow(),
+          actions(button(s.open_label || "Open case", { act: simple("open_case") }),
+            button("Later", { cls: "ghost", act: later }), grow(),
             tag(s.tag, "stop"))),
       };
     },
@@ -285,6 +287,25 @@
       };
     },
 
+    // `marble` only: what was learned, with Forget per routine, Pause and Forget everything.
+    learned(s) {
+      const done = simple("keep_all");
+      const row = (r) => el("li", "", icon("rules", "mg-ico dim"), el("span", "grow", r.text),
+        el("span", "mg-meta", "×" + r.count), tag(r.badge, "plain"),
+        button("Forget", { cls: "sm ghost", name: "Forget " + r.text, act: () => send({ kind: "forget", id: r.id }) }));
+      const rows = list(s.rows, row);
+      rows.classList.add("scroll");
+      const foot = s.confirm
+        ? [p("body", "Forget every routine, everything watched and all trust? Your Chrome sign-ins stay."),
+          actions(button("Yes, forget everything", { act: simple("forget_all_confirm") }),
+            button("Cancel", { cls: "ghost", act: done }))]
+        : [actions(button("Done", { primary: true, key: "Tab", act: done }),
+          button(s.paused ? "Resume" : "Pause", { cls: "ghost", act: simple(s.paused ? "resume" : "pause") }), grow(),
+          button("Forget everything", { cls: "ghost", act: simple("forget_all") }))];
+      return { dismiss: done,
+        node: win("lg solid", head("", "What Marble learned", "", done), p("title", s.title), rows, ...foot) };
+    },
+
     why(w) {
       const close = () => setLocal(null);
       const ladder = el("div", "mg-ladder", ...["Ask", "Offer", "Do"].map((name, i) =>
@@ -303,11 +324,15 @@
       const close = () => setLocal(null);
       const seg = el("span", "seg", orb(s.paused ? "quiet" : ""), s.paused ? "Paused" : "Away mode");
       seg.addEventListener("click", close);
+      const say = (kind) => () => { close(); send({ kind }); };
+      const items = s.personal
+        ? [iconButton("rules", "What Marble learned", say("learned")),
+          iconButton("forget", "Forget everything", say("forget_all"))]
+        : [iconButton("inbox", "Inbox", say("open_pill")),
+          iconButton("rules", "Rules", () => setLocal("why")), iconButton("trust", "Trust", () => setLocal("why"))];
       return {
         dismiss: close,
-        node: el("div", "mg-dock mg-glass", seg,
-          iconButton("inbox", "Inbox", () => { close(); send({ kind: "open_pill" }); }),
-          iconButton("rules", "Rules", () => setLocal("why")), iconButton("trust", "Trust", () => setLocal("why")),
+        node: el("div", "mg-dock mg-glass", seg, ...items,
           iconButton(s.paused ? "play" : "pause", s.paused ? "Resume" : "Pause", () => {
             send({ kind: s.paused ? "resume" : "pause" });
             state = { ...state, paused: !s.paused };

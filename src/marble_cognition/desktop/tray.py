@@ -4,8 +4,8 @@ from __future__ import annotations
 from typing import Any
 
 
-def start_tray(sink, log=print) -> Any:
-    """An icon running on its own thread, or None."""
+def start_tray(sink, log=print, extra: list[tuple[str, str]] | None = None) -> Any:
+    """An icon running on its own thread, or None. `extra`: more menu entries as (label, action kind)."""
     try:
         import pystray
         from PIL import Image, ImageDraw
@@ -22,7 +22,11 @@ def start_tray(sink, log=print) -> Any:
         sink.on_action({"kind": "quit"})
         icon.stop()
 
+    def send(kind: str):
+        return lambda _icon, _item: sink.on_action({"kind": kind})
+
     menu = pystray.Menu(pystray.MenuItem(lambda _i: "Resume" if sink.paused else "Pause", pause),
+                        *[pystray.MenuItem(label, send(kind)) for label, kind in extra or []],
                         pystray.MenuItem("Quit Marble", quit_))
     try:
         icon = pystray.Icon("marble", image, "Marble", menu)

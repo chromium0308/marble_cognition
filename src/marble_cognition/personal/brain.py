@@ -7,6 +7,7 @@ the agent's asyncio loop.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import time
 from collections import deque
@@ -16,7 +17,7 @@ from typing import Any, Awaitable, Callable
 
 from ..trust import TrustLedger
 from . import act, view
-from .contracts import LearnedRoutine, PageEvent, Suggestion
+from .contracts import LearnedRoutine, PageEvent, Step, Suggestion
 
 USER = "me"
 DEFAULT_PAUSE_S = 4.0
@@ -36,17 +37,24 @@ def pause_after(episodes) -> float:
     return min(12.0, max(2.5, gaps[int(len(gaps) * 0.9)] * 1.5))
 
 
+def _label(steps: list[Step]) -> str:
+    """A choice in a few words: what gets picked or typed."""
+    last = steps[-1]
+    return str(last.value or (last.target.name if last.target else "") or last.url or last.kind)[:40]
+
+
 class _TookOver(Exception):
     pass
 
 
 @dataclass
 class _Shown:
-    kind: str  # hint | ask | offer | stop | failed
+    kind: str  # hint | ask | offer | choose | stop | failed
     suggestion: Suggestion
     page: Any
     at: float
     state: dict
+    options: list = field(default_factory=list)  # "choose": one Suggestion per choice
 
 
 @dataclass
@@ -96,6 +104,7 @@ class Marble:
         self._learned_at = 0.0
         self._relearn_due = False
         self._rendered = ""
+        self._branches: list[Any] = []  # places where the person picks different things: ask which
 
     # --- from capture and the page -----------------------------------------------------------------------------------
     def muted(self, tab_id: str, ts: float | None = None) -> bool:
@@ -152,6 +161,7 @@ class Marble:
         try:
             episodes = self.store.episodes()
             routines = await asyncio.to_thread(self.learner.learn, episodes)
+            self._branches = await asyncio.to_thread(self.learner.ambiguous, episodes)
         except Exception as e:  # a learner bug must not take the app down
             self.log(f"[learn] {type(e).__name__}: {e}")
             return
@@ -170,10 +180,14 @@ class Marble:
         self._fresh = False
         try:
             live = self.store.live_episode(self._tab)
-            s = self.learner.suggest(self.routines, live, now) if live is not None else None
-            if s is None:
+            if live is None:
                 return
-            ambiguous = bool(self.learner.ambiguous(s, self.routines, live))
+            s = self.learner.suggest(self.routines, live, now)
+            branch = self._branch(live, s, now)
+            if branch is not None:
+                s, options = branch
+            elif s is None:
+                return
             risky = s.routine.risky or bool(self.learner.is_risky(s.steps))
         except Exception as e:
             self.log(f"[suggest] {type(e).__name__}: {e}")
@@ -182,7 +196,11 @@ class Marble:
         if key in self._handled or s.routine.rule_id in self._forgotten or not self._on_origin(self._page, s):
             return
         standing = self.ledger.standing(USER, s.routine.rule_id)
-        kind = view.decide(s.confidence, standing.rung, risky, ambiguous)
+        kind = view.decide(s.confidence, standing.rung, risky, ambiguous=branch is not None)
+        if branch is not None and kind == "ask":
+            self._shown = _Shown("choose", s, self._page, now, view.choose_window(s.question, options),
+                                 options=[o for _label, o in options])
+            return
         if kind == "hint":
             if key in self._hinted:
                 return
@@ -195,10 +213,33 @@ class Marble:
             self.ledger.configure(USER, s.routine.rule_id, never_auto=True)
         self._shown = _Shown(kind, s, self._page, now, view.suggestion_window(kind, s, standing))
 
+    def _branch(self, live, found: Suggestion | None, now: float):
+        """A spot where the person picks different things, matching the live episode at least as closely as the
+        routine found. -> (suggestion to show, [(label, suggestion per choice)]) or None.
+
+        Each choice is run through the learner's own ``suggest`` as a one-off routine, so matching and value templates
+        behave exactly as they do for routines."""
+        for b in self._branches:
+            if found is not None and len(b.trigger) < len(found.routine.trigger):
+                continue
+            ident = "amb_" + hashlib.sha1(
+                json.dumps([b.origin, [st.model_dump() for st in b.trigger]]).encode()).hexdigest()[:12]
+            options = []
+            for steps, count in zip(b.options, b.counts):
+                label = _label(steps)
+                pseudo = LearnedRoutine(rule_id=ident, origin=b.origin, title=label, trigger=b.trigger, steps=steps,
+                                        support=max(2, count), evidence=b.evidence)
+                s = self.learner.suggest([pseudo], live, now)
+                if s is not None:
+                    options.append((label, s.model_copy(update={"routine": pseudo, "question": b.question})))
+            if len(options) >= 2:
+                return options[0][1], options
+        return None
+
     def _withdraw(self) -> None:
         """They carried on working: put the window away, no hard feelings."""
         shown, self._shown = self._shown, None
-        if shown.kind in ("ask", "offer"):
+        if shown.kind in ("ask", "offer", "choose"):
             key = (shown.suggestion.routine.rule_id, shown.suggestion.episode_id)
             self._withdrawn[key] = self._withdrawn.get(key, 0) + 1
             if self._withdrawn[key] >= 2:
@@ -210,7 +251,7 @@ class Marble:
         return url == s.routine.origin or url.startswith(s.routine.origin + "/")
 
     # --- acting --------------------------------------------------------------------------------------------------------
-    async def _run(self, s: Suggestion, page: Any) -> None:
+    async def _run(self, s: Suggestion, page: Any, *, earns: bool = True) -> None:
         self._handled.add((s.routine.rule_id, s.episode_id))
         if page.is_closed() or not self._on_origin(page, s):
             return
@@ -238,7 +279,8 @@ class Marble:
             self._muted[tab] = (started, self.clock() + MUTE_GRACE_S)
         total, took_over = len(s.steps), error == "you took over"
         if error and not took_over:
-            self.ledger.record(USER, s.routine.rule_id, "accept", s.episode_id, verified=False)
+            if earns:
+                self.ledger.record(USER, s.routine.rule_id, "accept", s.episode_id, verified=False)
             if not any(undos):
                 self._shown = _Shown("failed", s, page, self.clock(), view.stopped(error, n, total))
                 return
@@ -247,7 +289,7 @@ class Marble:
         text = f"Stopped after {n} of {total}: {error}" if error else f"Done: {s.routine.title}"
         can_undo = all(u is not None for u in undos) if not error else any(undos)
         self._done = _Done(s, page, [u for u in undos if u], self.clock() + view.UNDO_S, text, bool(can_undo),
-                           earns=not error)
+                           earns=earns and not error)
         if can_undo:
             await self._arm(page, True)
 
@@ -281,6 +323,8 @@ class Marble:
                                  view.stopped("I couldn't undo all of it, please check the page", 0, len(d.undos)))
         finally:
             self._muted[tab] = (started, self.clock() + MUTE_GRACE_S)
+        if d.suggestion.routine.rule_id.startswith("amb_"):
+            return
         self.ledger.record(USER, d.suggestion.routine.rule_id, "undo", d.suggestion.episode_id)
 
     # --- the window's buttons ------------------------------------------------------------------------------------------
@@ -291,6 +335,15 @@ class Marble:
 
     async def _handle(self, msg: dict) -> None:
         kind, shown = msg["kind"], self._shown
+        if kind == "answer" and shown and shown.kind == "choose":
+            text = str(msg.get("text", ""))
+            index = text.removeprefix("option:")
+            if text.startswith("option:") and index.isdigit() and int(index) < len(shown.options):
+                self._shown = None
+                if self._done:
+                    await self._finish()
+                await self._run(shown.options[int(index)], shown.page, earns=False)
+            return
         if kind == "answer":
             kind = "accept" if str(msg.get("text", "")).casefold() == "yes" else "dismiss"
         if kind == "accept" and shown and shown.kind in ("ask", "offer"):
@@ -368,6 +421,8 @@ class Marble:
             routine, state = self._shown.suggestion.routine, self._shown.state
         else:
             state = view.presence(self.paused)
+        if routine is not None and routine.rule_id.startswith("amb_"):
+            routine = None
         standing = self.ledger.standing(USER, routine.rule_id) if routine else None
         return {**state, "personal": True, "paused": self.paused, "explain": view.explain(routine, standing)}
 
