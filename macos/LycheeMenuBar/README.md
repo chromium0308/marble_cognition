@@ -9,13 +9,18 @@ The menu shows a **Lychee On** toggle, the current mode (silent / hint / offer /
 menu shows "exited with code N". While Off the menu shows only "Off" and our own exit note ("Stopped"), never a leftover
 runtime reason.
 
-**External runtime.** If the status file says `running`, its `updated` is less than 10 s old, its pid is not one this app
-started, and that process's argv (read via sysctl `KERN_PROCARGS2`, no substring matching) contains the `lychee` console
-script (or `-m marble_cognition.lychee...`) together with `--status-file`, the app treats it as an external Lychee runtime:
-the **Lychee On** toggle is disabled with an explanation and a "Stop external Lychee (pid N)" item appears. Stopping it sends
-SIGTERM to that one pid (never its process group), then SIGKILL after 3 s if it is still the same lychee process.
-Anything else (an editor with `docs/lychee/...`, `pytest tests/test_lychee_*.py`, this app) never matches. The runtime
-should therefore refresh `updated` at least every few seconds while running.
+**External runtime.** A process counts as an external Lychee runtime only if all of these hold: it is alive and is the pid
+named in our `status.json`; its argv (read via sysctl `KERN_PROCARGS2`, no substring matching) contains the `lychee` console
+script (or `-m marble_cognition.lychee...`); and the value after `--status-file` is an absolute path that `realpath`-resolves
+to our status file. Then the **Lychee On** toggle is disabled with an explanation, and `start()` re-checks this at launch time.
+That gate does **not** need a fresh status: a wrong block is only an inconvenience.
+
+**Stop external** is the dangerous direction and is stricter. It additionally needs `running:true` with `updated` less than
+10 s old (so the runtime should keep refreshing `updated`; the real runtime does every 2 s), and it records the process start
+time (`proc_pidinfo` `PROC_PIDTBSDINFO`) when it is detected. Immediately before SIGTERM, and again before the SIGKILL fallback
+(after 3 s), start time, argv and path are re-verified, so a recycled pid is never signalled. Only that one pid is signalled,
+never its process group. If the process is alive but its status is stale, the menu says so and tells the user to stop it
+themselves; the Stop item is disabled.
 
 **Quitting.** Quit, logout/restart, `killall LycheeMenuBar` and SIGTERM/SIGINT all stop the runtime first (an
 `NSApplicationDelegate.applicationShouldTerminate` returning `.terminateLater`, plus a dispatch-source signal handler). Only

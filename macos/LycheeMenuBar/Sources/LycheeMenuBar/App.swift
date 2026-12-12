@@ -8,7 +8,8 @@ let sharedRunner = LycheeRunner()
 /// Any way the app can be asked to quit (Quit item, logout, restart, `killall`, Activity Monitor) ends the runtime first.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard sharedRunner.isRunning else { return .terminateNow }
+        // also stragglers: the leader may be gone while children in its process group live on
+        guard sharedRunner.isRunning || sharedRunner.groupAlive else { return .terminateNow }
         DispatchQueue.global().async {
             sharedRunner.stop()
             DispatchQueue.main.async { NSApp.reply(toApplicationShouldTerminate: true) }
@@ -23,7 +24,10 @@ final class AppModel: ObservableObject {
     @Published var busy = false
     @Published var status: LycheeStatus?
     @Published var exitNote: String?
-    @Published var externalPid: Int?
+    @Published var external: ProcessIdentity?
+    /// The external runtime's status is fresh, so Stop is allowed. A live but stale one still blocks On.
+    @Published var externalFresh = false
+    var externalPid: Int? { external?.pid }
 
     let repo: URL?
     let spec: LaunchSpec?
@@ -59,7 +63,10 @@ final class AppModel: ObservableObject {
     var reasonLine: String? { isOn ? status?.reason : exitNote }
     var matchedLine: String? { isOn ? status?.matchedRuns.map { "Matched \($0) past runs" } : nil }
     var externalNote: String? {
-        externalPid.map { "Another Lychee runtime is running (pid \($0)). Stop it before turning Lychee on." }
+        externalPid.map {
+            externalFresh ? "Another Lychee runtime is running (pid \($0)). Stop it before turning Lychee on."
+                : "Another Lychee runtime (pid \($0)) is alive but its status is not updating. Stop it yourself (kill \($0))."
+        }
     }
     var logURL: URL? { spec?.logFile }
     var logExists: Bool { logURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
@@ -67,16 +74,22 @@ final class AppModel: ObservableObject {
     func poll() {
         guard let spec else { return }
         if let s = LycheeStatus.read(from: spec.statusFile) { status = s }  // keep last good on partial/invalid
-        // External = fresh running status, a pid that is not ours, and argv that is really `lychee ... --status-file`.
-        if !isOn, !busy, let s = status, ForeignProcess.isFreshRuntimeStatus(s), let p = s.pid,
-           p != Int(runner.pid), ForeignProcess.isLychee(p) {
-            externalPid = p
-        } else if !busy { externalPid = nil }
+        // External = a live process bound to OUR status file (argv, exact --status-file path, status pid, start time).
+        // Freshness is not needed to block On; it is only needed to allow the kill.
+        if !isOn, !busy {
+            if let s = status, let id = ForeignProcess.findExternal(status: s, statusFile: spec.statusFile, ownPid: Int(runner.pid)) {
+                external = id; externalFresh = ForeignProcess.isFreshRuntimeStatus(s)
+            } else { external = nil; externalFresh = false }
+        }
     }
 
     func start() {
         guard let spec else { exitNote = "Repo not found; set LYCHEE_REPO"; return }
-        guard !isOn, !busy, externalPid == nil else { return }
+        guard !isOn, !busy else { return }
+        // Recheck ownership right now, not from the last poll: an idle runtime may have aged out of the 10 s check.
+        if let s = LycheeStatus.read(from: spec.statusFile) { status = s }
+        poll()
+        guard externalPid == nil else { return }
         exitNote = nil; status = nil
         try? FileManager.default.removeItem(at: spec.statusFile)
         do { try runner.start(spec); isOn = true } catch {
@@ -99,11 +112,15 @@ final class AppModel: ObservableObject {
     }
 
     func stopExternal() {
-        guard let p = externalPid else { return }
+        guard let rec = external, externalFresh, let spec else { return }
         busy = true
         DispatchQueue.global().async {
-            ForeignProcess.terminate(p)
-            DispatchQueue.main.async { self.busy = false; self.externalPid = nil; self.exitNote = "Stopped the other runtime"; self.poll() }
+            let done = ForeignProcess.terminate(rec, statusFile: spec.statusFile)
+            DispatchQueue.main.async {
+                self.busy = false; self.external = nil; self.externalFresh = false
+                self.exitNote = done ? "Stopped the other runtime" : "Did not stop it: it no longer matches"
+                self.poll()
+            }
         }
     }
 
@@ -157,6 +174,7 @@ struct MenuContent: View {
             Divider()
             if let n = model.externalNote { Text(n) }
             Button("Stop external Lychee (pid \(p))") { model.stopExternal() }
+                .disabled(!model.externalFresh || model.busy)
         }
         Divider()
         Button("Open log") { if let u = model.logURL { NSWorkspace.shared.open(u) } }
