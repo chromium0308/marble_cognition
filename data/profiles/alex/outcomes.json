@@ -1,0 +1,32 @@
+[
+  {
+    "case_id": "INV-301",
+    "kind": "draft_reminder",
+    "default": "Kind regards,\nAccounts",
+    "final": "Best,\nAlex"
+  },
+  {
+    "case_id": "INV-302",
+    "kind": "draft_reminder",
+    "default": "Kind regards,\nAccounts",
+    "final": "Best,\nAlex"
+  },
+  {
+    "case_id": "INV-303",
+    "kind": "draft_reminder",
+    "default": "Kind regards,\nAccounts",
+    "final": "Best,\nAlex"
+  },
+  {
+    "case_id": "INV-304",
+    "kind": "draft_reminder",
+    "default": "Kind regards,\nAccounts",
+    "final": "Best,\nAlex"
+  },
+  {
+    "case_id": "INV-305",
+    "kind": "schedule_follow_up",
+    "default": "2026-12-14",
+    "final": "2026-12-14"
+  }
+]
