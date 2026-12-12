@@ -12,6 +12,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from playwright.async_api import Error as PlaywrightError
 
+from .capture import looks_secret
 from .contracts import Step, Target
 
 Undo = Callable[[], Awaitable[None]]
@@ -20,6 +21,12 @@ _SETTLE_MS = 1500
 
 _SECRET_JS = """el => el.type === 'password'
     || /(^|\\s)(cc-|one-time-code|current-password|new-password)/.test(el.getAttribute('autocomplete') || '')"""
+# What the page calls the element (aria-label, aria-labelledby, <label>, name, id, placeholder), for the same
+# secret-word check capture uses. A rich-text editor labelled "Card number" has no type to give it away.
+_LABEL_JS = """el => [el.getAttribute('aria-label'),
+    (el.getAttribute('aria-labelledby') || '').split(/\\s+/).map(i => document.getElementById(i)?.textContent || ''),
+    [...(el.labels || [])].map(l => l.textContent), el.getAttribute('name'), el.id, el.getAttribute('placeholder'),
+    el.getAttribute('data-placeholder')].flat().filter(Boolean).join(' ')"""
 _WATCH_JS = """() => {
   window.__marbleChanged = false;
   if (window.__marbleObserver) window.__marbleObserver.disconnect();
@@ -90,6 +97,8 @@ async def _reversible_target(page: Any, step: Step, element: Any) -> tuple[bool,
     if blocked or not await element.is_visible() or not await element.is_enabled():
         return False, ""
     if step.kind == "input":
+        if await _is_secret(element, step):
+            return False, ""
         allowed = editable or tag == "TEXTAREA" or (
             tag == "INPUT" and kind in ("text", "search", "url", "tel", "email", "date", "number", "checkbox")
         )
@@ -198,8 +207,15 @@ def _back_to(page: Any, url: str) -> Undo:
     return undo
 
 
-async def _refuse_secret(element: Any) -> None:
-    if await element.evaluate(_SECRET_JS):
+async def _is_secret(element: Any, step: Step) -> bool:
+    """Guardrail: a field typed, autocompleted or named like a password, code, card, IBAN... (input or editor)."""
+    if await element.evaluate(_SECRET_JS) or looks_secret(step.target):
+        return True
+    return looks_secret(Target(name=str(await element.evaluate(_LABEL_JS) or "")))
+
+
+async def _refuse_secret(element: Any, step: Step) -> None:
+    if await _is_secret(element, step):
         raise ActError("I never fill a password, code or card field")
 
 
@@ -213,7 +229,7 @@ async def _undo_target(loc: Any, address: str, timeout_ms: int) -> Any:
 
 async def _fill(loc: Any, element: Any, step: Step, timeout_ms: int, guard: Callable[[], None]) -> Undo:
     value = _value_of(step)
-    await _refuse_secret(element)
+    await _refuse_secret(element, step)
     kind = await element.evaluate("el => el.type || ''")
     if kind in ("checkbox", "radio"):
         return await _check(loc, element, value.casefold() in ("true", "on", "yes", "1"), timeout_ms, guard)
