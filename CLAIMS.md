@@ -52,3 +52,5 @@
 2026-12-12 20:24 UTC | claude builder (Option+L force) | Marble Personal: Option+L makes Marble act now; 170 personal tests, full suite 977 passed 4 skipped | daksh/personal-force-key | DONE (PR open, awaiting backtest)
 2026-12-12 20:00 UTC | claude builder (Marble Personal Linear) | Marble Personal on Linear: contenteditable capture/fill in capture.js, act.py + fixture/tests | daksh/personal-linear | CLAIMED
 2026-12-12 20:25 UTC | claude builder (Marble Personal Linear) | Marble Personal on Linear: contenteditable capture/fill, option/combobox actions, fixture + 9 tests; personal suite 157 passed | daksh/personal-linear | DONE (PR open, awaiting backtest)
+2026-12-12 20:57 UTC | claude builder (submission draft) | owner correction: rename product to Lychee in docs/SUBMISSION.md, 2:00 Slack→Linear script | claude/submission-draft | CLAIMED
+2026-12-12 20:57 UTC | claude builder (submission draft) | Lychee rename + Slack→Linear script; test_personal_* 217 passed @ 799aff2 | claude/submission-draft | DONE PR #87
