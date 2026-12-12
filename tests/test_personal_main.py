@@ -10,6 +10,7 @@ main.json is dropped, not shown.
 from __future__ import annotations
 
 import json
+import os
 
 import pytest
 
@@ -171,6 +172,7 @@ def test_no_typed_values_or_secrets_are_stored(tmp_path):
         assert leak not in raw
     assert h.marble._main[0]["text"] == "github.test: 8 steps (3 clicks, 4 fields, 1 choice)"
     assert set(h.marble._main[0]) == {"who", "id", "text", "tokens", "at"}
+    assert json.loads(raw)["version"] == brain.MAIN_VERSION
 
 
 def test_no_episode_is_dropped_because_of_message_or_typed_text(tmp_path):
@@ -252,3 +254,32 @@ def test_a_created_handoff_issue_is_in_main_without_any_page_text(tmp_path):
         ("pr", "Created an issue in linear.test from a message in app.slack.test")]
     raw = (tmp_path / "main.json").read_text(encoding="utf-8")
     assert "Budget" not in raw and "Shaurya" not in raw and "Nightjar" not in raw
+
+
+@pytest.mark.parametrize("old", [
+    [{"text": "Created in Linear: Budget alert fires twice when a call is retried", "tokens": "", "at": 5.0},
+     {"text": "Type 'Project Nightjar budget' in 'Vendor'", "tokens": "", "at": 6.0}],  # main.json before this PR
+    [{"who": "you", "id": "ep-a", "text": "github.test: Nightjar budget", "tokens": "", "at": 5.0}],  # an earlier draft
+    {"version": 1, "main": [{"who": "pr", "id": "x", "text": "Nightjar budget", "tokens": "", "at": 5.0}]},
+    "not json {",
+])
+def test_an_old_main_json_is_dropped_and_rewritten_once(tmp_path, old):
+    """Regression (#96 round 3, F): old entries (titles, Slack text) were read back and shown unchanged."""
+    path = tmp_path / "main.json"
+    path.write_text(old if isinstance(old, str) else json.dumps(old), encoding="utf-8")
+    h = Harness(tmp_path, routines=[])
+    h.say("learned")
+    assert h.window.state.get("main") == [] and h.marble._main == []
+    assert json.loads(path.read_text()) == {"version": brain.MAIN_VERSION, "main": []}  # rewritten once
+    os.utime(path, (1, 1))
+    Harness(tmp_path, routines=[])  # a restart reads the new format: no second rewrite
+    assert path.stat().st_mtime == 1
+
+
+def test_a_current_main_json_keeps_its_good_entries_and_drops_bad_ones(tmp_path):
+    good = {"who": "pr", "id": "pr-1", "text": "github.test: 2 steps (1 click, 1 field)", "tokens": "", "at": 5.0}
+    bad = {"who": "pr", "id": "pr-2", "text": "Nightjar", "tokens": "", "at": 6.0, "title": "Nightjar"}
+    (tmp_path / "main.json").write_text(json.dumps({"version": brain.MAIN_VERSION, "main": [good, bad]}))
+    h = Harness(tmp_path, routines=[])
+    assert h.marble._main == [good]
+    assert "Nightjar" not in (tmp_path / "main.json").read_text()

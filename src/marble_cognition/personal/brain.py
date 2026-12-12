@@ -31,6 +31,7 @@ LLM_PREFIX = "llm_"  # Option+L's LLM tier (d): a one-click pull request propose
 EPISODE_GAP_S = 90.0
 MUTE_GRACE_S = 1.5  # late reports of Marble's own clicks and navigations
 NAME_PER_RELEARN = 8  # LLM ladder: at most this many new routines or branches named per relearn (one call each)
+MAIN_VERSION = 2  # main.json's format: {"version": 2, "main": [{who, id, text, tokens, at}]}; text is value-free
 MAIN_MAX = 50  # "main" keeps the last 50 entries: what the person did and the pull requests they merged
 MAIN_STEPS = 4  # step names in one "you" entry of main
 _ARM = "window.__marbleUndoArmed = {}"
@@ -915,9 +916,13 @@ class Marble:
         if merged == self._main:
             return  # nothing new survived the cap: main.json stays as it is
         self._main = merged
+        self._write_main()
+
+    def _write_main(self) -> None:
         try:
             Path(self.home).mkdir(parents=True, exist_ok=True)
-            (Path(self.home) / "main.json").write_text(json.dumps(self._main), encoding="utf-8")
+            (Path(self.home) / "main.json").write_text(json.dumps({"version": MAIN_VERSION, "main": self._main}),
+                                                       encoding="utf-8")
         except OSError:
             pass
 
@@ -928,12 +933,22 @@ class Marble:
             pass
 
     def _read_main(self) -> list[dict]:
-        try:
-            data = json.loads((Path(self.home) / "main.json").read_text(encoding="utf-8"))
-            rows = [m for m in data if isinstance(m, dict)] if isinstance(data, list) else []
-            return sorted(rows, key=_main_key)[-MAIN_MAX:]
-        except (OSError, ValueError, TypeError):
+        """main.json in the current format only. Anything else (an older main.json that stored titles and Slack text,
+        a torn or edited file) is dropped and the file is rewritten once; "you" entries come back from the captured
+        episodes at the next relearn, in the current, value-free format."""
+        path = Path(self.home) / "main.json"
+        if not path.exists():
             return []
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = None
+        current = isinstance(data, dict) and data.get("version") == MAIN_VERSION and isinstance(data.get("main"), list)
+        rows = [m for m in data["main"] if _main_entry_ok(m)] if current else []
+        self._main = sorted(rows, key=_main_key)[-MAIN_MAX:]
+        if not current or len(self._main) != len(data["main"]):
+            self._write_main()
+        return self._main
 
     def _read_forgotten(self) -> list[str]:
         try:
@@ -1008,6 +1023,13 @@ def _shape(origin: str, kinds: list[str]) -> str:
         return ""
     parts = ", ".join(f"{c} {_KIND_WORDS[k][c != 1]}" for k, c in counts.items())
     return f"{view._site(origin)}: {n} step{'' if n == 1 else 's'} ({parts})"
+
+
+def _main_entry_ok(m: Any) -> bool:
+    """One entry in the current format: exactly these fields and types."""
+    return isinstance(m, dict) and set(m) == {"who", "id", "text", "tokens", "at"} and m["who"] in ("you", "pr") \
+        and all(isinstance(m[k], str) for k in ("id", "text", "tokens")) and isinstance(m["at"], (int, float)) \
+        and not isinstance(m["at"], bool)
 
 
 def _main_key(m: dict) -> tuple[float, str]:

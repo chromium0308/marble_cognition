@@ -366,7 +366,7 @@ def test_merged_joins_main_and_revert_does_not(monkeypatch, tmp_path):
     h.say("learned")
     assert h.window.state["main"] == [{"who": "Lychee PR, merged", "text": "github.test: 2 steps (1 click, 1 field)",
                                        "tokens": "0 tokens"}]
-    assert json.loads((tmp_path / "main.json").read_text())[0]["text"] == "github.test: 2 steps (1 click, 1 field)"
+    assert json.loads((tmp_path / "main.json").read_text())["main"][0]["text"] == "github.test: 2 steps (1 click, 1 field)"
 
 
 # --- tier 1b: a messy Slack message -> issue fields ----------------------------------------------------------------
