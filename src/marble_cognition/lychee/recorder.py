@@ -40,6 +40,11 @@ def _norm(label: str) -> str:
     return re.sub(r"\s+", " ", label.strip().rstrip("*").strip()).casefold()
 
 
+def _has_ref(text: str, ref: str) -> bool:
+    """True when `ref` (ticket key or issue URL) occurs as a whole token: SHOP-1010 does not contain SHOP-101."""
+    return bool(ref) and re.search(rf"(?<![\w-]){re.escape(ref)}(?![\w-])", text) is not None
+
+
 def _num(v: Any) -> int | None:
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
         return None
@@ -89,6 +94,8 @@ class _Segment:
         self.key = ""
         self.url = ""
         self.reply_text = ""
+        self.reply_msg = ""  # thread the Reply text was typed in
+        self.thread = msg_id  # thread currently open in Slack
         self.create_idx = -1
 
 
@@ -168,8 +175,10 @@ class Recorder:
         seg = self._seg
         if seg is not None:
             if mid == seg.msg_id and seg.stage in (_FILL, _CREATING):
+                seg.thread = mid
                 return  # flipping back to Slack to copy the link: same run
             if mid == seg.msg_id and seg.stage == _CREATED:
+                seg.thread = mid
                 self._record(seg, ev, "reply")
                 return
             self.restarts += 1
@@ -184,12 +193,17 @@ class Recorder:
             if ev.type == "click" and m and m.group(1).casefold() == seg.msg_id.casefold():
                 self._record(seg, ev, "read")
             return None
+        if ev.msg_id:  # the runtime says which thread this event happened in
+            seg.thread = ev.msg_id
+        in_thread = seg.thread.casefold() == seg.msg_id.casefold()
         if ev.type == "type" and label == "reply":
-            seg.reply_text = ev.value or ""
+            if in_thread:
+                seg.reply_text, seg.reply_msg = ev.value or "", seg.thread
+                self._record(seg, ev, "reply")
+        elif ev.type == "click" and label == "send reply" and in_thread:
             self._record(seg, ev, "reply")
-        elif ev.type == "click" and label == "send reply":
-            self._record(seg, ev, "reply")
-            if seg.key and seg.key in seg.reply_text:
+            text = seg.reply_text if seg.reply_msg.casefold() == seg.msg_id.casefold() else ""
+            if _has_ref(text, seg.key) or _has_ref(text, seg.url):
                 return self._finish(seg)
         return None
 
@@ -198,7 +212,7 @@ class Recorder:
             return None
         if ev.type == "observe":
             m = _CREATED_RE.match(label)
-            if m:
+            if m and seg.stage == _CREATING:  # a receipt only counts right after a Create click
                 seg.key = m.group(1).upper()
                 seg.url = ev.value if (ev.value or "").startswith("http") else JIRA_URL + seg.key
                 seg.stage = _CREATED

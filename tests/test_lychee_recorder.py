@@ -198,3 +198,70 @@ def test_json_roundtrip_and_store(tmp_path, caplog):
         got = RecipeStore([tmp_path, tmp_path / "missing"]).all()
     assert got == [r] and "broken.json" in caplog.text and "other.json" in caplog.text
     assert RecipeStore([tmp_path]).save(r, None, tmp_path / "sub")[0].name.endswith(".recipe.json")
+
+
+def _without(events, target, typ=None):
+    return [e for e in events if not (e["target"] == target and (typ is None or e["type"] == typ))]
+
+
+def test_receipt_without_create_click_is_ignored():
+    # no "Create" click: the "Created SHOP-101" observe must not advance the run
+    rec, out = run(_without(script(), "Create", "click"))
+    assert out == [] and rec.stage == "filling"
+    # a receipt right after opening Create issue (stage filling) or while merely reading is ignored too
+    rec, out = run([ev("slack", "click", "Open thread M-2", 0), ev("jira", "observe", "Created SHOP-101", 10, URL),
+                    ev("slack", "type", "Reply", 20, f"Filed SHOP-101: {URL}"), ev("slack", "click", "Send reply", 30)])
+    assert out == [] and rec.stage == "reading"
+
+
+def test_receipt_after_cancel_is_ignored():
+    events = script()
+    i = next(n for n, e in enumerate(events) if e["target"] == "Create")
+    events.insert(i + 1, ev("jira", "click", "Cancel", 20100, x=5, y=5))
+    rec, out = run(events)
+    assert out == [] and rec.stage == "reading"
+
+
+def test_reply_in_other_thread_does_not_complete():
+    # runtime tags the Send reply with another thread
+    events = script()
+    events[-2] = ev("slack", "type", "Reply", 24000, f"Filed SHOP-101: {URL}", msg_id="M-9")
+    events[-1] = ev("slack", "click", "Send reply", 26000, x=1, y=1, msg_id="M-9")
+    rec, out = run(events)
+    assert out == [] and rec.stage == "created"
+    # reply typed in the right thread but sent from another one
+    events = script()
+    events[-1] = ev("slack", "click", "Send reply", 26000, x=1, y=1, msg_id="M-9")
+    rec, out = run(events)
+    assert out == []
+    # opening another thread after Create abandons the run; a reply there cannot complete it
+    events = script()
+    events[-2:-2] = [ev("slack", "click", "Open thread M-9", 22000, x=5, y=5, msg_id="M-9")]
+    rec, out = run(events)
+    assert out == []
+
+
+def test_reply_with_partial_key_does_not_complete():
+    for text in ("Filed SHOP-1010", "Filed SHOP-101x", "see XSHOP-101", "Filed SHOP-10",
+                 "https://northwind.jira.test/browse/SHOP-1010"):
+        events = script()
+        events[-2] = ev("slack", "type", "Reply", 24000, text)
+        rec, out = run(events)
+        assert out == [] and rec.stage == "created", text
+
+
+def test_reply_with_exact_key_or_url_completes():
+    for text in ("SHOP-101", "Filed (SHOP-101).", URL, f"{URL}."):
+        events = script()
+        events[-2] = ev("slack", "type", "Reply", 24000, text)
+        _, out = run(events)
+        assert len(out) == 1, text
+
+
+def test_live_sequence_with_reopen_still_completes():
+    events = script()
+    events[-2:-2] = [ev("slack", "click", "Open thread M-2", 22000, x=5, y=5, msg_id="M-2")]
+    events[-2:] = [ev("slack", "type", "Reply", 24000, f"Filed SHOP-101: {URL}", msg_id="M-2"),
+                   ev("slack", "click", "Send reply", 26000, x=1000, y=660, msg_id="M-2")]
+    _, out = run(events)
+    assert len(out) == 1 and out[0].ticket == "SHOP-101"
