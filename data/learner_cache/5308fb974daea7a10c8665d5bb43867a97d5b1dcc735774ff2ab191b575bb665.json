@@ -1,0 +1,169 @@
+{
+  "format": 1,
+  "prompt_hash": "5308fb974daea7a10c8665d5bb43867a97d5b1dcc735774ff2ab191b575bb665",
+  "origin": "recorded-openai",
+  "model": "gpt-4.1-mini",
+  "note": "D3 live_learn: expense E-301..E-306 (no why); synthetic demonstrations only",
+  "candidates": [
+    {
+      "workflow_id": "expense-claims",
+      "version": 1,
+      "rules": [
+        {
+          "id": "return_to_employee_if_receipt_missing_or_mismatch",
+          "when": [
+            {
+              "feature": "receipt_attached",
+              "op": "is_false",
+              "value": null
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Return to employee"
+            },
+            "label": null
+          },
+          "say": "Return the claim to the employee because no receipt is attached.",
+          "source": [
+            "E-306"
+          ],
+          "pinned": false
+        },
+        {
+          "id": "return_to_employee_if_over_limit_and_receipt_mismatch",
+          "when": [
+            {
+              "feature": "over_limit",
+              "op": "is_true",
+              "value": null
+            },
+            {
+              "feature": "receipt_matches",
+              "op": "is_false",
+              "value": null
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Return to employee"
+            },
+            "label": null
+          },
+          "say": "Return the claim to the employee because it is over the policy limit and the receipt does not match.",
+          "source": [
+            "E-302"
+          ],
+          "pinned": false
+        },
+        {
+          "id": "manager_review_if_over_limit_and_receipt_matches",
+          "when": [
+            {
+              "feature": "over_limit",
+              "op": "is_true",
+              "value": null
+            },
+            {
+              "feature": "receipt_matches",
+              "op": "is_true",
+              "value": null
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Manager review"
+            },
+            "label": null
+          },
+          "say": "Send the claim for manager review because it is over the policy limit but the receipt matches.",
+          "source": [
+            "E-303"
+          ],
+          "pinned": false
+        },
+        {
+          "id": "manager_review_if_client_entertainment_and_receipt_matches",
+          "when": [
+            {
+              "feature": "category",
+              "op": "eq",
+              "value": "client entertainment"
+            },
+            {
+              "feature": "receipt_matches",
+              "op": "is_true",
+              "value": null
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Manager review"
+            },
+            "label": null
+          },
+          "say": "Send the claim for manager review because it is client entertainment with a matching receipt.",
+          "source": [
+            "E-304"
+          ],
+          "pinned": false
+        },
+        {
+          "id": "approve_if_within_limit_and_receipt_matches",
+          "when": [
+            {
+              "feature": "over_limit",
+              "op": "is_false",
+              "value": null
+            },
+            {
+              "feature": "receipt_matches",
+              "op": "is_true",
+              "value": null
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Approve"
+            },
+            "label": null
+          },
+          "say": "Approve the claim because it is within the policy limit and the receipt matches.",
+          "source": [
+            "E-301",
+            "E-305"
+          ],
+          "pinned": false
+        }
+      ],
+      "precedence": [
+        {
+          "winner": "return_to_employee_if_receipt_missing_or_mismatch",
+          "loser": "approve_if_within_limit_and_receipt_matches",
+          "why": "Missing or mismatched receipt requires return to employee"
+        },
+        {
+          "winner": "return_to_employee_if_over_limit_and_receipt_mismatch",
+          "loser": "manager_review_if_over_limit_and_receipt_matches",
+          "why": "Receipt mismatch requires return to employee over manager review"
+        },
+        {
+          "winner": "manager_review_if_over_limit_and_receipt_matches",
+          "loser": "approve_if_within_limit_and_receipt_matches",
+          "why": "Over limit with matching receipt requires manager review over approval"
+        },
+        {
+          "winner": "manager_review_if_client_entertainment_and_receipt_matches",
+          "loser": "approve_if_within_limit_and_receipt_matches",
+          "why": "Client entertainment requires manager review over approval"
+        }
+      ],
+      "default": "ask"
+    }
+  ]
+}
