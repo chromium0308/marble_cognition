@@ -86,6 +86,8 @@ class Handoff(BaseModel):
     commit: Step | None = None  # the write the person presses themselves
     support: int
     evidence: list[str] = Field(default_factory=list)
+    site_name: str = ""  # from the pages' own titles ("Issues - Linear" -> "Linear"); host name otherwise
+    source_name: str = ""
 
     @property
     def workspace(self) -> str:
@@ -94,11 +96,11 @@ class Handoff(BaseModel):
 
     @property
     def site(self) -> str:
-        return _site_name(self.origin)
+        return self.site_name or _site_name(self.origin)
 
     @property
     def source_site(self) -> str:
-        return _site_name(self.source_origin)
+        return self.source_name or _site_name(self.source_origin)
 
     def routine(self) -> LearnedRoutine:
         trig = Step(kind="message", target=Target(role="message", name=self.sender))
@@ -110,6 +112,16 @@ class Handoff(BaseModel):
 def _site_name(origin: str) -> str:
     host = (urlsplit(origin).hostname or "").removeprefix("www.").removeprefix("app.")
     return host.split(".")[0].capitalize() or "the other site"
+
+
+def _title_site(titles: list[str]) -> str:
+    """The app name most pages end their title with: "Issues - Linear", "Shaurya (DM) - Leash - Slack"."""
+    names = Counter()
+    for t in titles:
+        last = re.split(r"\s+[-–—|·]\s+", (t or "").strip())[-1].strip() if t else ""
+        if last and last != (t or "").strip() and 1 < len(last) <= 20 and re.fullmatch(r"[\w .]+", last):
+            names[last] += 1
+    return names.most_common(1)[0][0] if names else ""
 
 
 def _hkey(t) -> tuple:
@@ -190,11 +202,27 @@ def learn_handoffs(events: list[PageEvent]) -> list[Handoff]:
         start = good[-1][1].events[0].url
         rid = "ho_" + hashlib.sha1(repr([sender, src, dest, [s.model_dump() for s in steps]]).encode()).hexdigest()[:12]
         out.append(Handoff(rule_id=rid, sender=sender, source_origin=src, origin=dest, start_url=start, steps=steps,
-                           commit=commit, support=len(good), evidence=[ep.id for _, ep, _ in good]))
+                           commit=commit, support=len(good), evidence=[ep.id for _, ep, _ in good],
+                           site_name=_title_site([e.title for _, ep, _ in good for e in ep.events]),
+                           source_name=_title_site([m.title for m in msgs])))
     return out
 
 
 # --- live ------------------------------------------------------------------------------------------------------------
+def covers(h: Handoff, r: LearnedRoutine) -> bool:
+    """A per-site routine that is only a slice of this handoff (same site, same targets): the handoff says it."""
+    if r.origin != h.origin:
+        return False
+    names = {(s.target.name or "").casefold() for s in h.steps + ([h.commit] if h.commit else []) if s.target}
+    for s in r.trigger + r.steps:
+        if s.kind == "navigate":
+            continue
+        t = s.target or Target()
+        if t.role != "option" and (t.name or "").casefold() not in names:
+            return False
+    return True
+
+
 def topic(h: Handoff) -> str:
     return h.workspace.replace("-", " ").title() if h.workspace else h.site
 

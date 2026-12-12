@@ -52,7 +52,7 @@ def test_message_fields_plain_form():
 
 def _events(n=5, **kw):
     return seed_mod.episodes("Shaurya", "leash", "https://app.slack.com", "https://linear.app",
-                             "/client/T0DEMO/D0DEMO", "team/LEA/all", 1_700_000_000.0, n)
+                             "/client/T0DEMO/D0DEMO", "", 1_700_000_000.0, n)
 
 
 def test_provenance_is_learned_from_episodes():

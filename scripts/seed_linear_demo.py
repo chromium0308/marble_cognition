@@ -44,10 +44,11 @@ def episodes(sender: str, workspace: str, slack: str, linear: str, slack_path: s
     for i, (title, desc, prio, label) in enumerate(ISSUES[:n]):
         t = start + i * 3600.0
         s_tab, l_tab = f"seed-slack-{i}", f"seed-linear-{i}"
-        lurl = f"{linear}/{workspace}/{team_path}"
+        lurl = f"{linear}/{workspace}" + (f"/{team_path}" if team_path else "")
 
         def ev(dt, tab, origin, url, kind, **kw):
-            out.append(PageEvent(ts=t + dt, tab_id=tab, url=url, origin=origin, title=kw.pop("title", ""), kind=kind,
+            default = f"{sender} (DM) - Slack" if origin == slack else "Issues - Linear"
+            out.append(PageEvent(ts=t + dt, tab_id=tab, url=url, origin=origin, title=kw.pop("title", default), kind=kind,
                                  **kw))
 
         ev(0, s_tab, slack, slack + slack_path, "message", title=f"{sender} (DM) - Slack",
@@ -68,7 +69,7 @@ def episodes(sender: str, workspace: str, slack: str, linear: str, slack_path: s
 
 
 def seed(home: Path, workspace: str = "leash", sender: str = "Shaurya", slack: str = "https://app.slack.com",
-         linear: str = "https://linear.app", slack_path: str = "/client/T0DEMO/D0DEMO", team_path: str = "team/LEA/all",
+         linear: str = "https://linear.app", slack_path: str = "/client/T0DEMO/D0DEMO", team_path: str = "",
          n: int = 5, start: float | None = None) -> int:
     store = EpisodeStore(home)
     start = start if start is not None else time.time() - 7 * 86400

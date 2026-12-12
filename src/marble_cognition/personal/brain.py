@@ -179,7 +179,8 @@ class Marble:
             self.log(f"[learn] {type(e).__name__}: {e}")
             return
         self._pause_s = pause_after(episodes)
-        self.routines = [r for r in routines if r.rule_id not in self._forgotten]
+        self.routines = [r for r in routines if r.rule_id not in self._forgotten
+                         and not any(handoff.covers(h, r) for h in self.handoffs)]
         for r in self.routines:
             self.ledger.configure(USER, r.rule_id, never_auto=True if r.risky else None, demos=r.support, say=r.title)
         self._render()
@@ -317,10 +318,17 @@ class Marble:
         n, error = 0, ""
         try:
             await page.bring_to_front()
-            if not s.steps or s.steps[0].kind != "navigate":
-                await act.perform(page, Step(kind="navigate", url=h.start_url))
+            home = f"{h.origin}/{h.workspace}" if h.workspace else h.origin
             for step in s.steps:
-                await self.perform(page, step)
+                if step.kind == "navigate":  # the site may redirect (workspace root -> default view): not an error
+                    if not (page.url == home or page.url.startswith(home + "/")):
+                        await page.goto(step.url or h.start_url)
+                        await page.wait_for_load_state("load")
+                else:
+                    if n == 0 and not (page.url == home or page.url.startswith(home + "/")):
+                        await page.goto(h.start_url)
+                        await page.wait_for_load_state("load")
+                    await self.perform(page, step)
                 n += 1
         except Exception as e:  # a target not found on the live site: fall back to the prefill address
             error = str(e).splitlines()[0] if str(e) else type(e).__name__
@@ -347,7 +355,9 @@ class Marble:
         if not a or a["page"] is not page or event.kind not in ("click", "submit", "key"):
             return
         name = (event.target.name if event.target else "") or ""
-        if name.casefold() != a["commit"].casefold() and (event.key or "").casefold() not in ("ctrl+enter", "cmd+enter"):
+        commit_like = event.kind in ("click", "submit") and handoff.is_commit(Step(kind=event.kind, target=event.target))
+        if name.casefold() != a["commit"].casefold() and not commit_like and \
+                (event.key or "").casefold() not in ("ctrl+enter", "cmd+enter"):
             return
         self._awaiting = None
         task = asyncio.ensure_future(self._verify(a))
