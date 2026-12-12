@@ -891,12 +891,16 @@ class Marble:
                 latest[ep.tab_id] = ep
         seen = {m.get("id") for m in self._main}
         oldest = _main_key(self._main[0]) if len(self._main) >= MAIN_MAX else (float("-inf"), "")
+        # Every value typed (or message received) in anything captured: a value typed in one episode must not show up
+        # as a button name in another. In memory only, never written anywhere.
+        typed = sorted({" ".join(e.value.split()).casefold() for ep in episodes for e in ep.events
+                        if e.value and e.value.strip()})
         new = []
         for ep in episodes:
             if ep.id in seen or (round(ep.ended, 1), ep.id) < oldest or \
                     (latest.get(ep.tab_id) is ep and now - ep.ended <= gap):
                 continue  # already in main, already capped out, or still going on
-            text = _your_summary(ep)
+            text = _your_summary(ep, typed)
             if text:
                 new.append({"who": "you", "id": ep.id, "text": text, "tokens": "", "at": round(ep.ended, 1)})
         if new:
@@ -982,13 +986,14 @@ class Marble:
             self.window.render(state)
 
 
-def _your_summary(ep: Episode) -> str:
+def _your_summary(ep: Episode, typed: list[str] | None = None) -> str:
     """"github.test: Labels → Filter": the site and short UI labels of what was clicked or filled in, never what was
     typed. Safe by construction: a name is used only when it is a short label (a button, a field's label); links and
     long names are page content (a chat message, an issue title), so they become just the step type ("click link").
     Never a routine title (it can quote typed values). Secret fields, arrived messages and names showing a typed
     value are left out."""
-    typed = [" ".join(v.split()).casefold() for v in (e.value for e in ep.events) if v and v.strip()]
+    if typed is None:
+        typed = [" ".join(v.split()).casefold() for v in (e.value for e in ep.events) if v and v.strip()]
     names: list[str] = []
     for e in ep.events:
         label = _step_label(e.kind, e.target, e.key, e.value_class, typed)

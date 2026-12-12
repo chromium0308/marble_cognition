@@ -186,6 +186,16 @@ def test_short_values_with_punctuation_are_filtered(tmp_path, value, name):
     assert h.marble._main[0]["text"] == "github.test: Labels → Amount"
 
 
+def test_a_value_typed_in_another_episode_is_filtered_too(tmp_path):
+    """Regression (#96 re-backtest C): only values typed in the same episode were filtered."""
+    h = Harness(tmp_path, routines=[])
+    h.store.all = [episode("ep-1", h.clock.t - 900, tab="t1", names=("Filter",)),  # types TYPED into Filter
+                   episode("ep-2", h.clock.t - 600, tab="t2", names=("Labels", "Quarterly numbers"))]
+    relearn(h)
+    assert [m["text"] for m in h.marble._main] == ["github.test: Filter", "github.test: Labels"]
+    assert "Quarterly" not in (tmp_path / "main.json").read_text(encoding="utf-8")
+
+
 def test_the_cap_holds(tmp_path):
     h = Harness(tmp_path, routines=[])
     h.store.all = [episode(f"ep-{i:03d}", h.clock.t - 10_000 + 100 * i, tab=f"t{i}") for i in range(70)]
