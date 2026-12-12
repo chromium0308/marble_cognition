@@ -87,6 +87,13 @@
     dlg.hidden = true;
   }
   $("create").addEventListener("click", create);
+  // Issue-creation address: .../new?title=...&description=... opens the form prefilled (fixture of an unverified URL).
+  const q = new URLSearchParams(location.search);
+  if (/\/new\/?$/.test(location.pathname) && q.get("title")) {
+    dlg.hidden = false;
+    $("title").innerText = q.get("title"); $("desc").innerText = q.get("description") || "";
+    for (const ed of [$("title"), $("desc")]) ed.classList.toggle("empty", !ed.innerText.trim());
+  }
   dlg.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); create(); }
   });

@@ -16,7 +16,9 @@ Options: `--no-tray`, and `--home <folder>` to keep the data somewhere other tha
 
 1. Sign into the sites you work in, **inside the Marble Chrome window**. It is a separate profile: your everyday Chrome
    and its sign-ins are untouched, and Marble sees nothing you do there. Sign-ins are remembered.
-2. Work as usual. Marble says nothing until it has seen you do the same thing at least twice.
+2. Work as usual. Marble says nothing until it has seen you do the same thing at least twice. Each time counts once
+   it is its own stretch of work: in a new tab, after a visit to another site, or after a break of 90 seconds. Two
+   runs back to back in the same tab count as one.
 3. When you start that thing again and pause, the dot turns into a window.
 
 ## What it shows
@@ -50,6 +52,13 @@ It is still your call for anything that can send, pay, delete or publish: Marble
 shows an Offer for the rest and waits for you to press Tab. Everything else you know still holds: the Undo button or
 Ctrl+Z for 5 seconds, any click or keystroke in the page stops it, and a run you don't undo counts like an approval.
 Option+L does nothing while Marble is already acting, and while paused it only says "Marble is paused."
+
+**Popular answers (optional, off until built).** If nothing of yours fits, Option+L can instead offer the click most
+people make next on this kind of page. It learns this offline from public web trajectories (Mind2Web), not from anyone's
+own data. It is only ever an Offer for one click: never a fill, never anything that sends, pays, deletes or publishes,
+and nothing runs until you press Tab. Build it with `uv run --with ijson python scripts/build_population_prior.py`,
+check it with `--status`, and turn it off with `{"population_prior": false}` in `settings.json`. See
+[POPULATION_PRIOR.md](POPULATION_PRIOR.md).
 
 ## Controls
 
