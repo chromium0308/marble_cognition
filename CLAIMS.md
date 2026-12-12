@@ -47,3 +47,4 @@
 2026-12-12 19:39 UTC | Omen (gmail_chrome) | SHA-18 Gmail-style opaque fragment context and composer Enter risk | omen/gmail-route-context | CLAIMED
 2026-12-12 19:41 UTC | Omen (gmail_chrome) | SHA-18 Gmail-style opaque fragment context and composer Enter risk | omen/gmail-route-context | DONE pending independent review
 2026-12-12 20:24 UTC | claude builder (submission draft) | docs/SUBMISSION.md: ready-to-paste submission text + 3-min demo outline for Marble Personal (docs only) | claude/submission-draft | CLAIMED
+2026-12-12 20:25 UTC | claude builder (submission draft) | docs/SUBMISSION.md: submission text + 3-min demo outline (md5 80cdd471); test_personal_* 186 passed @ b960d39 | claude/submission-draft | DONE PR #87 (docs only, for Daksh/chromium0308 to edit)
