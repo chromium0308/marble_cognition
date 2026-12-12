@@ -1,12 +1,14 @@
 """Per-person working rhythm (docs/LEARN_THE_RULE.md 5.8 #4). Pure: no I/O, no clock.
 
 A `Rhythm` is the last ~50 timing samples of one person's own event stream. Thresholds are *computed* from the samples
-(never stored per person), so the same formula gives a fast person a short wait and a slow person a long one:
+(never stored per person), so the same formula gives a fast person a short wait and a slow person a long one. The
+quantiles are exponentially weighted (EWMA weights, newest sample weighs most, half-life HALF_LIFE samples), so a person
+who speeds up or slows down is followed within a session:
 
     idle_before_offer_ms = clamp(p75(between_steps),            600,  3000)
     typing_quiet_ms      = clamp(1.5 * p90(typing_burst_gap),  1500,  6000)
     hint_idle_ms         = clamp(3 * median(between_steps),    2500, 10000)
-    walked_off_ms        = clamp(8 * p90(between_steps),      10000, 120000)   (lite derivation, used by E3)
+    walked_off_ms        = clamp(8 * p90(between_steps),      10000, 120000)   (lite derivation, used by L9)
 
 Fewer than MIN_SAMPLES samples of a kind -> the policy's current constants for that threshold.
 """
@@ -19,6 +21,7 @@ from ..policy import HINT_IDLE_MS, IDLE_BEFORE_OFFER_MS, TYPING_QUIET_MS, Policy
 
 MAX_SAMPLES = 50
 MIN_SAMPLES = 20
+HALF_LIFE = 15  # samples: a sample this many steps old counts half as much as the newest one
 WALKED_OFF_DEFAULT_MS = 30_000
 STEP_GAP_MIN_MS, STEP_GAP_MAX_MS = 100, 15_000  # a longer gap between clicks is a break, not a working pace
 TYPE_GAP_MAX_MS = 8_000  # a longer pause between keystrokes ends the burst
@@ -29,10 +32,19 @@ def clamp(x: float, lo: float, hi: float) -> int:
 
 
 def percentile(xs: list[int], q: float) -> float:
-    """Nearest-rank percentile of a non-empty list (deterministic, no interpolation)."""
-    s = sorted(xs)
-    rank = -(-len(s) * q // 100)  # ceil(len * q / 100)
-    return float(s[min(len(s) - 1, max(0, int(rank) - 1))])
+    """Exponentially weighted nearest-rank quantile of a non-empty list (oldest first; newest weighs most).
+
+    Weights are 0.5 ** (age / HALF_LIFE). With equal weights this is the plain nearest-rank percentile; deterministic,
+    no interpolation, no randomness."""
+    n = len(xs)
+    pairs = sorted((v, 0.5 ** ((n - 1 - i) / HALF_LIFE)) for i, v in enumerate(xs))
+    target = sum(w for _, w in pairs) * q / 100
+    acc = 0.0
+    for v, w in pairs:
+        acc += w
+        if acc >= target - 1e-12:
+            return float(v)
+    return float(pairs[-1][0])
 
 
 @dataclass

@@ -10,3 +10,4 @@
 2026-12-12 09:32 UTC | claude builder L12 labels | L12 (#47): learned tracker label map replaces `_LABELS` (learn/labels.py, gate G-conv-4) | claude/l12-labels | CLAIMED
 2026-12-12 09:36 UTC | claude builder L12 labels | L12 (#47): learned label map in, `_LABELS` deleted, G-conv-4 builder pass | claude/l12-labels | DONE PR #52 (awaiting backtest)
 2026-12-12 10:30 UTC | builder (claude) for chromium | #56 E2 profiles lite: store, seeded alex/sam, personal rules, learned per-person timing, picker + panel | claude/e2-profiles-lite | DONE PR #62 (awaiting backtest)
+2026-12-12 11:40 UTC | builder (claude) for chromium | #43 L8 personal profiles: learned personal rules from seeded demos, habits, EWMA rhythm, layering pinned>personal>team, verifier, trust seam (stacked on #62/E2, #53) | claude/l8-profiles | CLAIMED
