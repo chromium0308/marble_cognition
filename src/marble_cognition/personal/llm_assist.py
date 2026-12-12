@@ -40,6 +40,7 @@ import re
 import threading
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Callable
 from urllib.parse import urlsplit
 
@@ -55,7 +56,10 @@ DEFAULT_BUDGET_USD = 1.00
 DEFAULT_MAX_CALLS = 50
 DEFAULT_TIMEOUT_S = 20.0
 ATTEMPTS = 2  # the first try plus at most one retry
-MAX_OUTPUT_TOKENS = 300
+# Leash adds reasoning_effort "low" and sends this as max_completion_tokens, which counts reasoning tokens too: 300 could
+# cut a JSON answer off. Worst case per helper call (largest prompt, 2 attempts, FALLBACK_PRICE): about $0.06
+# (asserted in tests/test_personal_llm_ladder.py), so the default $1 cap still holds 16+ worst-case calls.
+MAX_OUTPUT_TOKENS = 1000
 
 # USD per 1M tokens (input, output). Rounded UP from gpt-4.1-mini's list price (0.40 / 1.60) on purpose.
 PRICES: dict[str, tuple[float, float]] = {"gpt-4.1-mini": (0.50, 2.00), "gpt-4.1-nano": (0.15, 0.60)}
@@ -500,6 +504,23 @@ def _parsed(resp: Any) -> Any:
         return None
 
 
+def _billed_completion(error: BaseException, raw: Any) -> Any:
+    """The completion behind a failed ``raw.parse()``, for its ``usage`` and ``model``: the one the SDK error carries
+    (``LengthFinishReasonError`` / ``ContentFilterFinishReasonError``), else the raw JSON body, else None (then
+    ``_usage_cost`` charges the worst case)."""
+    completion = getattr(error, "completion", None)
+    if getattr(completion, "usage", None) is not None:
+        return completion
+    try:
+        doc = json.loads(raw.text)
+        usage = doc.get("usage") or {}
+        return SimpleNamespace(model=doc.get("model"), usage=SimpleNamespace(
+            prompt_tokens=usage.get("prompt_tokens"), completion_tokens=usage.get("completion_tokens"),
+            total_tokens=usage.get("total_tokens")))
+    except Exception:  # noqa: BLE001 - no readable body
+        return completion
+
+
 class LLMAssist:
     """Holds the per-process call counter. Settings left as ``None`` are read from the environment at each call.
     ``client`` is injectable (tests use a fake with the ``chat.completions.with_raw_response.parse`` shape); otherwise
@@ -645,16 +666,24 @@ class LLMAssist:
                     model=model, messages=[{"role": "system", "content": plan.system},
                                            {"role": "user", "content": plan.user}],
                     response_format=plan.schema, max_tokens=MAX_OUTPUT_TOKENS, store=False)
-                resp = raw.parse()
-            except Exception:  # noqa: BLE001 - timeout, rate limit, network, bad schema
+            except Exception:  # noqa: BLE001 - timeout, rate limit, network, bad schema: no answer came back
                 self._add_spend(cost_usd(model, (len(plan.system) + len(plan.user)) / CHARS_PER_TOKEN, 0))
                 continue
+            # An answer came back and was billed. Leash's headers are on the raw response either way.
             routed, reason, saved = leash_headers(getattr(raw, "headers", None))
+            try:
+                resp = raw.parse()
+                parsed = _parsed(resp)
+            except Exception as e:  # noqa: BLE001 - cut off (length), content filter, or not the schema
+                # The SDK raises LengthFinishReasonError / ContentFilterFinishReasonError with ``.completion``; other
+                # parse errors leave only the raw body. Book what was really billed, and don't retry: the same prompt
+                # would be cut off or refused again, at the same price.
+                resp, parsed = _billed_completion(e, raw), None
             answered = routed or getattr(resp, "model", None)
             answered = answered.strip() if isinstance(answered, str) and answered.strip() else model
             usd, tokens = self._usage_cost(answered, resp, plan)
             self._add_spend(usd, tokens)
-            return _parsed(resp), Usage(tokens, answered, reason=reason, saved_usd=saved)
+            return parsed, Usage(tokens, answered, reason=reason, saved_usd=saved)
         return None, None
 
     @staticmethod

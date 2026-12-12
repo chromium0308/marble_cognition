@@ -334,3 +334,67 @@ def test_voice_rules_are_in_the_prompt(tmp_path):
     system = c.calls[0]["messages"][0]["content"]
     assert "first person" in system and "question mark" in system
     assert "Marble Glass README" in open(A.__file__, encoding="utf-8").read()
+
+
+# ------------------------------------------------------------------------------------------------ billed but unparsed
+# PR #97 backtest finding A: a cut-off (finish_reason "length") or refused ("content_filter") answer was billed, but
+# raw.parse() raised and only an input estimate was booked, then the call was retried. Book the real usage, once.
+
+def _completion(finish: str, usage=(1000, 300), model="gpt-5.4-2026-03-05"):
+    from openai.types.chat import ChatCompletion
+
+    return ChatCompletion.model_validate({
+        "id": "c", "object": "chat.completion", "created": 1, "model": model,
+        "choices": [{"index": 0, "finish_reason": finish, "message": {"role": "assistant", "content": '{"ti'}}],
+        "usage": {"prompt_tokens": usage[0], "completion_tokens": usage[1], "total_tokens": sum(usage)}})
+
+
+class FailingParseClient:
+    """``with_raw_response.parse`` returns a raw response whose ``parse()`` raises ``error``; ``text`` is the body."""
+
+    def __init__(self, error, headers=None, text=""):
+        self.error, self.headers, self.text, self.calls = error, dict(headers or {}), text, []
+        self.chat = SimpleNamespace(completions=SimpleNamespace(with_raw_response=SimpleNamespace(parse=self._parse)))
+
+    def _parse(self, **kw):
+        self.calls.append(kw)
+
+        def boom():
+            raise self.error
+        return SimpleNamespace(headers=self.headers, text=self.text, parse=boom)
+
+
+HEADERS = {"x-leash-model": "gpt-5.4", "x-leash-reason": "long message", "x-leash-saved-usd": "0.000000"}
+
+
+@pytest.mark.parametrize("make_error", [
+    lambda: __import__("openai").LengthFinishReasonError(completion=_completion("length")),
+    lambda: __import__("openai").ContentFilterFinishReasonError(completion=_completion("content_filter")),
+])
+def test_cut_off_or_refused_answer_books_its_real_usage_once(tmp_path, make_error):
+    c = FailingParseClient(make_error(), headers=HEADERS)
+    a = assist(c, tmp_path)
+    result, usage = a.run_metered(A.plan_name_routine(routine()))
+    assert result is None and len(c.calls) == 1  # not retried: the same prompt would be cut off again
+    assert (usage.tokens, usage.model, usage.reason, usage.saved_usd) == (1300, "gpt-5.4", "long message", 0.0)
+    assert a.spent_usd() == pytest.approx(A.cost_usd("gpt-5.4", 1000, 300), abs=1e-6)
+    assert a.spent_tokens() == 1300
+
+
+def test_unparseable_answer_books_usage_from_the_raw_body(tmp_path):
+    body = json.dumps({"model": "gpt-5.4-mini-2026-03-05",
+                       "usage": {"prompt_tokens": 800, "completion_tokens": 120, "total_tokens": 920}})
+    c = FailingParseClient(ValueError("not the schema"), text=body)  # no x-leash-* headers: model from the body
+    a = assist(c, tmp_path)
+    result, usage = a.run_metered(A.plan_name_routine(routine()))
+    assert result is None and len(c.calls) == 1
+    assert (usage.tokens, usage.model) == (920, "gpt-5.4-mini-2026-03-05")
+    assert a.spent_usd() == pytest.approx(A.cost_usd("gpt-5.4-mini-2026-03-05", 800, 120), abs=1e-6)
+
+
+def test_unparseable_answer_without_usage_is_charged_the_worst_case(tmp_path):
+    c = FailingParseClient(ValueError("garbage"), text="not json")
+    a = assist(c, tmp_path, model="auto")
+    plan = A.plan_name_routine(routine())
+    _, usage = a.run_metered(plan)
+    assert usage.tokens == 0 and a.spent_usd() == pytest.approx(A.estimate_usd("auto", plan, attempts=1), abs=1e-6)

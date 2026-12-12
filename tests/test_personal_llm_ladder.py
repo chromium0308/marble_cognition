@@ -412,6 +412,13 @@ def test_chat_messages_sent_stay_within_the_prompt_size_bounds(monkeypatch, tmp_
         assert size <= PROMPT_MAX[helper], helper
 
 
+def test_output_cap_leaves_room_for_reasoning_and_bounds_spend_per_call():
+    """Leash sends max_tokens as max_completion_tokens (reasoning tokens included) with reasoning_effort "low"."""
+    assert A.MAX_OUTPUT_TOKENS >= 1000
+    worst = SimpleNamespace(system="x" * max(PROMPT_MAX.values()), user="")
+    assert A.estimate_usd("auto", worst) <= 0.06  # 2 attempts at FALLBACK_PRICE: the documented per-call bound
+
+
 def test_describe_is_one_call_not_two():
     r = routine()
     both = _size(A.plan_name_routine(r)) + _size(A.plan_classify_risky(r.steps[-1], r))

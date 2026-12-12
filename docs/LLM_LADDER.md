@@ -101,10 +101,15 @@ Every card and the Merged toast get a cost line at the bottom:
   with `Authorization: Bearer $OPENAI_API_KEY`. Chat Completions with model `auto` is what Leash routes; the Responses
   API would pass through to OpenAI unrouted ([Leash README](/home/user/leash/local/README.md), "What Leash changes").
 - Body: `model` = `MARBLE_LLM_MODEL` (`auto`) · `messages` = `[system, user]`, where user is compact JSON ·
-  `response_format` = a strict JSON schema from the pydantic model (structured output) · `max_tokens` = 300 ·
-  `store` = false · no temperature. SDK retries are off. Lychee retries once at most, and each try is metered.
+  `response_format` = a strict JSON schema from the pydantic model (structured output) · `max_tokens` = 1,000 ·
+  `store` = false · no temperature. SDK retries are off. Lychee retries once at most, and only when no answer came
+  back (timeout, network, rate limit). Each try is metered. Worst case per helper call: about $0.06 (largest prompt,
+  2 attempts, priced at `FALLBACK_PRICE`), asserted in `tests/test_personal_llm_ladder.py`.
 - Lychee reads back `choices[0].message.parsed`, `usage.prompt_tokens` / `completion_tokens` / `total_tokens`, the
   `x-leash-model` header (else `model`), and `x-leash-reason` / `x-leash-saved-usd` when present.
+- An answer that was billed but can't be used (cut off at the token limit, refused by the content filter, or not the
+  schema) is booked at its real `usage` (from the SDK error's `completion`, else the raw body), and the window shows
+  its real token count. It is not retried: the same prompt would fail again at the same price.
 - The user JSON holds only allow-listed keys (`llm_assist.ALLOWED_KEYS`): element role, name and tag, step kind,
   value class, named keys, support and the risky flag. It never holds an origin, URL, page title, selector, typed value
   or routine title. Names are redacted: emails, IBANs, Luhn cards and phones become placeholders (`privacy.redact`, from
