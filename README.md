@@ -57,12 +57,13 @@ gitGraph
 | **4. Review** | **You** | Lychee shows what it will do as a **pull request**: a title, a diff (`Title: (empty) → value`, `click: Labels`), and **Merge** (Tab) / **Close** (Esc). Merged work joins your **main** (the pull requests you merged and kept). **Revert** (Ctrl+Z, 5 s) undoes it. |
 
 **It works like git.** `main` is your own flow of work. Lychee opens pull requests on top of it, and nothing that
-writes, sends, pays, deletes or publishes happens before you merge. Each card shows what it cost: `0 tokens` for
+sends, pays, deletes or publishes happens before you merge. Each card shows what it cost: `0 tokens` for
 learned work, `Leash · model: <the model Leash picked> · N tokens` when a model helped (read from the response, never
 hard-coded), `0 tokens · cached` for a repeat, and **`Not connected to Leash`** when the LLM link is down (then only
 learned work runs).
 
-**Trust per routine:** Ask → Offer → Do. Three merges in a row move a routine up one step; a Close or Revert moves it
+**Trust per routine:** Ask → Offer → Do. Ask puts a yes/no question first (**Do it**), Offer opens the pull
+request, Do acts on its own and leaves you 5 s to Revert. Three merges in a row move a routine up one step; a Close or Revert moves it
 down. Risky steps (send, pay, delete, publish) never go past Offer. The model's risk opinion can only turn "risky"
 on, never off. Lychee waits for your pause, never acts while you type, verifies every step on screen, and stops if a
 routine would leave its site.
