@@ -48,6 +48,7 @@ _RISKY_NAME = re.compile(
 _RISKY_FIELD = re.compile(
     r"pass ?(word|code)|\botp\b|\bcvv\b|\bcvc\b|card ?(number|no)?\b|\biban\b|\bswift\b|\bssn\b|\bpin\b|account ?number|"
     r"routing ?number|\bamount\b|credential", re.I)
+_MESSAGE_COMPOSER = re.compile(r"\b(message|composer?|chat editor)\b", re.I)
 _LINKLIKE_OK = re.compile(r"^(payment|payments|orders?|posts?|sent|shares?)$", re.I)  # nav labels, not actions
 
 
@@ -60,10 +61,15 @@ def _step_risky(step: Step) -> bool:
     # Form metadata cannot determine whether a submit is just a search or makes a write.
     if step.kind == "submit":
         return True
-    if step.kind == "key" and (step.value or "").casefold() in {"ctrl+enter", "cmd+enter"}:
-        return True
     t = step.target or Target()
-    name, field = _words(t.name), _words(t.name) + " " + _words(t.selector)
+    name = _words(t.name)
+    field = name + " " + _words(t.selector)
+    if step.kind == "key":
+        key = (step.value or "").casefold()
+        if key in {"ctrl+enter", "cmd+enter"}:
+            return True
+        if key == "enter" and t.role != "searchbox" and _MESSAGE_COMPOSER.search(field):
+            return True
     if step.kind in ("input", "select") and _RISKY_FIELD.search(field):
         return True
     if step.kind in ("click", "key"):
