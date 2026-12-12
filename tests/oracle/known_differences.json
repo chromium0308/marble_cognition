@@ -134,7 +134,7 @@
     ]
    }
   },
-  "route {'queue': 'Vendor review'} @0.75  ->  asks (No rule covers P-900 (over_budget=no, preferred_status=missing). What should happen?)": {
+  "route {'queue': 'Vendor review'} @0.75  ->  asks (I can't establish the preferred vendor's status (the preferred vendor isn't in the vendor list) for P-90": {
    "why": "safer: asks instead of acting",
    "cases": 13,
    "example": {
