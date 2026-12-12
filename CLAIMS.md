@@ -12,3 +12,5 @@
 2026-12-12 10:30 UTC | builder (claude) for chromium | #56 E2 profiles lite: store, seeded alex/sam, personal rules, learned per-person timing, picker + panel | claude/e2-profiles-lite | DONE PR #62 (awaiting backtest)
 2026-12-12 10:00 UTC | claude builder E3 | E3 (#57): fill in the gaps lite, while-you-were-away review card (gaps.py + overlay card + runtime); stacked on #53 | claude/e3-gaps-lite | CLAIMED
 2026-12-12 11:30 UTC | claude builder E3 | E3 (#57): walk-off detection, plan card, Merge / Check out / Close, timing_for seam (E2 if present) | claude/e3-gaps-lite | DONE PR (awaiting backtest)
+2026-12-12 09:40 UTC | builder (claude) for chromium | #42 L7 trust ladder: trust.py ledger, policy rungs + Mode.ACT, overlay trust panel | claude/l7-trust | CLAIMED
+2026-12-12 10:14 UTC | builder (claude) for chromium | #42 L7 trust ladder: trust.py ledger, policy rungs + Mode.ACT, runtime ACT/undo feedback, overlay trust panel | claude/l7-trust | DONE PR (see #42)

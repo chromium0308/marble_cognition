@@ -3,6 +3,7 @@
     uv run marble-demo                         # invoice desk, headed, until the window closes
     uv run marble-demo --desk purchase --case P-104
     uv run marble-demo --user sam              # start as Sam (alex | sam | new); switch from the overlay's picker
+    uv run marble-demo --trust                 # per-rule trust ladder (Ask / Offer / Do); press T for the trust panel
     uv run marble-demo --smoke                 # headless scripted check of both desks, exit 0/1
 """
 from __future__ import annotations
@@ -185,16 +186,26 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--learn", action="store_true",
                     help="let live use keep updating alex/sam's tracked timing files (default: only new people learn)")
     ap.add_argument("--smoke", action="store_true", help="headless scripted check of both desks; exit 0/1")
+    ap.add_argument("--trust", action="store_true",
+                    help="trust ladder: rules earn Offer then Do from your feedback (kept per person, see --user)")
+    ap.add_argument("--trust-file", type=Path, default=None, help="where trust is kept (default data/learned/trust.json)")
     ap.add_argument("--out", type=Path, default=OUT, help="screenshots go here")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):  # Windows consoles can't print "→"/"·" in cp1252
         sys.stdout.reconfigure(errors="replace")
     if args.smoke:
         return smoke(args.out)
+    parts = {"user_id": args.user, "learn_seeded": args.learn}
+    if args.trust:
+        from ..policy import QuietPolicy
+        from ..trust import DEFAULT_PATH, TrustLedger
+
+        ledger = TrustLedger(args.trust_file or DEFAULT_PATH)
+        parts.update(trust=ledger, policy=QuietPolicy(trust=ledger))
     with sync_playwright() as pw:
         browser = _launch(pw, headless=False)
         try:
-            rt = open_desk(browser, args.desk, args.case if args.desk == "purchase" else None, out=args.out, user_id=args.user, learn_seeded=args.learn)
+            rt = open_desk(browser, args.desk, args.case if args.desk == "purchase" else None, out=args.out, **parts)
             print(f"Marble overlay on the {args.desk} desk. Tab accepts, Esc dismisses, ? shows why. "
                   "Close the window to quit.")
             rt.run()

@@ -44,8 +44,8 @@
   let host = null, root = null;
   const ui = {};
   let view = { mode: "silent", label: "", verb: "accept", question: "", reason: "", status: "", ok: true, undo: false, card: null,
-    profiles: [], user: "", know: [] };
-  let why = false, pending = null;
+    profiles: [], user: "", know: [], trust: [] };
+  let why = false, pending = null, panel = false;
   const act = { last_key_ms: null, last_pointer_ms: null, editable: false };
 
   const inOverlay = (e) => !!host && e.composedPath().includes(host);
@@ -104,6 +104,12 @@
       send({ kind: "dismiss" });
       return;
     }
+    if ((e.key === "t" || e.key === "T") && plain && !editable) {
+      e.preventDefault();
+      panel = !panel;
+      paint();
+      return;
+    }
     if (e.key === "?" && plain && !editable) {
       e.preventDefault();
       toggleWhy();
@@ -144,7 +150,12 @@
     .know h4{margin:0 0 6px;font-size:13px}
     .know .row{display:flex;gap:8px;align-items:flex-start;margin:4px 0;font-size:13px}
     .know .row span{flex:1}
-    .know .none{font-style:italic;color:#486057}`;
+    .know .none{font-style:italic;color:#486057}
+    .card[data-mode=act]{border-left-color:#3b5f3b}
+    .trust{margin-top:8px;font-size:13px;border-top:1px solid #adbcb0;padding-top:6px}
+    .trust .row{display:flex;gap:6px;align-items:baseline;margin:2px 0}
+    .trust .badge{font-weight:700;min-width:48px}.trust .meta{color:#486057}
+    .trust .reset{margin-top:4px;font-size:12px;padding:2px 8px}`;
 
   function mount() {
     if (host || !document.documentElement) return;
@@ -159,6 +170,7 @@
         <div class="review" hidden></div>
         <div class="why" hidden></div>
         <div class="status" role="status" hidden></div>
+        <div class="trust" hidden><div class="trows"></div><button class="reset" type="button">Reset trust</button></div>
       </div>
       <div class="who" hidden>
         <select aria-label="Profile"></select>
@@ -166,7 +178,7 @@
         <div class="know" hidden><h4>What I know about <span class="whoname"></span></h4><div class="rows"></div>
           <button class="forgetme" type="button">Forget me</button></div>
       </div>`;
-    for (const k of ["card", "main", "text", "ask", "review", "why", "status", "who", "know", "rows", "whoname"]) ui[k] = root.querySelector("." + k);
+    for (const k of ["card", "main", "text", "ask", "review", "why", "status", "trust", "trows", "who", "know", "rows", "whoname"]) ui[k] = root.querySelector("." + k);
     ui.select = root.querySelector("select");
     ui.who.addEventListener("mousedown", (e) => { if (e.target !== ui.select) e.preventDefault(); });
     ui.select.addEventListener("change", () => { const v = ui.select.value; ui.select.blur(); send({ kind: "profile", user_id: v }); });
@@ -186,6 +198,7 @@
       ui.input.blur();
       send({ kind: "answer", text });
     };
+    root.querySelector(".reset").addEventListener("click", () => send({ kind: "reset_trust" }));
     root.querySelector(".answer").addEventListener("click", submit);
     root.querySelector(".skip").addEventListener("click", () => { ui.input.value = ""; send({ kind: "dismiss" }); });
     ui.input.addEventListener("keydown", (e) => {
@@ -247,6 +260,7 @@
     ui.text.textContent =
       m === "offer" ? `${view.label} · Tab to ${view.verb || "accept"} · Esc to dismiss · ? why` :
       m === "hint" ? view.label || view.reason :
+      m === "act" ? `Doing: ${view.label} · Ctrl+Z to undo` :
       m === "ask" ? view.question : "";
     ui.main.hidden = m === "silent" || m === "review";
     ui.review.hidden = m !== "review" || !view.card;
@@ -259,7 +273,21 @@
     ui.status.textContent = view.status || "";
     ui.status.className = "status " + (view.ok ? "ok" : "err");
     ui.status.hidden = !view.status;
-    ui.card.hidden = m === "silent" && !why && !view.status;
+    ui.trust.hidden = !panel;
+    ui.trows.textContent = "";
+    for (const r of panel ? view.trust || [] : []) {
+      const row = document.createElement("div");
+      row.className = "row";
+      for (const [cls, txt] of [["badge", r.badge], ["say", r.say], ["meta", `${r.progress}${r.recent ? " · " + r.recent : ""}`]]) {
+        const el = document.createElement("span");
+        el.className = cls;
+        el.textContent = txt || "";
+        row.appendChild(el);
+      }
+      ui.trows.appendChild(row);
+    }
+    if (panel && !(view.trust || []).length) ui.trows.textContent = "No rules have earned or lost trust yet.";
+    ui.card.hidden = m === "silent" && !why && !view.status && !panel;
     paintWho();
   }
 
@@ -324,6 +352,7 @@
       return {
         mode: view.mode, visible: visible(), review: ui.review && !ui.review.hidden ? ui.review.textContent : "", text: ui.text ? ui.text.textContent : "",
         user: view.user, profiles: (view.profiles || []).map((p) => p.id),
+        trust: ui.trust && !ui.trust.hidden ? ui.trows.textContent : "",
         why: ui.why && !ui.why.hidden ? ui.why.textContent : "", status: ui.status && !ui.status.hidden ? ui.status.textContent : "",
       };
     },
