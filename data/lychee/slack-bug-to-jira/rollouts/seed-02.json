@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "workflow_id": "slack-bug-to-jira",
+  "rollout_id": "seed-02",
+  "provenance": "synthetic",
+  "recording": null,
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "events": [
+    {
+      "t_ms": 0,
+      "node_id": "read",
+      "target": "Open thread H-2",
+      "type": "click",
+      "app": "slack",
+      "value": null,
+      "x": 430,
+      "y": 212
+    },
+    {
+      "t_ms": 3247,
+      "node_id": "read",
+      "target": "Copy link H-2",
+      "type": "click",
+      "app": "slack",
+      "value": null,
+      "x": 905,
+      "y": 242
+    },
+    {
+      "t_ms": 5345,
+      "node_id": "open",
+      "target": "Create issue",
+      "type": "click",
+      "app": "jira",
+      "value": null,
+      "x": 1118,
+      "y": 96
+    },
+    {
+      "t_ms": 8179,
+      "node_id": "fill",
+      "target": "Summary",
+      "type": "type",
+      "app": "jira",
+      "value": "Promo code field clears itself on Firefox"
+    },
+    {
+      "t_ms": 13009,
+      "node_id": "fill",
+      "target": "Steps to reproduce",
+      "type": "type",
+      "app": "jira",
+      "value": "1. Add an item to the cart\n2. Open checkout\n3. Type a promo code and press Tab"
+    },
+    {
+      "t_ms": 16994,
+      "node_id": "fill",
+      "target": "Component",
+      "type": "select",
+      "app": "jira",
+      "value": "Checkout"
+    },
+    {
+      "t_ms": 21870,
+      "node_id": "fill",
+      "target": "Labels",
+      "type": "type",
+      "app": "jira",
+      "value": "firefox, regression"
+    },
+    {
+      "t_ms": 25084,
+      "node_id": "fill",
+      "target": "Slack link",
+      "type": "type",
+      "app": "jira",
+      "value": "https://northwind.slack.test/archives/bugs/h2"
+    },
+    {
+      "t_ms": 27592,
+      "node_id": "priority",
+      "target": "Priority",
+      "type": "select",
+      "app": "jira",
+      "value": "P2"
+    },
+    {
+      "t_ms": 29916,
+      "node_id": "create",
+      "target": "Create",
+      "type": "click",
+      "app": "jira",
+      "value": null,
+      "x": 688,
+      "y": 702
+    },
+    {
+      "t_ms": 32347,
+      "node_id": "create",
+      "target": "Created SHOP-85",
+      "type": "observe",
+      "app": "jira",
+      "value": "https://northwind.jira.test/browse/SHOP-85"
+    },
+    {
+      "t_ms": 34863,
+      "node_id": "reply",
+      "target": "Reply",
+      "type": "type",
+      "app": "slack",
+      "value": "Filed SHOP-85: https://northwind.jira.test/browse/SHOP-85"
+    },
+    {
+      "t_ms": 38000,
+      "node_id": "reply",
+      "target": "Send reply",
+      "type": "click",
+      "app": "slack",
+      "value": null,
+      "x": 1002,
+      "y": 668
+    }
+  ],
+  "source": {
+    "msg_id": "H-2",
+    "author": "Jonas Weiss",
+    "text": "The promo code field empties itself as soon as you tab out of it on Firefox. It was fine before the last deploy, so probably a regression. Shoppers can retype the code, so it is annoying rather than blocking.\nSteps to reproduce:\n1. Add an item to the cart\n2. Open checkout\n3. Type a promo code and press Tab",
+    "permalink": "https://northwind.slack.test/archives/bugs/h2"
+  },
+  "result": {
+    "ticket": "SHOP-85",
+    "url": "https://northwind.jira.test/browse/SHOP-85",
+    "fields": {
+      "summary": "Promo code field clears itself on Firefox",
+      "steps": "1. Add an item to the cart\n2. Open checkout\n3. Type a promo code and press Tab",
+      "component": "Checkout",
+      "labels": [
+        "firefox",
+        "regression"
+      ],
+      "priority": "P2",
+      "link": "https://northwind.slack.test/archives/bugs/h2"
+    },
+    "reply": "Filed SHOP-85: https://northwind.jira.test/browse/SHOP-85"
+  }
+}

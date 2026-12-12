@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "workflow_id": "slack-bug-to-jira",
+  "rollout_id": "seed-03",
+  "provenance": "synthetic",
+  "recording": null,
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "events": [
+    {
+      "t_ms": 0,
+      "node_id": "read",
+      "target": "Open thread H-3",
+      "type": "click",
+      "app": "slack",
+      "value": null,
+      "x": 430,
+      "y": 212
+    },
+    {
+      "t_ms": 4655,
+      "node_id": "read",
+      "target": "Copy link H-3",
+      "type": "click",
+      "app": "slack",
+      "value": null,
+      "x": 905,
+      "y": 242
+    },
+    {
+      "t_ms": 7494,
+      "node_id": "open",
+      "target": "Create issue",
+      "type": "click",
+      "app": "jira",
+      "value": null,
+      "x": 1118,
+      "y": 96
+    },
+    {
+      "t_ms": 11590,
+      "node_id": "fill",
+      "target": "Summary",
+      "type": "type",
+      "app": "jira",
+      "value": "Search results ignore the category filter on Android"
+    },
+    {
+      "t_ms": 18440,
+      "node_id": "fill",
+      "target": "Steps to reproduce",
+      "type": "type",
+      "app": "jira",
+      "value": "1. Open the app and tap Search\n2. Search for lamp\n3. Pick the Lighting category filter"
+    },
+    {
+      "t_ms": 24211,
+      "node_id": "fill",
+      "target": "Component",
+      "type": "select",
+      "app": "jira",
+      "value": "Search"
+    },
+    {
+      "t_ms": 31051,
+      "node_id": "fill",
+      "target": "Labels",
+      "type": "type",
+      "app": "jira",
+      "value": "android"
+    },
+    {
+      "t_ms": 35660,
+      "node_id": "fill",
+      "target": "Slack link",
+      "type": "type",
+      "app": "jira",
+      "value": "https://northwind.slack.test/archives/bugs/h3"
+    },
+    {
+      "t_ms": 39145,
+      "node_id": "priority",
+      "target": "Priority",
+      "type": "select",
+      "app": "jira",
+      "value": "P2"
+    },
+    {
+      "t_ms": 42617,
+      "node_id": "create",
+      "target": "Create",
+      "type": "click",
+      "app": "jira",
+      "value": null,
+      "x": 688,
+      "y": 702
+    },
+    {
+      "t_ms": 46059,
+      "node_id": "create",
+      "target": "Created SHOP-86",
+      "type": "observe",
+      "app": "jira",
+      "value": "https://northwind.jira.test/browse/SHOP-86"
+    },
+    {
+      "t_ms": 49453,
+      "node_id": "reply",
+      "target": "Reply",
+      "type": "type",
+      "app": "slack",
+      "value": "Filed SHOP-86: https://northwind.jira.test/browse/SHOP-86"
+    },
+    {
+      "t_ms": 54000,
+      "node_id": "reply",
+      "target": "Send reply",
+      "type": "click",
+      "app": "slack",
+      "value": null,
+      "x": 1002,
+      "y": 668
+    }
+  ],
+  "source": {
+    "msg_id": "H-3",
+    "author": "Priya Raman",
+    "text": "On Android the search results ignore the category filter, you always see every category. Desktop is fine.\nSteps to reproduce:\n1. Open the app and tap Search\n2. Search for lamp\n3. Pick the Lighting category filter",
+    "permalink": "https://northwind.slack.test/archives/bugs/h3"
+  },
+  "result": {
+    "ticket": "SHOP-86",
+    "url": "https://northwind.jira.test/browse/SHOP-86",
+    "fields": {
+      "summary": "Search results ignore the category filter on Android",
+      "steps": "1. Open the app and tap Search\n2. Search for lamp\n3. Pick the Lighting category filter",
+      "component": "Search",
+      "labels": [
+        "android"
+      ],
+      "priority": "P2",
+      "link": "https://northwind.slack.test/archives/bugs/h3"
+    },
+    "reply": "Filed SHOP-86: https://northwind.jira.test/browse/SHOP-86"
+  }
+}

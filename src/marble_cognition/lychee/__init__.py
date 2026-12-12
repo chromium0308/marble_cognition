@@ -1,1 +1,1 @@
-"""Lychee: learn a back-office task from one demonstration and offer to finish it next time."""
+"""Lychee: learns a back-office task (Slack bug report -> Jira ticket) from one demonstration. See docs/lychee/CONTRACT.md."""
