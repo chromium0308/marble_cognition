@@ -10,8 +10,8 @@ llm = ["openai>=2.0"]
 desktop = ["openai-agents==0.27.0"]
 
 [project.scripts]
+marble-replay = "marble_cognition.sample_replay:main"
 marble-demo = "marble_cognition.browser.app:main"
-marble-eval = "marble_cognition.evals:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "hypothesis"]

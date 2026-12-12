@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from marble_cognition import evals
+from marble_cognition import sample_replay as evals
 
 
 def test_replay_measures_only_labeled_sample_parameters(monkeypatch):
