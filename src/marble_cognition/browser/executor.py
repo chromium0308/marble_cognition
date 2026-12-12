@@ -45,7 +45,7 @@ def execute(page, desk: Desk, action: Action, case_id: str) -> Result:
         with marked(page):
             if desk == "invoice":
                 return _invoice(page, action)
-            return _purchase(page, action, case_id)
+            return _route(page, action, case_id)
     except Exception as e:  # Playwright timeouts etc.: report, never crash the runtime
         return Result(False, f"could not {action.label}: {type(e).__name__}: {str(e).splitlines()[0]}")
 
@@ -80,15 +80,15 @@ def _invoice(page, action: Action) -> Result:
     return Result(True, got.removeprefix("Status: "))
 
 
-def _purchase(page, action: Action, case_id: str) -> Result:
+def _route(page, action: Action, case_id: str) -> Result:
     if action.kind != "route":
-        return Result(False, f"the purchase desk can't {action.kind}")
+        return Result(False, f"a routing desk can't {action.kind}")
     queue = action.params["queue"]
     button = page.locator("#routes").get_by_role("button", name=queue, exact=True)
     if button.count() != 1:
         return Result(False, f"no '{queue}' button on screen")
     if button.is_disabled():
-        return Result(False, f"'{queue}' is disabled: check the budget and vendors first")
+        return Result(False, f"'{queue}' is disabled: run the desk's checks first")
     button.click()
     expected = f"{case_id} → {queue}"
     got = _wait_text(page.locator("#receipt"), expected)
@@ -120,12 +120,13 @@ def fill(page, desk: Desk, action: Action, case_id: str) -> Result:
 
 # --- undo ------------------------------------------------------------------------------------------------------------
 PURCHASE_NO_UNDO = "Routing can't be undone here: ask Purchasing"
+NO_UNDO = {"purchase": PURCHASE_NO_UNDO, "expense": "Routing can't be undone here: ask your finance team"}
 WRITES = {"draft_reminder", "schedule_follow_up", "route"}
 
 
 def snapshot(page, desk: Desk) -> dict[str, str]:
-    """What an undo would restore: invoice status + the draft/date fields; purchase receipt."""
-    if desk == "purchase":
+    """What an undo would restore: invoice status + the draft/date fields; a routing desk's receipt."""
+    if desk != "invoice":
         return {"receipt": " ".join((page.locator("#receipt").text_content() or "").split())}
     return page.evaluate("""() => {
         const $ = id => document.getElementById(id), t = id => $(id) ? $(id).textContent : '';
@@ -162,7 +163,7 @@ def undo(page, desk: Desk, action: Action, case_id: str, prior: dict[str, str]) 
     """Put the case back the way it was before `action` by re-saving its prior saved result with the desk's own
     controls. Refuses (changing nothing) unless ``restorable``."""
     if not restorable(desk, action, prior):
-        return Result(False, PURCHASE_NO_UNDO if desk == "purchase" else f"can't undo {action.label}: {KEEPS_SAVED}")
+        return Result(False, NO_UNDO.get(desk) or f"can't undo {action.label}: {KEEPS_SAVED}")
     facts = extract_facts(page, desk)
     if facts is None or facts.case_id != case_id:
         return Result(False, f"{case_id} is no longer on screen; nothing was changed")
