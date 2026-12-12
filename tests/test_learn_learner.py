@@ -20,7 +20,7 @@ DEMOS = purchase_demos()
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
     for k in ("MARBLE_LEARNER", "MARBLE_LEARNER_CACHE", "MARBLE_LEARNER_RECORD", "OPENAI_LEARNER_MODEL", "OPENAI_MODEL",
-              "OPENAI_API_KEY"):
+              "OPENAI_API_KEY", "MARBLE_LLM_MODEL"):
         monkeypatch.delenv(k, raising=False)
 
 
