@@ -12,6 +12,7 @@ desktop = ["openai-agents==0.27.0"]
 [project.scripts]
 marble-demo = "marble_cognition.browser.app:main"
 marble-eval = "marble_cognition.evals:main"
+lychee = "marble_cognition.lychee.app:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]
