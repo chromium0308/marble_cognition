@@ -5,6 +5,14 @@
 2026-12-11 19:35 UTC | claude subagent policy | #3 policy | claude/policy | DONE PR #14
 2026-12-11 19:35 UTC | claude subagent decider | #4 decider | claude/decider | DONE PR #15
 2026-12-11 19:35 UTC | claude subagent browser | #5 browser runtime + overlay | claude/browser | DONE PR #16
+2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L1 Lychee desks: fake Slack + Jira (offline HTML) | lychee-desks | DONE merged into lychee (#27), 2026-12-12 06:40 UTC
+2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L2 Lychee recorder: demo → rollout (upstream schema) + recipe | lychee-recorder | DONE merged into lychee (#29), 2026-12-12 06:40 UTC
+2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L3 Lychee matcher / Recall: N past runs, fill fields, ask on disagreement | lychee-matcher | DONE merged into lychee (#28 + #33), 2026-12-12 06:40 UTC
+2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L4 Lychee wiring: runtime, overlay, executor, `uv run lychee --smoke` | lychee-wiring | DONE merged into lychee (#31), 2026-12-12 06:40 UTC
+2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L5 Lychee macOS menu-bar on/off toggle (SwiftUI) | lychee-menubar | DONE merged into lychee (#30 + #34), 2026-12-12 06:40 UTC
+2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L6 Lychee 3-min demo runbook + fallback screenshots | lychee-runbook | DONE merged into lychee (#32), 2026-12-12 06:40 UTC
 2026-12-12 09:32 UTC | claude builder L12 labels | L12 (#47): learned tracker label map replaces `_LABELS` (learn/labels.py, gate G-conv-4) | claude/l12-labels | CLAIMED
 2026-12-12 09:36 UTC | claude builder L12 labels | L12 (#47): learned label map in, `_LABELS` deleted, G-conv-4 builder pass | claude/l12-labels | DONE PR #52 (awaiting backtest)
 2026-12-12 09:35 UTC | builder (claude) for chromium | #37 land the learning brief: docs + models.py contract changes | orchestrator/land-learning-brief | CLAIMED
+2026-12-12 09:30 UTC | claude subagent expense | #41 L4 expense claims workflow (desk, workflow, E-301..E-304, features_expense) | claude/l4-expense | CLAIMED
+2026-12-12 09:35 UTC | claude subagent expense | #41 L4 expense claims workflow | claude/l4-expense | DONE PR #51 (awaiting backtest)
