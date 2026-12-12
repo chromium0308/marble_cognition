@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Northwind Issues · SHOP (fictional)</title>
+<meta
+  http-equiv="Content-Security-Policy"
+  content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+/>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; display: flex; min-height: 100vh; background: #f4f5f7; color: #172b4d; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  nav { width: 220px; flex: none; background: #0747a6; color: #deebff; padding: 16px 0; }
+  nav h1 { margin: 0 16px 16px; font-size: 16px; color: #fff; }
+  nav ul { list-style: none; margin: 0; padding: 0; }
+  nav li { padding: 6px 16px; }
+  nav li.active { background: #0052cc; color: #fff; font-weight: 600; }
+  main { flex: 1; min-width: 0; padding: 20px 28px; }
+  .bar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .bar h2 { margin: 0; font-size: 22px; flex: 1; }
+  .bar .sub { color: #5e6c84; font-size: 12px; }
+  button { font: inherit; font-size: 13px; padding: 6px 12px; background: #fff; border: 1px solid #c1c7d0; border-radius: 4px; color: #172b4d; cursor: pointer; }
+  button:hover { background: #ebecf0; }
+  button.primary { background: #0052cc; border-color: #0052cc; color: #fff; }
+  button.primary:hover { background: #0747a6; }
+  button.danger { color: #bf2600; border-color: transparent; background: none; padding: 3px 8px; }
+  button.danger:hover { background: #ffebe6; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #dfe1e6; border-radius: 4px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #ebecf0; vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: #5e6c84; background: #fafbfc; }
+  td.key { font-weight: 600; color: #0052cc; white-space: nowrap; }
+  .pill { display: inline-block; padding: 0 6px; border-radius: 3px; background: #dfe1e6; font-size: 12px; margin-right: 3px; }
+  #create-form { background: #fff; border: 1px solid #dfe1e6; border-radius: 4px; padding: 16px 20px; margin-bottom: 18px; max-width: 640px; }
+  #create-form[hidden] { display: none; }
+  #create-form h3 { margin: 0 0 12px; font-size: 16px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: #5e6c84; margin-bottom: 3px; }
+  .field input, .field select, .field textarea { width: 100%; font: inherit; padding: 6px 8px; border: 2px solid #dfe1e6; border-radius: 3px; background: #fafbfc; }
+  .field textarea { min-height: 80px; resize: vertical; }
+  .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: #4c9aff; background: #fff; }
+  .field input[aria-invalid="true"] { border-color: #de350b; }
+  .error { color: #de350b; font-size: 12px; margin-top: 3px; }
+  .error[hidden] { display: none; }
+  .actions { display: flex; gap: 8px; }
+  #toast { position: fixed; right: 24px; bottom: 24px; max-width: 440px; background: #006644; color: #fff; padding: 10px 16px; border-radius: 4px; box-shadow: 0 4px 12px rgba(9,30,66,.3); }
+  #toast[hidden] { display: none; }
+  #toast .url { display: block; font-size: 12px; opacity: .85; word-break: break-all; }
+</style>
+</head>
+<body>
+<nav aria-label="Projects">
+  <h1>Northwind Issues</h1>
+  <ul>
+    <li class="active">SHOP</li>
+    <li>OPS</li>
+    <li>DATA</li>
+  </ul>
+</nav>
+<main>
+  <div class="bar">
+    <div><h2>SHOP · Issues</h2><div class="sub">Fictional tracker. Monday, December 7, 2026</div></div>
+    <span style="flex:1"></span>
+    <button type="button" id="open-create" class="primary">Create issue</button>
+  </div>
+
+  <form id="create-form" hidden novalidate aria-label="Create issue form">
+    <h3>Create issue</h3>
+    <div class="field">
+      <label for="summary">Summary</label>
+      <input id="summary" type="text" autocomplete="off" />
+      <div class="error" id="summary-error" role="alert" hidden>Summary is required</div>
+    </div>
+    <div class="field">
+      <label for="steps">Steps to reproduce</label>
+      <textarea id="steps"></textarea>
+    </div>
+    <div class="field">
+      <label for="component">Component</label>
+      <select id="component">
+        <option>Checkout</option><option>Search</option><option>Accounts</option><option>Payments</option><option>Notifications</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="labels">Labels</label>
+      <input id="labels" type="text" autocomplete="off" placeholder="comma-separated" />
+    </div>
+    <div class="field">
+      <label for="priority">Priority</label>
+      <select id="priority">
+        <option value="">Select priority</option><option>P1</option><option>P2</option><option>P3</option><option>P4</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="link">Slack link</label>
+      <input id="link" type="text" autocomplete="off" />
+    </div>
+    <div class="actions">
+      <button type="submit" class="primary">Create</button>
+      <button type="button" id="cancel">Cancel</button>
+    </div>
+  </form>
+
+  <table aria-label="Issues">
+    <thead><tr><th>Key</th><th>Summary</th><th>Component</th><th>Priority</th><th>Labels</th><th>Status</th><th></th></tr></thead>
+    <tbody id="issues"></tbody>
+  </table>
+</main>
+<div id="toast" role="status" hidden></div>
+<script>
+  const BASE = "https://northwind.jira.test/browse/";
+  const SEED = [
+    { key: "SHOP-100", summary: "Order confirmation email shows wrong currency symbol", steps: "1) place an order in EUR 2) open the confirmation email", component: "Notifications", labels: ["email"], priority: "P3", link: "", status: "In progress" },
+    { key: "SHOP-99", summary: "Search suggestions lag after typing quickly", steps: "1) focus the search box 2) type a 10 letter word fast", component: "Search", labels: ["performance"], priority: "P4", link: "", status: "To do" },
+    { key: "SHOP-98", summary: "Password reset link expires immediately on mobile", steps: "1) request a reset 2) tap the link on a phone", component: "Accounts", labels: ["ios", "regression"], priority: "P2", link: "", status: "To do" },
+  ];
+  const el = (id) => document.getElementById(id);
+  const records = [];
+  let nextKey = 101, last = null;
+
+  function mk(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function addRow(rec, top) {
+    records.push(rec);
+    const tr = document.createElement("tr");
+    tr.dataset.key = rec.key;
+    const labels = mk("td");
+    rec.labels.forEach((l) => labels.append(mk("span", "pill", l)));
+    const del = mk("button", "danger", "Delete " + rec.key);
+    del.type = "button";
+    del.addEventListener("click", () => {
+      tr.remove();
+      const i = records.indexOf(rec);
+      if (i >= 0) records.splice(i, 1);
+      if (last === rec) last = null;
+    });
+    const act = mk("td"); act.append(del);
+    tr.append(mk("td", "key", rec.key), mk("td", "", rec.summary), mk("td", "", rec.component), mk("td", "", rec.priority || "None"), labels, mk("td", "", rec.status), act);
+    top ? el("issues").prepend(tr) : el("issues").append(tr);
+  }
+  function showForm(show) {
+    el("create-form").hidden = !show;
+    if (show) { el("toast").hidden = true; el("summary").focus(); }
+  }
+  function resetForm() {
+    el("create-form").reset();
+    el("summary-error").hidden = true;
+    el("summary").removeAttribute("aria-invalid");
+  }
+
+  el("open-create").addEventListener("click", () => showForm(true));
+  el("cancel").addEventListener("click", () => { resetForm(); showForm(false); });
+  el("create-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const summary = el("summary").value.trim();
+    if (!summary) {
+      el("summary-error").hidden = false;
+      el("summary").setAttribute("aria-invalid", "true");
+      el("summary").focus();
+      return;
+    }
+    const key = "SHOP-" + nextKey++;
+    const rec = {
+      key, summary,
+      steps: el("steps").value.trim(),
+      component: el("component").value,
+      labels: el("labels").value.split(",").map((s) => s.trim()).filter(Boolean),
+      priority: el("priority").value,
+      link: el("link").value.trim(),
+      status: "To do",
+      url: BASE + key,
+    };
+    addRow(rec, true);
+    last = rec;
+    resetForm(); showForm(false);
+    const t = el("toast");
+    t.replaceChildren(mk("strong", "", "Created " + key), mk("span", "url", BASE + key));
+    t.hidden = false;
+  });
+  el("summary").addEventListener("input", () => {
+    el("summary-error").hidden = true;
+    el("summary").removeAttribute("aria-invalid");
+  });
+
+  const copy = (rec) => ({ ...rec, labels: rec.labels.slice() });
+  window.__jira = {
+    // Read only: copies of the current rows (newest first) and of the last created issue that still exists.
+    issues: () => Array.from(document.querySelectorAll("#issues tr")).map((tr) => ({ ...copy(records.find((r) => r.key === tr.dataset.key)), url: BASE + tr.dataset.key })),
+    lastCreated: () => (last ? copy(last) : null),
+  };
+
+  SEED.forEach((s) => addRow(s, false));
+</script>
+</body>
+</html>
