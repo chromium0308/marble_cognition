@@ -292,12 +292,12 @@ def test_bool_eq_is_the_same_as_is_true():
     assert V.implies([c], [Condition(feature="f_bool", op="is_true")])
 
 
-def test_known_gap_four_demos_never_show_a_missing_vendor_so_over_budget_wins_on_its_own():
-    """Finding, not a feature: rules learned from P-101..P-104 act (Budget review) on a case with BOTH an unlisted
-    preferred vendor and an over-budget total, where the hand rules see a conflict and ask. Nothing in the four demos
-    teaches 'missing vendor'; closing it takes a demo or a pinned rule. Recorded so G-learn-2 isn't a surprise."""
+def test_four_demos_never_show_a_missing_vendor_so_the_learned_path_asks_like_the_hand_policy():
+    """Regression for G-learn-2 (was a finding): rules learned from P-101..P-104 used to route Budget review on a case
+    with BOTH an unlisted preferred vendor and an over-budget total, where the hand rules ask. L1's required facts now
+    make the evaluator fail closed: an unlisted preferred vendor is not established, so it asks."""
     f = facts({**case(total=900), "vendors": [{"name": "Other", "status": "Active"}], "preferred": "Ghost"})
     learned = evaluate(WITH_WHY_BEST, features(f))
     hand = RD.propose(f, TrackerState(PURCHASE))
-    assert learned.action.params == {"queue": "Budget review"} and learned.question is None
+    assert learned.action is None and learned.question and "preferred vendor" in learned.question
     assert hand.question is not None
