@@ -15,8 +15,6 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
-
 from .desks import jira_url, slack_url
 from .overlay import install
 from .recipe import RecipeStore
@@ -119,27 +117,40 @@ def _parent_pid() -> int | None:
         return None
 
 
+# Shared with the signal handler, which is installed first thing in main() (before any slow import or the browser launch).
+_FLAG: dict[str, int] = {}
+_HOLDER: dict[str, LycheeRuntime] = {}
+
+
+def _stop(signum, _frame):
+    # No I/O here: this runs between two bytecodes of the main thread, possibly inside its own print() (a
+    # reentrant stdout write raises). Only set flags; the loop notices, closes the browser and exits 0.
+    _FLAG["signum"] = signum
+    rt = _HOLDER.get("rt")
+    if rt is not None:
+        rt.stop()
+
+
+def install_signal_handlers() -> None:
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+
+
 def run_live(args) -> int:
     out = args.out
     log = Logger(out / "lychee.log")
     runs_dir = out / "runs"
     recipes = load_recipes(args.fresh, runs_dir)
     status_file = args.status_file or out / "status.json"
-    holder: dict[str, LycheeRuntime] = {}
-    flag: dict[str, int] = {}
+    holder, flag = _HOLDER, _FLAG
     parent_pid = _parent_pid()
-
-    def _stop(signum, _frame):
-        # No I/O here: this runs between two bytecodes of the main thread, possibly inside its own print() (a
-        # reentrant stdout write raises). Only set flags; the loop notices, closes the browser and exits 0.
-        flag["signum"] = signum
-        rt = holder.get("rt")
-        if rt is not None:
-            rt.stop()
-
-    signal.signal(signal.SIGTERM, _stop)
-    signal.signal(signal.SIGINT, _stop)
     log(f"lychee: {len(recipes)} past run(s) loaded{' (--fresh: none)' if args.fresh else ''}; status file {status_file}")
+    if flag:  # signalled before anything slow started
+        log(f"[signal] {signal.Signals(flag['signum']).name}: shut down during startup")
+        write_not_running(status_file)
+        return 0
+    from playwright.sync_api import sync_playwright  # slow import: after the signal handlers are in place
+
     with sync_playwright() as pw:
         browser = launch(pw, args.headless, log)
         rt = None
@@ -171,6 +182,8 @@ def run_live(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if not (argv is not None and "--smoke" in argv) and not (argv is None and "--smoke" in sys.argv[1:]):
+        install_signal_handlers()  # first thing: a SIGTERM during startup sets a flag instead of killing the process mid-import
     ap = argparse.ArgumentParser(prog="lychee", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--smoke", action="store_true", help="headless scripted end-to-end story; exit 0/1")
     ap.add_argument("--fresh", action="store_true", help="ignore the seed runs and earlier live runs")

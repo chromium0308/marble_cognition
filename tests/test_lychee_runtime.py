@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 
 import pytest
@@ -242,6 +243,10 @@ def test_status_file_heartbeat_keeps_updated_fresh(rig, tmp_path):
     assert json.loads(f.read_text())["running"] is True and not list(tmp_path.glob("*.tmp"))
 
 
+posix_only = pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals / process model: Windows has no SIGTERM delivery")
+
+
+@posix_only
 def test_parent_pid_gone_stops_the_loop(tmp_path, monkeypatch):
     import subprocess
     import sys
@@ -320,6 +325,7 @@ def _alive(pid):
         return True
 
 
+@posix_only
 @pytest.mark.parametrize("round_", range(10))
 def test_sigterm_is_a_clean_exit_with_running_false(tmp_path, round_):
     import signal
@@ -492,6 +498,15 @@ def test_executor_refuses_a_half_filled_form_and_an_unsent_draft(tmp_path):
         assert jira.get_by_label("Summary", exact=True).input_value() == "My own half-written ticket about search"
         assert jira.evaluate("window.__jira.issues().length") == 3
         jira.get_by_role("button", name="Cancel", exact=True).click()
+        # S-2: only a choice (Priority, or a Component other than the default) is also the person's work
+        for label, value in (("Priority", "P1"), ("Component", "Accounts")):
+            jira.get_by_role("button", name="Create issue", exact=True).click()
+            jira.get_by_label(label, exact=True).select_option(value)
+            r = ex.file_issue("M-2", fields)
+            assert r.refused and "half-filled Jira form" in r.message, (label, r)
+            assert jira.get_by_label(label, exact=True).input_value() == value
+            assert jira.evaluate("window.__jira.issues().length") == 3
+            jira.get_by_role("button", name="Cancel", exact=True).click()
         # an unsent draft in the message's thread
         slack.get_by_role("button", name="Open thread M-2").click()
         slack.get_by_label("Reply", exact=True).fill("looking into it, one sec")
@@ -516,6 +531,7 @@ def test_executor_refuses_a_half_filled_form_and_an_unsent_draft(tmp_path):
         b.close()
 
 
+@posix_only
 @pytest.mark.parametrize("delay", [1.2, 1.6, 2.0, 2.4])
 def test_sigterm_during_startup_still_writes_running_false(tmp_path, delay):
     import signal
@@ -538,3 +554,73 @@ def test_sigterm_during_startup_still_writes_running_false(tmp_path, delay):
         if p.poll() is None:
             p.kill()
             p.wait()
+
+
+# --- polish round ---------------------------------------------------------------------------------------------------------
+def test_pid_alive_never_signals_and_sees_a_finished_process():
+    import subprocess
+
+    from marble_cognition.lychee.runtime import _pid_alive
+
+    assert _pid_alive(os.getpid())
+    p = subprocess.Popen([sys.executable, "-c", "pass"])
+    p.wait()
+    assert not _pid_alive(p.pid)
+
+
+def test_open_thread_and_tab_in_one_batch_at_the_preview_does_not_file(rig):
+    accept_all(rig)
+    # "Open thread M-5" and Tab arrive together: no tick has seen the switch yet
+    rig.slack.data = {"messages": [BUG, CHAT], "open": "M-5"}
+    rig.rt.handle({"kind": "accept"})
+    assert not rig.ex.filed and rig.rt.flow is None and not rig.rt.filed
+
+
+def test_open_thread_and_tab_in_one_batch_at_the_reply_card_does_not_send(rig):
+    accept_all(rig)
+    rig.rt.handle({"kind": "accept"})  # Jira filed, the reply awaits its own Tab
+    rig.slack.data = {"messages": [BUG, CHAT], "open": "M-5"}
+    rig.rt.handle({"kind": "accept"})
+    assert not rig.ex.replied and rig.rt.flow is None and rig.rt.filed["M-4"] == "SHOP-102"
+    assert rig.slack.views[-1]["mode"] == "done" and "reply skipped" in rig.slack.views[-1]["status"]
+
+
+def test_the_own_thread_open_does_not_block_the_accept(rig):
+    accept_all(rig)
+    rig.slack.data = {"messages": [BUG], "open": "M-4"}  # the person opened the thread of the message being filed
+    rig.rt.handle({"kind": "accept"})
+    assert rig.ex.filed and rig.rt.mode == "reply"
+
+
+def test_every_step_has_a_clickable_button(rig):
+    rig.advance(3000)
+    v = rig.slack.views[-1]
+    assert v["mode"] == "offer" and [b["label"] for b in v["buttons"]] == ["Review", "Dismiss"] and v["msg_id"] == "M-4"
+    rig.rt.handle({"kind": "accept"})
+    v = rig.slack.views[-1]
+    assert v["mode"] == "ask" and v["options"] and [b["label"] for b in v["buttons"]] == ["Not now"]
+    while rig.rt.mode == "ask":
+        rig.rt.handle({"kind": "answer", "index": 0})  # what clicking an option sends
+    v = rig.slack.views[-1]
+    assert [b["label"] for b in v["buttons"]] == ["File it", "Cancel"] and v["buttons"][0]["kind"] == "accept"
+    rig.rt.handle({"kind": "accept"})  # the "File it" click
+    v = rig.slack.views[-1]
+    assert [b["label"] for b in v["buttons"]] == ["Send the reply", "Skip the reply"] and v["buttons"][1]["kind"] == "dismiss"
+    rig.rt.handle({"kind": "accept"})  # "Send the reply"
+    assert rig.ex.replied and rig.slack.views[-1]["sub"].startswith("Done in")
+
+
+def test_a_skipped_reply_does_not_claim_done_in(rig):
+    accept_all(rig)
+    rig.rt.handle({"kind": "accept"})
+    rig.rt.handle({"kind": "dismiss"})
+    v = rig.slack.views[-1]
+    assert v["status"] == "Filed SHOP-102 · reply skipped" and "Done in" not in v["sub"] and v["sub"] == "Undo deletes the issue"
+
+
+def test_the_seeded_labels_question_reads_naturally(rig):
+    rig.advance(3000)
+    rig.rt.handle({"kind": "accept"})
+    v = rig.slack.views[-1]
+    assert v["chip"] == "Add label 'regression'? 1 of your 2 past runs with this wording had it."
+    assert v["options"] == ["firefox, regression", "firefox", "(no labels)"] and v["sub"] == ""

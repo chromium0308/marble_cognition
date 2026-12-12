@@ -79,16 +79,51 @@ With one run, a field seen once that isn't explained by the message is also an A
 ## 4. Runtime, overlay, executor, CLI (lane `lychee-wiring`)
 `uv run lychee` opens both desks (headed, offline Playwright, Chrome), installs a new `lychee/overlay.js` (copy ideas
 from `browser/overlay.js`, don't edit it), records the first manual run as a recipe, then on a new matching message
-offers at a pause using `marble_cognition.policy.QuietPolicy` (imported). Tab accepts, Esc dismisses, `?` shows why.
-Flow: offer → ask priority (one key per option) → preview of every field → Tab files it via the UI → verify toast +
-row → reply in Slack thread with the link → verify reply → "Undo (5 s)" deletes the reply and the issue via their
-Delete buttons. `uv run lychee --smoke` runs the whole story headless and exits 0/1. Flags: `--fresh` (ignore seed
-runs), `--status-file PATH`.
+offers at a pause using `marble_cognition.policy.QuietPolicy` (imported). Nothing is written without an explicit accept,
+and **each write has its own confirmation**:
+
+1. **Offer** (at a pause, never while the person types). Tab (or the **Review** button) accepts, Esc (or **Dismiss**) dismisses,
+   `?` shows why (**Ctrl+/** works inside a text field, where `?` would type).
+2. **Asks**, one at a time, never a guess: where past runs disagree or a field was seen once, the card asks and each option
+   is a key (1-9) and a button. *Labels* ("Add label 'regression'? 1 of your 2 past runs with this wording had it." with the
+   options "firefox, regression" / "firefox" / "(no labels)"; labels named in the message are kept in every option),
+   then *priority* ("P1 or P2? Your 3 past checkout bugs split 2-1."), then *component* when its past values disagree.
+3. **Preview** of every field and of the reply text. **Tab (or File it) files the Jira ticket only**: it drives the UI, then
+   verifies the toast and the row on screen. Nothing goes to Slack yet.
+4. **Reply card**: "Filed SHOP-n. Reply in thread M-n?" shows the exact text. **A second Tab (or Send the reply) sends it**
+   in the Slack thread and verifies it. **Esc (or Skip the reply) skips the reply**: the ticket stays filed, no reply is
+   written, and the card says "Filed SHOP-n · reply skipped" (no "Done in" claim).
+5. **Undo (5 s)** after the verified write: `u` / Ctrl+Z outside text fields, or the clickable **Undo** button anywhere.
+   It deletes the reply (if one was sent), then the issue, through their Delete buttons.
+
+**The person's caret is never touched.** Lychee does not move or blur the focus (the desk puts the caret in Reply when a
+thread opens). Its keys (Tab, 1-9, `u`, `?`) act only when no text control is focused; otherwise they type or move the
+caret as in any page, and the card says "click outside it, then press the key, or use the buttons". Every step has a
+clickable button, which works with the caret in a field and leaves it there. Esc and Ctrl+/ never type. The card sits where
+it does not cover the message being filed (beside or over the thread pane, or just above/below the message).
+
+Safety checks at write time: nothing is filed over the person's work (typed text in the Jira form, a Component or
+Priority other than the form's default, or an unsent draft in that message's thread); opening another thread cancels the
+flow (preview) or skips the reply (reply card), even when "Open thread" and Tab arrive in the same batch; the message text
+is re-checked against the preview. If the reply step fails after the ticket exists, the key is kept, the message is marked
+filed (never re-offered), and Undo is offered.
+
+`uv run lychee --smoke` runs the whole story headless and exits 0/1 (13 steps, incl. typing in Reply after the offer
+paints). Flags: `--fresh` (ignore seed runs), `--status-file PATH`, `--headless`, `--out DIR`.
+
+### Process control
+SIGTERM / SIGINT only set a flag (installed first thing in `main()`, before the slow imports and the browser launch); the loop
+closes the browser, writes `running: false` and exits 0, also when the signal arrives during startup. If the menu bar sets
+`LYCHEE_PARENT_PID`, Lychee exits when that process is gone (a liveness check that never signals: `os.kill(pid, 0)` on POSIX,
+`OpenProcess`/`GetExitCodeProcess` on Windows). Signals are POSIX-only: on Windows the tests that send SIGTERM are skipped.
 
 ### Status file (for the menu bar)
-Default `out/lychee/status.json`, rewritten on every change:
-`{"running": true, "pid": 123, "mode": "silent|hint|offer|ask", "reason": "Quiet: you typed 0.8 s ago",
-"matched_runs": 5, "updated": "2026-12-12T03:04:05Z"}`; on exit `running: false`.
+Default `out/lychee/status.json` (`--status-file PATH`), written atomically (tmp file + replace) on every change **and at
+least every 1.5 s** (heartbeat: the menu bar treats an `updated` older than 10 s as stale; filing also writes progress):
+`{"running": true, "pid": 123, "mode": "silent|offer|ask", "reason": "Quiet: you typed 0.8 s ago",
+"matched_runs": 5, "recipes": 5, "updated": "2026-12-12T03:04:05Z"}`; on exit (also an interrupted startup) `running: false`.
+`mode` is `ask` while a question is open, `offer` for an offer, the preview and the reply card (a flow the person
+accepted), and `silent` otherwise; `hint` is reserved and never emitted. `recipes` is the number of runs Lychee knows.
 
 ## 5. Menu bar (lane `lychee-menubar`)
 `macos/LycheeMenuBar/` SwiftUI `MenuBarExtra` (Swift package, `swift build`), title "Lychee". Toggle On starts

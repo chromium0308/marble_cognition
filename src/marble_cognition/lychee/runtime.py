@@ -13,6 +13,7 @@ import json
 import math
 import os
 import shutil
+import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
@@ -100,12 +101,45 @@ class Flow:
         return next((a for a in self.asks if a.field in gaps), None)
 
 
+def _pid_alive(pid: int) -> bool:
+    """Is a process with this pid still running? Never sends a signal (on Windows os.kill(pid, 0) is CTRL_C_EVENT)."""
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        k32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+        k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        handle = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return ctypes.get_last_error() == 5  # ERROR_ACCESS_DENIED: it exists; any other error: gone
+        try:
+            code = wintypes.DWORD()
+            return bool(k32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
+        finally:
+            k32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True  # exists, just not ours to signal
+    return True
+
+
 def _now_ms() -> int:
     return int(time.time() * 1000)  # same epoch as the page's Date.now()
 
 
+def _btn(label: str, kind: str, primary: bool = False) -> dict[str, Any]:
+    """A clickable step on the card (works while a text box has the keyboard). `kind` is the bridge message it sends."""
+    return {"label": label, "kind": kind, "primary": primary}
+
+
 def _option_label(o: str) -> str:
-    return "(no labels)" if o == matcher.NO_LABELS else o
+    return "(no labels)" if o in (matcher.NO_LABELS, "none") else o  # "none" is a counts key: past runs that added nothing
 
 
 def _field_text(v: Any) -> str:
@@ -219,13 +253,7 @@ class LycheeRuntime:
         """True once the process named by LYCHEE_PARENT_PID (the menu bar that launched us) no longer exists."""
         if not self.parent_pid:
             return False
-        try:
-            os.kill(self.parent_pid, 0)
-        except ProcessLookupError:
-            return True
-        except OSError:
-            return False  # exists, just not ours to signal
-        return False
+        return not _pid_alive(self.parent_pid)
 
     def pump(self) -> bool:
         busy = bool(self.inbox)
@@ -424,22 +452,29 @@ class LycheeRuntime:
             v.update(mode="working", status=self._busy)
         elif f is not None and f.stage == "ask":
             ask = f.open_ask()
-            counts = " · ".join(f"{_option_label(k)} ×{n}" for k, n in sorted(ask.counts.items(), key=lambda kv: (-kv[1], kv[0])))
+            # the labels question explains its own counts ("1 of your 2 past runs ... had it"); other questions list them
+            counts = "" if ask.field == "labels" else " · ".join(
+                f"{_option_label(k)} ×{n}" for k, n in sorted(ask.counts.items(), key=lambda kv: (-kv[1], kv[0])))
             v.update(mode="ask", chip=ask.question, options=[_option_label(o) for o in ask.options], sub=f"Past runs: {counts}" if counts else "",
-                     hint=f"Press 1–{len(ask.options)} to answer · Esc to cancel")
+                     hint=f"Press 1–{len(ask.options)} to answer · Esc to cancel", buttons=[_btn("Not now", "dismiss")])
         elif f is not None and f.stage == "reply":
             v.update(mode="reply", chip=f"Filed {f.ticket}. Reply in thread {f.msg_id}?", sub=f"“Filed {f.ticket}: {f.url}”",
-                     hint="Tab to send the reply, Esc to skip")
+                     hint="Tab to send the reply, Esc to skip", buttons=[_btn("Send the reply", "accept", True), _btn("Skip the reply", "dismiss")])
         elif f is not None and f.stage == "preview":
-            v.update(mode="preview", chip="Ready to file", fields=self._preview_rows(f), hint="Tab to file, Esc to cancel")
+            v.update(mode="preview", chip="Ready to file", fields=self._preview_rows(f), hint="Tab to file, Esc to cancel",
+                     buttons=[_btn("File it", "accept", True), _btn("Cancel", "dismiss")])
         elif self.undo_info and now < self.undo_info.until_ms:
             r = self.results[-1]
-            v.update(mode="done", status=r.message, sub=f"Done in {r.elapsed_s:.1f} s" if r.ok else "Undo deletes the issue",
+            skipped = r.ok and r.message.endswith("reply skipped")  # no reply was written, so there is no "Done in N s" to claim
+            v.update(mode="done", status=r.message, sub="Undo deletes the issue" if skipped or not r.ok else f"Done in {r.elapsed_s:.1f} s",
                      undo=max(1, math.ceil((self.undo_info.until_ms - now) / 1000)), hint="u or Ctrl+Z undoes it (click Undo if a field has focus)")
         elif self.nudge is not None and self.nudge.mode in (Mode.OFFER, Mode.ASK) and self.match is not None:
             sure = self.nudge.mode is Mode.OFFER
             v.update(mode="offer", chip="Tab to file this as a bug" if sure else "Looks like a bug report · Tab to review",
-                     sub=self.match.headline, hint="Esc dismiss · ? or Ctrl+/ why")
+                     sub=self.match.headline, hint="Esc dismiss · ? or Ctrl+/ why",
+                     buttons=[_btn("Review", "accept", True), _btn("Dismiss", "dismiss")])
+        if v["mode"] in ("offer", "ask", "preview", "reply"):
+            v["msg_id"] = f.msg_id if f is not None else self.focus  # the overlay keeps the card off this message's text
         if self._status and v["mode"] in ("silent", "offer"):
             v["status"], v["ok"] = self._status[0], self._status[1]
         return v
@@ -523,6 +558,14 @@ class LycheeRuntime:
         if self._busy:
             return
         if f is not None:
+            # A write needs the thread the person confirmed. "Open thread M-7" and Tab can arrive in one batch, before any
+            # tick has noticed the switch: look at the channel now, and cancel (preview) or skip the reply (reply stage).
+            self._read_slack()
+            if self._switched_to and self._switched_to != f.msg_id:
+                self._leave_flow(f, f"you opened {self._switched_to}")
+                self._switched_to = None
+                self.tick()
+                return
             if f.stage == "preview":
                 self._file_issue(f, t_ms)
             elif f.stage == "reply":

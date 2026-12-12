@@ -63,12 +63,8 @@
   };
   // Any focused text control (even one the desk focused by itself) owns the keyboard: Lychee's keys pass through to it.
   const typingHere = () => isEditable(document.activeElement);
-  // A caret nobody put there (the desk's auto-focus) is released when the card asks for a key, so Tab/digits/u reach Lychee
-  // only when no field is focused; a field the person focuses afterwards keeps its keys.
-  const releaseAutoFocus = () => {
-    const a = document.activeElement;
-    if (isEditable(a) && owned !== a && (a.value === undefined || a.value === "")) a.blur();
-  };
+  // Lychee never moves or blurs the person's caret. Keys (Tab, digits, u) reach Lychee only when no field is focused;
+  // the card says so and offers a button for every step, which works whatever has the keyboard.
   const inOverlay = (e) => !!host && e.composedPath().includes(host);
   let lastPush = 0;
   const pushAct = (force) => {
@@ -118,10 +114,11 @@
       emit("focus", el);
     }
     pushAct(true);
+    paint();
   });
   on("focusout", (e) => {
     if (isEditable(e.target)) { if (owned === e.target) owned = null; emit("blur", e.target); }
-    setTimeout(() => pushAct(true), 0);
+    setTimeout(() => { pushAct(true); paint(); }, 0);
   });
 
   document.addEventListener("keydown", (e) => {
@@ -191,11 +188,13 @@
 
   // --- the card ------------------------------------------------------------------------------------------------------
   const PINK = "#d6336c";
+  const NOTE = "Your cursor is in a text box, so keys type there: click outside it, then press the key, or use the buttons.";
   const CSS = `
     :host{all:initial}
     [hidden]{display:none!important}
     .card{font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#2a1d22;background:#fffafb;border:1px solid #ecd3da;
-      border-left:4px solid ${PINK};border-radius:12px;padding:10px 14px;width:340px;box-shadow:0 6px 22px rgba(80,20,40,.14)}
+      border-left:4px solid ${PINK};border-radius:12px;padding:10px 14px;width:340px;max-width:calc(100vw - 60px);box-shadow:0 6px 22px rgba(80,20,40,.14)}
+    .card[data-mode=preview]{width:430px}
     .head{display:flex;align-items:center;gap:7px;margin-bottom:4px}
     .dot{width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd1dc,${PINK})}
     .brand{font-weight:700;font-size:12px;letter-spacing:.06em;color:${PINK}}
@@ -213,6 +212,12 @@
     .undo{margin-top:4px;font-size:13px;font-weight:600;color:${PINK}}
     .why{margin-top:8px;padding-top:6px;border-top:1px dashed #ecd3da;font-size:12px;color:#5b4650}
     .foot{margin-top:8px;font-size:11px;color:#9a7f88}
+    .opt{cursor:pointer;pointer-events:auto;color:inherit;font:inherit;font-size:13px}
+    .opt:hover,.btn:hover{border-color:${PINK}}
+    .btns{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
+    .btn{pointer-events:auto;cursor:pointer;font:600 13px system-ui,sans-serif;color:#2a1d22;background:#fff;border:1px solid #e3bfca;border-radius:8px;padding:4px 12px}
+    .btn.primary{color:#fff;background:${PINK};border-color:${PINK}}
+    .note{margin-top:8px;font-size:12px;color:#8a5a00;background:#fff6e0;border-radius:6px;padding:4px 8px}
     .undo button{pointer-events:auto;cursor:pointer;font:600 13px system-ui,sans-serif;color:${PINK};background:#fff;border:1px solid #e3bfca;border-radius:8px;padding:2px 10px}
   `;
   function build() {
@@ -230,24 +235,69 @@
     card.innerHTML =
       '<div class="head"><span class="dot"></span><span class="brand">Lychee</span><span class="mode"></span></div>' +
       '<div class="chip"></div><div class="sub"></div><div class="opts"></div><dl></dl>' +
-      '<div class="status"></div><div class="undo"><button type="button"></button></div><div class="why"></div><div class="foot"></div>';
+      '<div class="btns"></div><div class="status"></div><div class="undo"><button type="button"></button></div>' +
+      '<div class="note"></div><div class="why"></div><div class="foot"></div>';
     root.append(card);
     ui.card = card;
-    for (const k of ["mode", "chip", "sub", "opts", "dl", "status", "undo", "why", "foot"]) ui[k] = card.querySelector("." + k) || card.querySelector(k);
+    for (const k of ["mode", "chip", "sub", "opts", "dl", "btns", "status", "undo", "note", "why", "foot"]) ui[k] = card.querySelector("." + k) || card.querySelector(k);
     ui.undoBtn = ui.undo.querySelector("button");
     // Clickable Undo: works while a field has the keyboard (u / Ctrl+Z then belong to the field).
     ui.undoBtn.addEventListener("click", (e) => { e.stopPropagation(); if (view.undo > 0) send({ kind: "undo" }); });
+    // A click on the card must not take the caret out of the person's text box.
+    card.addEventListener("mousedown", (e) => e.preventDefault());
     (document.documentElement || document).append(host);
   }
   const visible = () => !!ui.card && !ui.card.hidden;
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+  // Slack: put the card where it does not cover the message being filed (nor the Reply box). Candidates are tried in order;
+  // the one that overlaps the message's text lines and the composer least wins. Jira keeps its fixed corner.
+  function textRects(root) {
+    const out = [];
+    if (!root) return out;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      if (!n.textContent.trim()) continue;
+      const r = document.createRange();
+      r.selectNodeContents(n);
+      for (const q of r.getClientRects()) if (q.width > 0 && q.height > 0) out.push(q);
+    }
+    return out;
+  }
+  const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  const pin = (c) => `position:fixed;z-index:2147483647;pointer-events:none;right:${c.right}px;` + (c.top != null ? `top:${c.top}px` : `bottom:${c.bottom}px`);
+  function place() {
+    if (!host || APP !== "slack") return;
+    const pane = document.getElementById("thread");
+    const paneW = pane && !pane.hidden ? pane.getBoundingClientRect().width : 0;
+    const id = view.msg_id;
+    const art = id && document.querySelector(`article.msg[data-msg-id="${id}"]`);
+    const avoid = [...textRects(art)];
+    if (paneW) {
+      avoid.push(...textRects(document.getElementById("thread-root")));
+      for (const sel of ["#reply-text", "#send-reply"]) { const e = document.querySelector(sel); if (e) avoid.push(e.getBoundingClientRect()); }
+    }
+    const cands = [{ right: paneW + 20, bottom: 20 }, { right: paneW + 20, top: 64 }, { right: 8, top: 250 }, { right: 20, bottom: 20 }, { right: 20, top: 64 }];
+    if (art) {  // no thread pane to hide behind: sit just below the message, or just above it
+      const a = art.getBoundingClientRect(), h = host.getBoundingClientRect().height;
+      cands.push({ right: 20, top: a.bottom + 12 }, { right: 20, top: a.top - h - 12 });
+    }
+    let best = null;
+    for (const c of cands) {
+      host.style.cssText = pin(c);
+      const r = host.getBoundingClientRect();
+      const cost = avoid.reduce((t, q) => t + overlap(r, q), 0) + (r.top < 0 || r.bottom > innerHeight ? 1e9 : 0);
+      if (!best || cost < best.cost) best = { c, cost };
+      if (cost === 0) break;
+    }
+    host.style.cssText = pin(best.c);
+  }
 
   function paint() {
     if (!ui.card) return;
     const v = view, m = v.mode || "silent";
     const hasStatus = !!v.status, hasUndo = v.undo > 0;
     ui.card.dataset.mode = m;
-    if (m === "offer" || m === "ask" || m === "preview" || m === "reply") releaseAutoFocus();
     ui.card.hidden = !(m !== "silent" || hasStatus || why);
     ui.mode.textContent = { offer: "offer", ask: "question", preview: "preview", reply: "reply", working: "working", done: "done", silent: "quiet" }[m] || m;
     ui.chip.textContent = v.chip || "";
@@ -256,14 +306,29 @@
     ui.sub.hidden = !v.sub;
     ui.opts.replaceChildren();
     for (const [i, o] of (v.options || []).entries()) {
-      const s = el("span", "opt");
-      s.append(el("kbd", "", String(i + 1)), document.createTextNode("= " + o));
+      const s = el("button", "opt");
+      s.type = "button";
+      s.setAttribute("aria-label", o);
+      s.append(el("kbd", "", String(i + 1)), document.createTextNode(o));
+      s.addEventListener("click", (e) => { e.stopPropagation(); act.last_action_ms = Date.now(); send({ kind: "answer", index: i }); pushAct(true); });
       ui.opts.append(s);
     }
     ui.opts.hidden = !(v.options || []).length;
     ui.dl.replaceChildren();
     for (const [k, val] of v.fields || []) ui.dl.append(el("dt", "", k), el("dd", "", val));
     ui.dl.hidden = !(v.fields || []).length;
+    ui.btns.replaceChildren();
+    for (const b of v.buttons || []) {
+      const n = el("button", "btn" + (b.primary ? " primary" : ""), b.label);
+      n.type = "button";
+      n.addEventListener("click", (e) => { e.stopPropagation(); act.last_action_ms = Date.now(); send({ kind: b.kind }); pushAct(true); });
+      ui.btns.append(n);
+    }
+    ui.btns.hidden = !(v.buttons || []).length;
+    // The keys below only work when no text box has the keyboard; say so instead of moving the person's caret.
+    const keyMode = m === "offer" || m === "ask" || m === "preview" || m === "reply";
+    ui.note.textContent = keyMode && typingHere() ? NOTE : "";
+    ui.note.hidden = !ui.note.textContent;
     ui.status.textContent = v.status || "";
     ui.status.className = "status" + (v.ok === false ? " bad" : "");
     ui.status.hidden = !hasStatus;
@@ -273,6 +338,7 @@
     ui.why.hidden = !why;
     ui.foot.textContent = v.hint || "";
     ui.foot.hidden = !v.hint;
+    if (!ui.card.hidden) place();
   }
 
   window.__lychee = {
@@ -282,7 +348,7 @@
     state() {
       return {
         app: APP, visible: visible(), mode: view.mode, chip: ui.chip ? ui.chip.textContent : "", sub: ui.sub ? ui.sub.textContent : "",
-        options: (view.options || []).slice(), fields: (view.fields || []).slice(), status: view.status || "", undo: view.undo || 0,
+        options: (view.options || []).slice(), buttons: (view.buttons || []).map((b) => b.label), note: ui.note && !ui.note.hidden ? ui.note.textContent : "", fields: (view.fields || []).slice(), status: view.status || "", undo: view.undo || 0,
         why: why, clipped: !!ui.dl && !ui.dl.hidden && ui.dl.scrollHeight > ui.dl.clientHeight + 1, whyText: ui.why ? ui.why.textContent : "", hint: view.hint || "", reason: view.reason || "",
       };
     },

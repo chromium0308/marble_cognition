@@ -52,9 +52,11 @@ class Executor:
     # -- file --------------------------------------------------------------------------------------------------------
     # Two writes, two confirmations: `file_issue` (Jira) and, after the person confirms the real key, `send_reply` (Slack).
     def _form_has_content(self) -> bool:
+        """The open Jira form holds the person's work: typed text, or a Component/Priority other than the form's default."""
         return bool(self.jira.evaluate(
             "() => { const f = document.getElementById('create-form'); return !!f && !f.hidden && "
-            "['summary','steps','labels','link'].some(id => (document.getElementById(id) || {value: ''}).value.trim() !== ''); }"))
+            "(['summary','steps','labels','link'].some(id => (document.getElementById(id) || {value: ''}).value.trim() !== '') || "
+            "['component','priority'].some(id => (document.getElementById(id) || {selectedIndex: 0}).selectedIndex > 0)); }"))
 
     def _draft(self, msg_id: str) -> str:
         try:
