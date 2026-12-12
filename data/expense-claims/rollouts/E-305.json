@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "workflow_id": "expense-claims",
+  "rollout_id": "E-305",
+  "provenance": "synthetic",
+  "recording": null,
+  "viewport": {
+    "width": 1200,
+    "height": 750
+  },
+  "operator_feedback": "The receipt matches the claim, 165.00 is within the 180.00 hotel limit and it is not client entertainment, so approve it.",
+  "expected_receipt": "E-305 → Approve",
+  "events": [
+    {
+      "t_ms": 500,
+      "node_id": "claim",
+      "target": "Open claim",
+      "type": "click",
+      "x": 142,
+      "y": 184
+    },
+    {
+      "t_ms": 1400,
+      "node_id": "receipt",
+      "target": "Check receipt",
+      "type": "click",
+      "x": 372,
+      "y": 184
+    },
+    {
+      "t_ms": 2300,
+      "node_id": "policy",
+      "target": "Check policy limit",
+      "type": "click",
+      "x": 602,
+      "y": 184
+    },
+    {
+      "t_ms": 3200,
+      "node_id": "decide",
+      "target": "Operator confirms route",
+      "type": "observe"
+    },
+    {
+      "t_ms": 4100,
+      "node_id": "decide",
+      "target": "Approve",
+      "type": "click",
+      "x": 142,
+      "y": 494
+    },
+    {
+      "t_ms": 5000,
+      "node_id": "verify",
+      "target": "Read receipt",
+      "type": "observe"
+    }
+  ]
+}
