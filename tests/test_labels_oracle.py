@@ -131,3 +131,11 @@ def test_random_event_sequences_give_identical_states(wid):
             t.observe(event)
             assert is_desk_reset(wid, event) == old.is_desk_reset(wid, event)
             assert is_terminal(wid, event) == old.is_terminal(wid, event)
+
+
+def test_the_one_known_difference_is_reset_on_the_purchase_desk():
+    """The reset label is no longer listed per workflow. The purchase desk has no such button, so nothing changes there."""
+    e = UIEvent(t_ms=0, type="click", target="Reset practice desk")
+    assert is_desk_reset(INVOICE, e) and old.is_desk_reset(INVOICE, e)
+    assert is_desk_reset(PURCHASE, e) and not old.is_desk_reset(PURCHASE, e)
+
