@@ -1,0 +1,276 @@
+"""Recorder: turns the live Slack/Jira event stream into one rollout + Recipe per demonstration.
+
+A demonstration starts when a Slack thread is opened ("Open thread M-n"), runs through the Jira form
+(Create issue, fields, Create, then an `observe` event "Created SHOP-n" from the runtime) and completes when
+"Send reply" is clicked in Slack after a Reply that contains the ticket key. Opening a different thread
+before the issue is created abandons the segment and starts a new one.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import math
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from .recipe import WORKFLOW_ID, Recipe
+
+log = logging.getLogger(__name__)
+
+APPS = ("slack", "jira")
+TYPES = ("click", "type", "select", "focus", "blur", "observe")
+RECORDED_TYPES = ("click", "type", "select", "observe")
+JIRA_URL = "https://northwind.jira.test/browse/"
+SLACK_URL = "https://northwind.slack.test/archives/bugs/"
+
+_OPEN = re.compile(r"^open thread\s+([A-Za-z]+-\d+)$", re.I)
+_COPY = re.compile(r"^copy link\s+([A-Za-z]+-\d+)$", re.I)
+_MESSAGE = re.compile(r"^message\s+([A-Za-z]+-\d+)$", re.I)
+_CREATED_RE = re.compile(r"^created\s+([A-Za-z][A-Za-z0-9]*-\d+)$", re.I)
+_MSG_ID = re.compile(r"^[A-Za-z]+-\d+$")
+
+_FIELDS = {
+    "summary": "summary", "steps to reproduce": "steps", "component": "component",
+    "labels": "labels", "priority": "priority", "slack link": "link",
+}
+
+
+def _norm(label: str) -> str:
+    return re.sub(r"\s+", " ", label.strip().rstrip("*").strip()).casefold()
+
+
+def _num(v: Any) -> int | None:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        return None
+    return int(round(v))
+
+
+@dataclass(frozen=True)
+class LiveEvent:
+    """One event from the overlay: contract section 2."""
+
+    app: str
+    t_ms: int
+    type: str
+    target: str
+    value: str | None = None
+    x: int | None = None
+    y: int | None = None
+    msg_id: str | None = None
+
+    @classmethod
+    def from_raw(cls, raw: Any) -> "LiveEvent | None":
+        """Normalise a raw dict; None when it is malformed (unknown app/type, no target, no time)."""
+        if not isinstance(raw, dict):
+            return None
+        app, typ, target = raw.get("app"), raw.get("type"), raw.get("target")
+        t = _num(raw.get("t_ms"))
+        if app not in APPS or typ not in TYPES or t is None or t < 0:
+            return None
+        if not isinstance(target, str) or not target.strip():
+            return None
+        value = raw.get("value")
+        value = value if isinstance(value, str) else None
+        msg = raw.get("msg_id")
+        msg = msg if isinstance(msg, str) and _MSG_ID.match(msg) else None
+        return cls(app, t, typ, target.strip(), value, _num(raw.get("x")), _num(raw.get("y")), msg)
+
+
+_READ, _FILL, _CREATING, _CREATED = "reading", "filling", "creating", "created"
+
+
+class _Segment:
+    def __init__(self, msg_id: str, t0: int):
+        self.msg_id, self.t0, self.stage = msg_id, t0, _READ
+        self.events: list[dict[str, Any]] = []
+        self.values: dict[str, str] = {}
+        self.source: dict[str, Any] | None = None
+        self.key = ""
+        self.url = ""
+        self.reply_text = ""
+        self.create_idx = -1
+
+
+class Recorder:
+    """Feed it LiveEvents (or raw dicts); `feed` returns a Recipe when a demonstration completes."""
+
+    def __init__(self, viewport: tuple[int, int] = (1280, 800), provenance: str = "live",
+                 rollout_id: str | None = None):
+        self.viewport = viewport
+        self.provenance = provenance
+        self._fixed_id = rollout_id
+        self._seg: _Segment | None = None
+        self._pending_source: dict[str, dict[str, Any]] = {}
+        self.last_rollout: dict[str, Any] | None = None
+        self.restarts = 0
+
+    # -- public ------------------------------------------------------------------------------------
+    @property
+    def stage(self) -> str:
+        """idle | reading | filling | creating | created (waiting for the reply)."""
+        return self._seg.stage if self._seg else "idle"
+
+    @property
+    def source(self) -> dict[str, Any] | None:
+        """The Slack message of the current segment, when the runtime told us about it."""
+        return self._seg.source if self._seg else None
+
+    def set_source(self, message: dict[str, Any]) -> None:
+        """Hook for the runtime: the opened message {"msg_id","author","text","permalink"}."""
+        if not isinstance(message, dict) or not message.get("msg_id"):
+            return
+        mid = str(message["msg_id"])
+        if self._seg and self._seg.msg_id == mid:
+            self._seg.source = dict(message)
+        else:
+            self._pending_source[mid] = dict(message)
+
+    def reset(self) -> None:
+        self._seg = None
+
+    def feed(self, event: "LiveEvent | dict[str, Any]") -> Recipe | None:
+        ev = event if isinstance(event, LiveEvent) else LiveEvent.from_raw(event)
+        if ev is None or ev.type in ("focus", "blur"):
+            return None
+        try:
+            return self._feed(ev)
+        except Exception:  # never let a bad event kill the live runtime
+            log.warning("recorder dropped the segment on %r", ev, exc_info=True)
+            self._seg = None
+            return None
+
+    # -- state machine -----------------------------------------------------------------------------
+    def _feed(self, ev: LiveEvent) -> Recipe | None:
+        label, raw = _norm(ev.target), " ".join(ev.target.split())
+        if ev.type == "observe" and (m := _MESSAGE.match(raw)):
+            self._observe_message(ev, m.group(1))
+            return None
+        m_open = _OPEN.match(raw) if (ev.app == "slack" and ev.type == "click") else None
+        if m_open:
+            self._open_thread(ev, m_open.group(1))
+            return None
+        seg = self._seg
+        if seg is None:
+            return None
+        return self._slack(seg, ev, label) if ev.app == "slack" else self._jira(seg, ev, label)
+
+    def _observe_message(self, ev: LiveEvent, mid: str) -> None:
+        try:
+            msg = json.loads(ev.value or "")
+        except ValueError:
+            return
+        if isinstance(msg, dict):
+            msg.setdefault("msg_id", mid)
+            self.set_source(msg)
+
+    def _open_thread(self, ev: LiveEvent, mid: str) -> None:
+        seg = self._seg
+        if seg is not None:
+            if mid == seg.msg_id and seg.stage in (_FILL, _CREATING):
+                return  # flipping back to Slack to copy the link: same run
+            if mid == seg.msg_id and seg.stage == _CREATED:
+                self._record(seg, ev, "reply")
+                return
+            self.restarts += 1
+            log.info("recorder: %s abandoned, restarting on %s", seg.msg_id, mid)
+        seg = self._seg = _Segment(mid, ev.t_ms)
+        seg.source = self._pending_source.pop(mid, None)
+        self._record(seg, ev, "read")
+
+    def _slack(self, seg: _Segment, ev: LiveEvent, label: str) -> Recipe | None:
+        if seg.stage != _CREATED:
+            m = _COPY.match(" ".join(ev.target.split()))
+            if ev.type == "click" and m and m.group(1).casefold() == seg.msg_id.casefold():
+                self._record(seg, ev, "read")
+            return None
+        if ev.type == "type" and label == "reply":
+            seg.reply_text = ev.value or ""
+            self._record(seg, ev, "reply")
+        elif ev.type == "click" and label == "send reply":
+            self._record(seg, ev, "reply")
+            if seg.key and seg.key in seg.reply_text:
+                return self._finish(seg)
+        return None
+
+    def _jira(self, seg: _Segment, ev: LiveEvent, label: str) -> None:
+        if seg.stage == _CREATED:
+            return None
+        if ev.type == "observe":
+            m = _CREATED_RE.match(label)
+            if m:
+                seg.key = m.group(1).upper()
+                seg.url = ev.value if (ev.value or "").startswith("http") else JIRA_URL + seg.key
+                seg.stage = _CREATED
+                self._record(seg, ev, "create")
+            return None
+        if ev.type == "click":
+            if label == "create issue" and seg.stage == _READ:
+                seg.stage = _FILL
+                self._record(seg, ev, "open")
+            elif label == "create" and seg.stage == _FILL:
+                seg.stage = _CREATING
+                seg.create_idx = len(seg.events)
+                self._record(seg, ev, "create")
+            elif label == "cancel" and seg.stage != _READ:
+                seg.events = [e for e in seg.events if e["node_id"] == "read"]
+                seg.values.clear()
+                seg.stage, seg.create_idx = _READ, -1
+            return None
+        key = _FIELDS.get(label)
+        if key is None or ev.type not in ("type", "select"):
+            return None
+        if seg.stage == _CREATING:  # Create was rejected (no toast came): drop that click, keep editing
+            del seg.events[seg.create_idx:]
+            seg.create_idx = -1
+        seg.stage = _FILL
+        seg.values[key] = ev.value or ""
+        self._record(seg, ev, "priority" if key == "priority" else "fill")
+        return None
+
+    def _record(self, seg: _Segment, ev: LiveEvent, node: str) -> None:
+        rec = {"app": ev.app, "type": ev.type, "target": ev.target, "value": ev.value, "node_id": node,
+               "t": ev.t_ms, "x": ev.x, "y": ev.y}
+        last = seg.events[-1] if seg.events else None
+        if (last and ev.type in ("type", "select") and (last["app"], last["type"], last["target"])
+                == (ev.app, ev.type, ev.target)):
+            seg.events[-1] = rec  # keystroke-level duplicates: keep the latest value
+        else:
+            seg.events.append(rec)
+
+    # -- output ------------------------------------------------------------------------------------
+    def _finish(self, seg: _Segment) -> Recipe:
+        w, h = self.viewport
+        events, prev = [], 0
+        for e in seg.events:
+            t = max(prev, e["t"] - seg.t0)
+            prev = t
+            out: dict[str, Any] = {"t_ms": t, "node_id": e["node_id"], "target": e["target"], "type": e["type"],
+                                   "app": e["app"], "value": e["value"]}
+            if e["type"] == "click":
+                x, y = e["x"], e["y"]
+                out["x"] = min(max(x if x is not None else w // 2, 0), w - 1)
+                out["y"] = min(max(y if y is not None else h // 2, 0), h - 1)
+            events.append(out)
+        src = dict(seg.source or {})
+        src.setdefault("msg_id", seg.msg_id)
+        src.setdefault("author", "")
+        src.setdefault("text", "")
+        v = seg.values
+        link = v.get("link", "") or src.get("permalink") or ""
+        src.setdefault("permalink", link)
+        labels = list(dict.fromkeys(s.strip().lower() for s in v.get("labels", "").split(",") if s.strip()))
+        fields = {"summary": v.get("summary", "").strip(), "steps": v.get("steps", "").strip(),
+                  "component": v.get("component", "").strip(), "labels": labels,
+                  "priority": v.get("priority", "").strip(), "link": link}
+        rollout = {
+            "version": 1, "workflow_id": WORKFLOW_ID,
+            "rollout_id": self._fixed_id or f"live-{seg.t0}-{seg.msg_id.lower()}",
+            "provenance": "synthetic" if self.provenance == "synthetic" else "consented-human",
+            "recording": None, "viewport": {"width": w, "height": h}, "events": events,
+            "source": src,
+            "result": {"ticket": seg.key, "url": seg.url, "fields": fields, "reply": seg.reply_text},
+        }
+        self.last_rollout = rollout
+        self._seg = None
+        return Recipe.from_rollout(rollout)
