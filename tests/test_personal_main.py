@@ -55,12 +55,16 @@ def test_your_own_completed_episode_is_in_main(tmp_path):
     assert len(h.marble._main) == 1
 
 
-def test_an_episode_that_a_routine_was_learned_from_is_named_by_the_routine(tmp_path):
-    r = routine().model_copy(update={"evidence": ["ep-a"]})
+def test_a_routine_title_that_quotes_typed_values_never_reaches_main(tmp_path):
+    """Regression (#96 backtest): a learned routine's title quotes values ("type '...' in 'Vendor'")."""
+    leaky = f"Type '{TYPED}' in 'Filter'"
+    r = routine(title=leaky).model_copy(update={"evidence": ["ep-a"]})
     h = Harness(tmp_path, routines=[r])
     h.store.all = [episode("ep-a", h.clock.t - 600)]
     relearn(h)
-    assert h.marble._main[-1]["text"] == "github.test: Label new issues 'triage'"
+    assert h.marble._main[-1]["text"] == "github.test: Labels → Filter"
+    raw = (tmp_path / "main.json").read_text(encoding="utf-8")
+    assert TYPED not in raw and "Type '" not in raw
 
 
 def test_the_episode_still_going_on_is_not_in_main_yet(tmp_path):

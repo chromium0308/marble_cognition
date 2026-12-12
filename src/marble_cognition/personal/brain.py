@@ -887,12 +887,11 @@ class Marble:
                 latest[ep.tab_id] = ep
         seen = {m.get("id") for m in self._main}
         oldest = self._main[0].get("at", 0.0) if len(self._main) >= MAIN_MAX else float("-inf")
-        named = {e: r.title for r in self.routines for e in r.evidence}
         new = []
         for ep in episodes:
             if ep.id in seen or ep.ended < oldest or (latest.get(ep.tab_id) is ep and now - ep.ended <= gap):
                 continue  # already in main, already capped out, or still going on
-            text = _your_summary(ep, named.get(ep.id))
+            text = _your_summary(ep)
             if text:
                 new.append({"who": "you", "id": ep.id, "text": text, "tokens": "", "at": round(ep.ended, 1)})
         if new:
@@ -976,12 +975,11 @@ class Marble:
             self.window.render(state)
 
 
-def _your_summary(ep: Episode, routine_title: str | None) -> str:
-    """"github.test: Labels → Filter": the site and what was clicked or filled in, never what was typed.
+def _your_summary(ep: Episode) -> str:
+    """"github.test: Labels → Filter": the site and the names of what was clicked or filled in, never what was typed.
+    Built from the episode's own target names only: never from a routine title, which can quote typed values.
     Secret fields, chat messages that arrived, and any name that contains a typed value are left out."""
     site = view._site(ep.origin)
-    if routine_title:
-        return f"{site}: {view._short(routine_title)}"
     typed = [v.casefold() for v in (e.value for e in ep.events) if v and len(v.strip()) >= 3]
     names: list[str] = []
     for e in ep.events:
