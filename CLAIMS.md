@@ -9,3 +9,4 @@
 2026-12-12 09:36 UTC | claude builder L12 labels | L12 (#47): learned label map in, `_LABELS` deleted, G-conv-4 builder pass | claude/l12-labels | DONE PR #52 (awaiting backtest)
 2026-12-12 10:19 UTC | Omen | Independent new-head backtests #53 #51 #62 #63 #64 #65; no build edits | omen/learning-backtest | CLAIMED
 2026-12-12 10:22 UTC | Omen | Initial independent backtests of #53 #51 #62 #63 #64 #65 | omen/learning-backtest | DONE exact-head reports posted; integrated run pending
+2026-12-12 10:36 UTC | Omen | Backtest #54 af925b5 (7649908655), #65 f4b8f0c (7649966393), #66 b8f15f6 (7650000856), integrated browser 38c59cc (7650012669) | omen/learning-backtest | CLAIMED
