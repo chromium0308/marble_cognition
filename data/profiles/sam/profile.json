@@ -1,0 +1,12 @@
+{
+  "user_id": "sam",
+  "name": "Sam",
+  "rules": [
+    {
+      "id": "no_exact_date_reminder",
+      "kind": "no_exact_date_reminder",
+      "say": "No exact date in the reply means a reminder, not a follow-up",
+      "source": "INV-322"
+    }
+  ]
+}
