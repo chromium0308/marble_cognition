@@ -71,21 +71,89 @@ async def locate(page: Any, target: Target | None, timeout_ms: int = 3000) -> An
         await asyncio.sleep(0.1)
 
 
+def _same_origin_address(current: str, destination: str) -> bool:
+    before, after = urlsplit(current), urlsplit(destination)
+    return (
+        after.scheme in ("http", "https")
+        and bool(after.netloc)
+        and (before.scheme, before.netloc) == (after.scheme, after.netloc)
+        and plain_url(current) != plain_url(destination)
+    )
+
+
+async def _reversible_target(page: Any, step: Step, element: Any) -> tuple[bool, str]:
+    """Recognize only live, native controls that the actuator can restore."""
+    tag, kind, editable, href, blocked = await element.evaluate(
+        f"""el => [el.tagName, el.type || '', el.isContentEditable,
+                  el.tagName === 'A' ? el.href : '', el.readOnly || ({_SECRET_JS})(el)]"""
+    )
+    if blocked or not await element.is_visible() or not await element.is_enabled():
+        return False, ""
+    if step.kind == "input":
+        allowed = editable or tag == "TEXTAREA" or (
+            tag == "INPUT" and kind in ("text", "search", "url", "tel", "email", "date", "number", "checkbox")
+        )
+        return allowed, ""
+    if step.kind == "select":
+        return tag == "SELECT", ""
+    if step.kind == "click" and tag == "INPUT" and kind == "checkbox":
+        return True, ""
+    if step.kind == "click" and href and _same_origin_address(page.url, href):
+        learned_href = step.target.href if step.target else None
+        return (not learned_href or plain_url(learned_href) == plain_url(href)), href
+    return False, ""
+
+
+async def can_replay_with_undo(page: Any, steps: list[Step]) -> bool:
+    """Check all current targets before any automatic write. Navigation can only be the final step."""
+    for index, step in enumerate(steps):
+        try:
+            if step.kind == "navigate":
+                return bool(index == len(steps) - 1 and step.url and _same_origin_address(page.url, step.url))
+            if step.kind not in ("click", "input", "select"):
+                return False
+            if step.kind in ("input", "select"):
+                _value_of(step)
+            loc = await locate(page, step.target, timeout_ms=0)
+            element = await loc.element_handle(timeout=100)
+            if element is None:
+                return False
+            try:
+                supported, href = await _reversible_target(page, step, element)
+            finally:
+                await element.dispose()
+            if not supported or (href and index != len(steps) - 1):
+                return False
+        except (ActError, PlaywrightError, ValueError):
+            return False
+    return bool(steps)
+
+
 async def perform(page: Any, step: Step, *, guard: Callable[[], None] | None = None,
-                  timeout_ms: int = 3000) -> Undo | None:
+                  timeout_ms: int = 3000, automatic: bool = False) -> Undo | None:
     """Do `step`. -> an Undo, or None when there is no way back. `guard` runs right before anything is changed and
     raises to stop (the person started typing, or Marble was paused)."""
     guard = guard or (lambda: None)
     try:
         if step.kind == "navigate":
+            if automatic and (not step.url or not _same_origin_address(page.url, step.url)):
+                raise ActError("I can't prove this navigation can be undone")
             guard()
             return await _navigate(page, step)
         loc = await locate(page, step.target, timeout_ms)
         # Pin the target to this document. A locator could resolve again after a navigation.
         element = await loc.element_handle(timeout=timeout_ms)
-        guard()
-        await element.evaluate(f"el => el.setAttribute('{MARK}', '')")
         try:
+            if automatic:
+                supported, href = await _reversible_target(page, step, element)
+                if not supported:
+                    raise ActError("I can't prove this action can be undone")
+                if href:
+                    # Follow the known address directly. The click handler could make a separate write.
+                    guard()
+                    return await _navigate(page, Step(kind="navigate", url=href))
+            guard()
+            await element.evaluate(f"el => el.setAttribute('{MARK}', '')")
             guard()
             if step.kind == "input":
                 return await _fill(loc, element, step, timeout_ms, guard)

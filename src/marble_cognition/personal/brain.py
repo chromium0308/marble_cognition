@@ -78,6 +78,7 @@ class Marble:
     home: Path
     clock: Callable[[], float] = time.time
     perform: Callable[..., Awaitable[Any]] = act.perform
+    can_replay_with_undo: Callable[..., Awaitable[bool]] = act.can_replay_with_undo
     on_pause: Callable[[bool], None] = lambda _on: None  # capture stops too
     log: Callable[[str], None] = print
 
@@ -207,8 +208,16 @@ class Marble:
                 return
             self._hinted.add(key)
         if kind == "do":
-            await self._run(s, self._page)
-            return
+            page, last_input = self._page, self._last_input
+            reversible = await self.can_replay_with_undo(page, s.steps)
+            if self._page is not page or self._last_input != last_input or not self._on_origin(page.url, s):
+                return
+            if reversible:
+                await self._run(s, page, automatic=True)
+                return
+            self.ledger.configure(USER, s.routine.rule_id, never_auto=True)
+            standing = self.ledger.standing(USER, s.routine.rule_id)
+            kind = "offer"
         if kind == "stop":
             self._handled.add(key)
             self.ledger.configure(USER, s.routine.rule_id, never_auto=True)
@@ -253,7 +262,7 @@ class Marble:
         return address.scheme in ("http", "https") and bool(address.netloc) and origin == s.routine.origin
 
     # --- acting --------------------------------------------------------------------------------------------------------
-    async def _run(self, s: Suggestion, page: Any, *, earns: bool = True) -> None:
+    async def _run(self, s: Suggestion, page: Any, *, earns: bool = True, automatic: bool = False) -> None:
         self._handled.add((s.routine.rule_id, s.episode_id))
         if page.is_closed() or not self._on_origin(page.url, s):
             return
@@ -275,7 +284,10 @@ class Marble:
                 guard()
                 if step.kind == "navigate" and step.url and not self._on_origin(step.url, s):
                     raise act.ActError("This step would open a different site")
-                undos.append(await self.perform(page, step, guard=guard))
+                undo = await self.perform(page, step, guard=guard, automatic=automatic)
+                undos.append(undo)
+                if automatic and undo is None:
+                    raise act.ActError("I couldn't verify that this action can be undone")
                 n += 1
                 if not self._on_origin(page.url, s):
                     raise act.ActError("The page left the site where I learned this routine")
@@ -296,6 +308,8 @@ class Marble:
             return  # nothing was touched
         text = f"Stopped after {n} of {total}: {error}" if error else f"Done: {s.routine.title}"
         can_undo = self._on_origin(page.url, s) and (all(u is not None for u in undos) if not error else any(undos))
+        if not error and not can_undo:
+            self.ledger.configure(USER, s.routine.rule_id, never_auto=True)
         self._done = _Done(s, page, [u for u in undos if u], self.clock() + view.UNDO_S, text, bool(can_undo),
                            earns=earns and not error)
         if can_undo:

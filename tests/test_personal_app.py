@@ -117,11 +117,15 @@ class Harness:
         self.ledger = ledger or TrustLedger(tmp_path / "trust.json")
         self.performed, self.undone, self.fail_at, self.during = [], [], None, None
         self.marble = Marble(store=self.store, learner=self.learner, window=self.window, ledger=self.ledger,
-                             home=tmp_path, clock=self.clock, perform=self.perform)
+                             home=tmp_path, clock=self.clock, perform=self.perform,
+                             can_replay_with_undo=self.can_replay_with_undo)
         self.loop = asyncio.new_event_loop()
         self.run(self.marble.relearn())
 
-    async def perform(self, page, step, *, guard=None):
+    async def can_replay_with_undo(self, page, steps):
+        return True
+
+    async def perform(self, page, step, *, guard=None, automatic=False):
         if self.during:
             self.during()
         guard()
