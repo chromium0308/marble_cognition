@@ -164,8 +164,10 @@ def test_committed_seed_entries_are_fake_client_outputs_and_match_the_current_pr
         assert path.is_file(), "prompt changed? re-run: uv run python tests/make_fake_learner_cache.py"
         doc = json.loads(path.read_text())
         assert doc["origin"] == "fake-client" and doc["model"] == "fake-client" and "FAKE-CLIENT" in doc["note"]
-    assert sorted(p.name for p in L.DEFAULT_CACHE.glob("*.json")) == sorted(p.name for p in seed(tmp_path)), \
-        "the seed directory has files nothing regenerates"
+    # live recordings (D3, scripts/live_learn.py) sit next to the fake seeds; everything else must be regenerable
+    live = {p.name for p in L.DEFAULT_CACHE.glob("*.json") if json.loads(p.read_text()).get("origin") == "recorded-openai"}
+    assert sorted(p.name for p in L.DEFAULT_CACHE.glob("*.json") if p.name not in live) == \
+        sorted(p.name for p in seed(tmp_path)), "the seed directory has files nothing regenerates"
     for p in tmp_path.glob("*.json"):
         assert p.read_text() == (L.DEFAULT_CACHE / p.name).read_text(), "seed is stale: re-run make_fake_learner_cache.py"
 
