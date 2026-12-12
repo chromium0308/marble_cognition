@@ -16,7 +16,7 @@ How it works, in short:
   value varies without being today's date, or where the target is not the same element each time.
 - Values: identical across the evidence -> a constant; an ISO date equal to the day of the event -> ``"{{today}}"``;
   anything else is not invented, the routine stops before it. Secret fields are barriers: nothing is learned across
-  them and their (absent) values never reach a Step.
+  them and their (absent) values never reach a Step. A redacted fragment navigation also starts a new run.
 """
 
 from __future__ import annotations
@@ -38,7 +38,6 @@ MIN_PRECISION = 0.5
 MAX_EXTRA_LIVE = 2  # unrelated live actions tolerated between the trigger and the steps already done
 TODAY_OFFSETS_H = (-8, -5, 0, 1, 2, 8)  # time zones within which a typed date still counts as "today"
 TODAY = "{{today}}"
-BARRIER = ("__secret__",)
 
 # --- risk ---------------------------------------------------------------------------------------------------------
 _RISKY_NAME = re.compile(
@@ -148,13 +147,9 @@ class Tok:
     ev: PageEvent | None
     ep: str
     value: str | None  # constant candidate ({{today}} already applied); None for secret / empty
-    secret: bool = False
 
 
 def _tok(ev: PageEvent, ep: str) -> Tok:
-    secret = ev.kind in ("input", "select") and (ev.value_class == "secret" or _looks_secret_target(ev.target))
-    if secret:
-        return Tok(BARRIER, BARRIER, ev.kind, None, ep, None, True)
     value = ev.value if ev.kind in ("input", "select") else (ev.key if ev.kind == "key" else None)
     if ev.kind in ("input", "select") and _iso_today(value, ev.ts):
         value = TODAY
@@ -166,15 +161,17 @@ def _tok(ev: PageEvent, ep: str) -> Tok:
 
 
 def _segments(ep: Episode, *, keep_trailing_barrier: bool = False) -> list[list[Tok]]:
-    """The episode as runs of actions, split at secret fields, with repeated edits of one field collapsed."""
+    """Split at redacted navigation and secret fields, and collapse repeated edits of the same field."""
     events = sorted(ep.events, key=lambda e: e.ts)  # stable for equal timestamps
     runs: list[list[Tok]] = [[]]
     for ev in events:
-        tok = _tok(ev, ep.id)
-        if tok.secret:
+        opaque = ev.kind == "navigate" and ev.opaque_navigation
+        secret = ev.kind in ("input", "select") and (ev.value_class == "secret" or _looks_secret_target(ev.target))
+        if opaque or secret:
             if runs[-1]:
                 runs.append([])
             continue
+        tok = _tok(ev, ep.id)
         run = runs[-1]
         if run and run[-1].key == tok.key and tok.kind in ("input", "select", "navigate"):
             run[-1] = tok  # the person edited the same field again: the last value counts
@@ -554,7 +551,7 @@ def suggest(routines: list[LearnedRoutine], live: Episode, now: float) -> Sugges
     """The best routine the live episode just triggered, with only the steps still to do."""
     if live is None or not live.events:
         return None
-    # The current run is empty if the latest event was a secret field.
+    # Never match a stale trigger across a secret field or an opaque navigation.
     toks = _segments(live, keep_trailing_barrier=True)[-1]
     if not toks or toks[-1].ev is None:
         return None

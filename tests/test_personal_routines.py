@@ -259,6 +259,22 @@ def test_suggest_expires_the_trigger_at_the_live_secret_barrier(field, value_cla
     assert routines.suggest(rs, restarted, LIVE) is not None
 
 
+def test_opaque_navigation_cannot_be_a_trigger_and_expires_a_live_trigger():
+    samples = issues(3)
+    opaque = [ep.model_copy(update={"events": [
+        ep.events[0].model_copy(update={"opaque_navigation": True}), *ep.events[1:]]
+    }) for ep in samples]
+    rules = routines.learn(opaque)
+    assert all(rule.trigger[0].kind != "navigate" for rule in rules)
+    assert routines.suggest(rules, live_open(), LIVE) is None
+    ordinary = routines.learn(samples)
+    assert routines.suggest(ordinary, live_open(), LIVE) is not None
+    boundary = nav(GH, 1, "/issues/412", LIVE).model_copy(update={"opaque_navigation": True})
+    assert routines.suggest(ordinary, live_open(extra=[boundary]), LIVE) is None
+    restarted = live_open(extra=[boundary, nav(GH, 2, "/issues/413", LIVE)])
+    assert routines.suggest(ordinary, restarted, LIVE) is not None
+
+
 def test_confidence_grows_with_support_and_stays_in_range():
     c = [routines.suggest(routines.learn(issues(n)), live_open(), T0).confidence for n in (2, 3, 6, 12)]
     assert c == sorted(c) and all(0 < x <= 1 for x in c)

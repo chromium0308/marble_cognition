@@ -106,6 +106,26 @@ async def test_navigate_strips_query_and_fragment(server, context, cap, store, s
 
 
 @session
+async def test_fragment_routes_are_opaque_without_storing_case_identifiers(server, context, cap, store, seen):
+    page = await context.new_page()
+    await page.goto(server + "/form.html#thread/fixture-secret-a")
+    await one(store, "navigate")
+    await page.goto(server + "/form.html#thread/fixture-secret-b")
+    await wait_for(store, lambda e: e.kind == "navigate" and e.opaque_navigation and e.ts > seen[0].ts)
+    await page.goto(server + "/form.html")
+    await wait_for(store, lambda e: e.kind == "navigate" and e.opaque_navigation
+                   and e.ts > seen[1].ts)
+    await page.goto(server + "/next.html")
+    await wait_for(store, lambda e: e.kind == "navigate" and e.url.endswith("/next.html"))
+    assert [event.opaque_navigation for event in seen if event.kind == "navigate"] == [True, True, True, False]
+    stored = (store.home / "events.jsonl").read_text(encoding="utf-8")
+    assert "fixture-secret-" not in stored and "#thread/" not in stored
+    legacy = PageEvent(ts=1, tab_id="old", url=server, origin=server, kind="navigate").model_dump()
+    del legacy["opaque_navigation"]
+    assert PageEvent.model_validate(legacy).opaque_navigation is False
+
+
+@session
 async def test_click_input_select_submit_key(server, context, cap, store, seen):
     page = await context.new_page()
     await page.goto(server + "/form.html")
