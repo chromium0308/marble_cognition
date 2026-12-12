@@ -32,3 +32,4 @@
 2026-12-12 15:33 UTC | Omen | #76 Pause/Quit ordering patch | sha-16-marble-glass | DONE pending independent review
 2026-12-12 18:02 UTC | claude builder (glass corners) | Marble Glass: clean rounded corners (clip WebView2 children, drop acrylic) | fix/glass-clean-corners | CLAIMED
 2026-12-12 18:15 UTC | claude builder (glass corners) | Marble Glass lychee palette + clean rounded corners | fix/glass-clean-corners | DONE
+2026-12-12 18:46 UTC | claude builder A (personal) | Marble Personal A: capture owner's Chrome actions (personal/capture.py, capture.js, EpisodeStore) | marble-personal-a | CLAIMED
