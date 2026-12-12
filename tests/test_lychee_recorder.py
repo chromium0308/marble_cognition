@@ -234,11 +234,11 @@ def test_reply_in_other_thread_does_not_complete():
     events[-1] = ev("slack", "click", "Send reply", 26000, x=1, y=1, msg_id="M-9")
     rec, out = run(events)
     assert out == []
-    # opening another thread after Create abandons the run; a reply there cannot complete it
+    # opening another thread after Create keeps the run, but a reply there cannot complete it
     events = script()
     events[-2:-2] = [ev("slack", "click", "Open thread M-9", 22000, x=5, y=5, msg_id="M-9")]
     rec, out = run(events)
-    assert out == []
+    assert out == [] and rec.stage == "created"
 
 
 def test_reply_with_partial_key_does_not_complete():
@@ -265,3 +265,184 @@ def test_live_sequence_with_reopen_still_completes():
                    ev("slack", "click", "Send reply", 26000, x=1000, y=660, msg_id="M-2")]
     _, out = run(events)
     assert len(out) == 1 and out[0].ticket == "SHOP-101"
+
+
+def test_other_thread_after_create_keeps_run():
+    events = script()
+    other = ev("slack", "click", "Open thread M-7", 22000, x=5, y=5, msg_id="M-7")
+    # misclick, then reply in the wrong thread: not completed, run kept
+    rec, out = run(events[:-2] + [other] + events[-2:])
+    assert out == [] and rec.stage == "created" and rec.restarts == 0
+    # ...then back to the original thread and reply there: completes with the original source
+    back = ev("slack", "click", "Open thread M-2", 23000, x=5, y=5, msg_id="M-2")
+    rec, out = run(events[:-2] + [other, back] + events[-2:])
+    assert len(out) == 1 and out[0].ticket == "SHOP-101" and out[0].source["msg_id"] == "M-2"
+    assert rec.restarts == 0
+
+
+def test_probe_cases_return_none():
+    form = [ev("slack", "click", "Open thread M-2", 0), ev("jira", "click", "Create issue", 100),
+            ev("jira", "type", "Summary", 200, "Bug"), ev("jira", "select", "Priority", 300, "P2")]
+    tail = lambda key, text, **kw: [ev("jira", "observe", f"Created {key}", 500),
+                                    ev("slack", "type", "Reply", 600, text, **kw),
+                                    ev("slack", "click", "Send reply", 700, **kw)]
+    _, out = run(form[:1] + tail("SHOP-9", "Filed SHOP-9"))  # receipt without Create
+    assert out == []
+    _, out = run(form + [ev("jira", "click", "Create", 400)] + tail("SHOP-10", "Filed SHOP-101"))
+    assert out == []
+    _, out = run(form + [ev("jira", "click", "Create", 400)] + tail("SHOP-11", "Filed SHOP-11", msg_id="M-7"))
+    assert out == []
+
+
+def test_reply_typed_before_receipt_counts_at_send():
+    events = script()
+    reply = next(e for e in events if e["target"] == "Reply" and e["type"] == "type")
+    events.remove(reply)
+    i = next(n for n, e in enumerate(events) if e["target"] == "Create")
+    events.insert(i, reply)  # typed while the form is still open, before the receipt
+    _, out = run(events)
+    assert len(out) == 1 and out[0].ticket == "SHOP-101" and out[0].reply == f"Filed SHOP-101: {URL}"
+    assert [s["target"] for s in out[0].steps][-2:] == ["Reply", "Send reply"]
+    # a pre-receipt reply without the key does not complete
+    events2 = [dict(e, value="hello") if e is reply else e for e in events]
+    _, out = run(events2)
+    assert out == []
+
+
+def test_recipe_file_wins_over_rollout(tmp_path):
+    rec, out = run(script())
+    store = RecipeStore([tmp_path])
+    r = out[0]
+    store.save(r, rec.last_rollout, tmp_path)
+    edited = Recipe.from_json(r.to_json())
+    edited.reply = "EDITED"
+    (tmp_path / f"{r.recipe_id}.recipe.json").write_text(edited.to_json(), encoding="utf-8")
+    (got,) = store.all()
+    assert got.reply == "EDITED"
+
+
+def test_provenance_validated():
+    for bad in ("test", "synthtic", "consented-human", ""):
+        with pytest.raises(ValueError):
+            Recorder(provenance=bad)
+        with pytest.raises(ValueError):
+            Recipe(recipe_id="x", provenance=bad)
+        with pytest.raises(ValueError):
+            Recipe.from_dict({"recipe_id": "x", "provenance": bad})
+    assert Recorder(provenance="synthetic") and Recorder(provenance="live")
+
+
+# -- round 3 --------------------------------------------------------------------------------------------
+def _m7_run(t0):
+    return [ev("slack", "click", "Open thread M-7", t0, x=1, y=1, msg_id="M-7"),
+            ev("jira", "click", "Create issue", t0 + 100, x=5, y=5),
+            ev("jira", "type", "Summary", t0 + 200, "Second bug"),
+            ev("jira", "click", "Create", t0 + 300, x=5, y=5),
+            ev("jira", "observe", "Created SHOP-102", t0 + 400, "https://northwind.jira.test/browse/SHOP-102"),
+            ev("slack", "type", "Reply", t0 + 500, "Filed SHOP-102", msg_id="M-7"),
+            ev("slack", "click", "Send reply", t0 + 600, x=1, y=1, msg_id="M-7")]
+
+
+def _m2_unreplied(reply):
+    events = script()[:-2]
+    if reply:
+        events += [ev("slack", "type", "Reply", 24000, reply), ev("slack", "click", "Send reply", 26000)]
+    return events
+
+
+def test_n1_no_key_reply_then_new_run_yields_only_m7():
+    rec, out = run(_m2_unreplied("Filed it") + _m7_run(40_000))
+    assert [r.ticket for r in out] == ["SHOP-102"] and out[0].source["msg_id"] == "M-7"
+    assert rec.restarts == 1 and rec.stage == "idle"
+
+
+def test_n1_forgotten_reply_then_new_run():
+    rec, out = run(_m2_unreplied(None) + _m7_run(40_000))
+    assert [r.ticket for r in out] == ["SHOP-102"] and rec.restarts == 1
+
+
+def test_n1_wrong_thread_reply_then_new_run():
+    events = _m2_unreplied(None) + [ev("slack", "click", "Open thread M-9", 22000, msg_id="M-9"),
+                                    ev("slack", "type", "Reply", 23000, "Filed SHOP-101", msg_id="M-9"),
+                                    ev("slack", "click", "Send reply", 24000, msg_id="M-9")]
+    rec, out = run(events + _m7_run(40_000))
+    assert [r.ticket for r in out] == ["SHOP-102"] and rec.restarts == 1
+
+
+def test_n1_back_to_original_thread_does_not_restart():
+    events = script()[:-2] + [ev("slack", "click", "Open thread M-7", 22000, msg_id="M-7"),
+                              ev("slack", "click", "Open thread M-2", 23000, msg_id="M-2"),
+                              ev("jira", "click", "Create issue", 23500)]
+    rec, _ = run(events)
+    assert rec.restarts == 0 and rec.stage == "created"
+
+
+def test_n1_created_run_times_out():
+    from marble_cognition.lychee.recorder import CREATED_TIMEOUT_MS
+    late = 26_000 + CREATED_TIMEOUT_MS + 1
+    rec, out = run(_m2_unreplied(None) + [dict(e, t_ms=e["t_ms"] + late) for e in script()])
+    assert len(out) == 1 and rec.restarts == 1 and out[0].ticket == "SHOP-101"
+    rec, _ = run(_m2_unreplied(None) + [ev("slack", "type", "Reply", 20300 + CREATED_TIMEOUT_MS - 1, "x")])
+    assert rec.restarts == 0 and rec.stage == "created"
+
+
+def test_n2_rollout_provenance_is_strict():
+    ro = json.loads(next(SEEDS.glob("*.json")).read_text())
+    assert Recipe.from_rollout(ro).provenance == "synthetic"
+    assert Recipe.from_rollout({**ro, "provenance": "consented-human"}).provenance == "live"
+    assert Recipe.from_rollout({**ro, "provenance": "live"}).provenance == "live"
+    for bad in ("synthtic", "", None, "Live", "human"):
+        with pytest.raises(ValueError):
+            Recipe.from_rollout({**ro, "provenance": bad})
+    with pytest.raises(ValueError):
+        Recipe.from_rollout({k: v for k, v in ro.items() if k != "provenance"})
+
+
+def test_n2_store_skips_bad_provenance(tmp_path, caplog):
+    ro = json.loads(next(SEEDS.glob("*.json")).read_text())
+    (tmp_path / "bad.json").write_text(json.dumps({**ro, "rollout_id": "bad", "provenance": "synthtic"}))
+    (tmp_path / "good.json").write_text(json.dumps(ro))
+    with caplog.at_level(logging.WARNING):
+        got = RecipeStore([tmp_path]).all()
+    assert [r.recipe_id for r in got] == [ro["rollout_id"]] and "bad.json" in caplog.text
+
+
+def test_n3_key_matches_case_insensitively_as_whole_token():
+    for text in ("filed shop-101", "Shop-101", "Filed (sHoP-101)."):
+        events = script()
+        events[-2] = ev("slack", "type", "Reply", 24000, text)
+        assert len(run(events)[1]) == 1, text
+    for text in ("shop-1010", "xshop-101", "shop-101x", "shop-101-dup"):
+        events = script()
+        events[-2] = ev("slack", "type", "Reply", 24000, text)
+        assert run(events)[1] == [], text
+    from marble_cognition.lychee.recorder import _has_ref  # the URL stays case-sensitive
+    assert _has_ref(f"see {URL}", URL) and not _has_ref(f"see {URL.lower()}", URL)
+
+
+def test_n4_late_receipt_after_field_edit_keeps_create():
+    events = script()
+    i = next(n for n, e in enumerate(events) if e["target"] == "Create")
+    events.insert(i + 1, ev("jira", "type", "Summary", 20200, "Checkout button does nothing on Safari!"))
+    _, out = run(events)
+    assert len(out) == 1 and out[0].ticket == "SHOP-101"
+    assert [s["target"] for s in out[0].steps].count("Create") == 1
+    events = script()  # an edit well after the click still means the Create was rejected
+    events.insert(i + 1, ev("jira", "type", "Summary", 21000, "again"))
+    rec, out = run(events)
+    assert out == [] and rec.stage == "filling"
+
+
+def test_n5_thread_ids_compared_canonically():
+    events = script()
+    events.insert(3, ev("slack", "click", "Open thread m-2", 500, msg_id="m-2"))  # while reading
+    events.insert(6, ev("slack", "click", "Open thread m-2", 6000, msg_id="m-2"))  # while filling
+    rec, out = run(events)
+    assert len(out) == 1 and rec.restarts == 0 and out[0].duration_ms == 26000
+    events = script()
+    events[-2] = ev("slack", "type", "Reply", 24000, "Filed SHOP-101", msg_id="m-2")
+    events[-1] = ev("slack", "click", "Send reply", 26000, msg_id="m-2")
+    assert len(run(events)[1]) == 1
+    events = script()  # lower-case reopen after create is the same thread
+    events[-2:-2] = [ev("slack", "click", "Open thread m-2", 22000, msg_id="m-2")]
+    assert len(run(events)[1]) == 1

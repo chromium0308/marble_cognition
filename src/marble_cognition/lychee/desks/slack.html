@@ -172,8 +172,33 @@
   const find = (id) => msgs.find((m) => m.id === id);
   const article = (id) => document.querySelector('article.msg[data-msg-id="' + id + '"]');
 
+  // Also puts the permalink on the real system clipboard (so Cmd+V pastes it into Jira); the page-level mirror stays.
+  function systemCopy(text) {
+    const fallback = () => {
+      const prev = document.activeElement;
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.setAttribute("aria-hidden", "true");
+      ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+      document.body.append(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (_) {}
+      ta.remove();
+      if (prev && prev.focus) prev.focus();
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(fallback);
+        return;
+      }
+    } catch (_) {}
+    fallback();
+  }
   function copyLink(id) {
-    window.__slack.clipboard = find(id).permalink;
+    const link = find(id).permalink;
+    window.__slack.clipboard = link;
+    systemCopy(link);
     toast("Link copied");
   }
 
@@ -254,6 +279,7 @@
       return id;
     },
     openThreadId: () => openId,
+    draft: (id) => (id === openId ? el("reply-text").value : drafts.get(id) || ""),  // unsent text in that thread's Reply box
   };
 
   DATA.seed.forEach((m) => add(m, false));

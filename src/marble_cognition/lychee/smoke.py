@@ -124,6 +124,16 @@ class Story:
         self.settle(1.2)
         check(rt.mode == "silent", f"offered while the person is typing (mode {rt.mode}: {rt.reason})")
         reason = rt.reason
+        check("Learned" not in self.state()["status"], f"'Learned' still on the card in the next scene: {self.state()['status']!r}")
+        # the caret is in a text field: "?" would type, Ctrl+/ opens the why panel without typing anything
+        typed = s.get_by_label("Reply", exact=True).input_value()
+        s.keyboard.press("Control+/")
+        self.settle(0.3)
+        st = self.state()
+        check(st["why"] and "text field" in st["whyText"], f"Ctrl+/ in a text field did not show why: {st['whyText']!r}")
+        check(s.get_by_label("Reply", exact=True).input_value() == typed, "Ctrl+/ typed into the field")
+        s.keyboard.press("Control+/")
+        check(not self.state()["why"], "Ctrl+/ did not close the why panel")
         s.get_by_label("Reply", exact=True).fill("")
         s.locator("#thread-root").click()  # blur: the caret leaves the field
         self.settle(0.8)
@@ -141,14 +151,30 @@ class Story:
         rt, s = self.rt, self.slack
         s.keyboard.press("Tab")
         check(self.wait(lambda: rt.mode == "ask", 5), f"Tab did not open a question (mode {rt.mode})")
-        st = self.state()
-        check("P1 or P2?" in st["chip"] and st["options"] == ["P1", "P2"], f"unexpected question {st['chip']!r} {st['options']}")
-        check(st["hint"].startswith("Press 1–2"), f"no key hint: {st['hint']!r}")
-        self.shot("c-ask")
-        question = st["chip"]
-        counts = st["sub"]
-        s.keyboard.press(answer_key)
-        check(self.wait(lambda: rt.mode == "preview", 5), f"answer did not lead to a preview (mode {rt.mode})")
+        asked, question, counts = [], "", ""
+        for _ in range(4):  # any number of questions, one key per option; never a guess
+            st = self.state()
+            if st["mode"] != "ask":
+                break
+            chip = st["chip"]
+            check(st["hint"].startswith("Press 1–"), f"no key hint: {st['hint']!r}")
+            if "P1 or P2?" in chip:
+                check(st["options"] == ["P1", "P2"], f"unexpected options {st['options']}")
+                key = answer_key
+                question, counts = chip, st["sub"]
+                asked.append("priority")
+            elif chip.startswith("Add label"):
+                check(st["options"][-1] == "(no labels)" and labels[0] in st["options"], f"labels question has {st['options']}")
+                key = str(st["options"].index(labels[0]) + 1)
+                asked.append("labels")
+            else:
+                raise StepFailed(f"unexpected question {chip!r} {st['options']}")
+            self.shot(f"c-ask-{asked[-1]}")
+            s.keyboard.press(key)
+            check(self.wait(lambda: rt.mode == "preview" or (rt.mode == "ask" and self.state()["chip"] != chip), 5),
+                  f"answer {key} did not lead on (mode {rt.mode})")
+        check("priority" in asked, f"priority was never asked: {asked}")
+        check(self.wait(lambda: rt.mode == "preview", 5), f"answers did not lead to a preview (mode {rt.mode})")
         st = self.state()
         rows = dict(st["fields"])
         for label in ("Summary", "Steps to reproduce", "Component", "Labels", "Priority", "Slack link", f"Reply in {mid}"):
@@ -156,9 +182,23 @@ class Story:
         check(rows["Priority"] == priority and rows["Component"] == "Checkout", f"preview has {rows}")
         check(st["hint"] == "Tab to file, Esc to cancel", f"preview hint is {st['hint']!r}")
         check(rows[f"Reply in {mid}"].startswith("Filed SHOP-<n>: https://northwind.jira.test/browse/SHOP-<n>"), f"reply text not previewed: {rows}")
+        check(not st["clipped"], "the preview card scrolls: the reply row is below the fold")
+        box = self.slack.evaluate("() => { const r = document.querySelector('lychee-overlay').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; }")
+        check(box[0] >= 0 and box[1] <= box[2], f"the preview card is not fully inside the window: {box}")
         self.shot("c-preview")
+        # the Slack reply is a SEPARATE confirmation: Tab files Jira only, the card then shows the real key and the reply text
         s.keyboard.press("Tab")
-        check(self.wait(lambda: len(rt.results) > self._n_results, 20), "nothing was filed after Tab")
+        check(self.wait(lambda: rt.mode == "reply", 20), f"Tab on the preview did not lead to the reply confirmation (mode {rt.mode}, {rt.errors})")
+        key = rt.flow.ticket
+        check(any(i["key"] == key for i in self.issues()), f"{key} is not in the Jira list after the first Tab")
+        check(not any(key in x["text"] for x in self.replies(mid)), "the reply was sent before its own confirmation")
+        self.settle(0.2)
+        st = self.state()
+        check(st["chip"] == f"Filed {key}. Reply in thread {mid}?" and f"Filed {key}: {BROWSE}{key}" in st["sub"], f"reply card: {st['chip']!r} / {st['sub']!r}")
+        check(st["hint"] == "Tab to send the reply, Esc to skip", f"reply hint {st['hint']!r}")
+        self.shot("c-reply")
+        s.keyboard.press("Tab")
+        check(self.wait(lambda: len(rt.results) > self._n_results, 20), "nothing was sent after the second Tab")
         r = rt.results[-1]
         check(r.ok, f"filing failed: {r.message}")
         issue = next((i for i in self.issues() if i["key"] == r.ticket), None)
@@ -173,9 +213,11 @@ class Story:
         self.settle(0.3)
         st = self.state()
         check(st["status"] == f"Filed {r.ticket} · replied in thread" and st["undo"] > 0, f"card shows {st['status']!r}, undo {st['undo']}")
+        shown = float(st["sub"].removeprefix("Done in ").removesuffix(" s"))
+        check(shown >= round(r.elapsed_s, 1) - 0.05 and shown > 0, f"'Done in' shows {st['sub']!r} but the run took {r.elapsed_s:.2f} s")
         self.shot("c-done")
-        return (f"asked {question!r} ({counts}) -> {answer_key} = {priority}; preview of 7 rows; {r.ticket} filed "
-                f"(Checkout, {issue['labels']}, {priority}), reply in thread; card: {st['status']!r} {st['sub']!r}, Undo ({st['undo']} s)")
+        return (f"asked {asked}: {question!r} ({counts}) -> {answer_key} = {priority}; preview of 7 rows; Tab -> {r.ticket} filed "
+                f"(Checkout, {issue['labels']}, {priority}); card asks 'Reply in thread {mid}?'; Tab -> reply sent; card: {st['status']!r} {st['sub']!r}, Undo ({st['undo']} s)")
 
     def file(self, mid: str, answer_key: str, priority: str, labels: tuple[str, ...]) -> str:
         self._n_results = len(self.rt.results)
@@ -192,10 +234,43 @@ class Story:
         check(not any(x["id"] == r.reply_id for x in self.replies(mid)), "the reply is still in the thread")
         return f"u -> reply {r.reply_id} and {r.ticket} deleted via their buttons; card: {self.state()['status']!r}"
 
+    # -- d3) skip the reply: the ticket stays, undo deletes just the ticket (clicked, not typed) -----------------------------
+    def skip_reply(self) -> str:
+        rt, s = self.rt, self.slack
+        check(self.wait(lambda: rt.undo_info is None, 7), "the undo window never closed")
+        mid = s.evaluate("window.__slack.post({author: 'Ines Duarte', text: 'Checkout button does nothing on Edge since this morning. "
+                         "Steps: 1) add any item to the cart 2) click Checkout 3) nothing happens. Worked yesterday.'})")
+        check(self.wait(lambda: rt.mode == "offer" and rt.focus == mid, 12), f"no offer for the new bug {mid} (last: {rt.reason})")
+        n0 = len(rt.results)
+        s.keyboard.press("Tab")
+        check(self.wait(lambda: rt.mode == "ask", 5), f"Tab did not open a question (mode {rt.mode})")
+        for _ in range(4):
+            if rt.mode != "ask":
+                break
+            s.keyboard.press("1")
+            self.settle(0.3)
+        check(self.wait(lambda: rt.mode == "preview", 5), f"no preview (mode {rt.mode})")
+        s.keyboard.press("Tab")
+        check(self.wait(lambda: rt.mode == "reply", 20), f"no reply confirmation (mode {rt.mode}, {rt.errors})")
+        key = rt.flow.ticket
+        s.keyboard.press("Escape")
+        check(self.wait(lambda: len(rt.results) > n0, 5), "Esc on the reply card did not finish the flow")
+        self.settle(0.3)
+        check(any(i["key"] == key for i in self.issues()), f"{key} vanished although the person only skipped the reply")
+        check(not any(key in x["text"] for x in self.replies(mid)), "a reply was sent although the person skipped it")
+        st = self.state()
+        check("reply skipped" in st["status"] and st["undo"] > 0, f"card after Esc: {st['status']!r}, undo {st['undo']}")
+        self.shot("d3-skipped")
+        s.locator("lychee-overlay").get_by_role("button", name="Undo").click()  # the clickable Undo
+        check(self.wait(lambda: rt.undo_info is None and rt.mode != "working", 10), "undo did not finish")
+        check(all(i["key"] != key for i in self.issues()), f"{key} is still listed after Undo")
+        return f"{mid}: Tab -> {key} filed; card asked about the reply; Esc -> no reply, {key} stays, Undo button deleted it"
+
     # -- e) chatter -------------------------------------------------------------------------------------------------------
     def chatter(self) -> str:
         rt, s = self.rt, self.slack
         check(self.wait(lambda: rt.undo_info is None, 7), "the undo window never closed")
+        check(self.wait(lambda: not self.state()["status"], 8), "the last scene's status line never cleared")
         mid = self.deliver()
         self.settle(2.0)
         check(rt.mode == "silent" and "not a bug report" in rt.reason, f"{mid}: mode {rt.mode}, reason {rt.reason!r}")
@@ -215,6 +290,12 @@ class Story:
         self.notice("5 past runs")
         s.keyboard.press("Tab")
         check(self.wait(lambda: rt.mode == "ask", 5), f"Tab did not open a question (mode {rt.mode})")
+        st = self.state()
+        check(st["chip"].startswith("Which labels") or "label" in st["chip"].lower(), f"first question is {st['chip']!r}")
+        check(st["options"][-1] == "(no labels)" and "firefox, regression" in st["options"], f"labels options {st['options']}")
+        self.shot("f-ask-labels")
+        s.keyboard.press(str(st["options"].index("firefox, regression") + 1))
+        check(self.wait(lambda: rt.mode == "ask" and "split 2–1" in self.state()["chip"], 5), f"no priority question (mode {rt.mode})")
         st = self.state()
         check("split 2–1" in st["chip"] and "P1 ×1" in st["sub"] and "P2 ×2" in st["sub"], f"no split counts: {st['chip']!r} / {st['sub']!r}")
         s.keyboard.press("1")
@@ -273,6 +354,7 @@ def smoke(out: Path = OUT, status_file: Path | None = None) -> int:
                     return story.file(mid["id"], "1", "P1", ("regression",))
 
                 story.step("d2) offer again -> accept again (P1) -> final state is filed", redo)
+                story.step("d3) Esc on the reply card skips the reply; the ticket stays; the Undo button deletes it", story.skip_reply)
                 story.step("e) chatter message stays silent, '?' says why", story.chatter)
                 emit(not rt.errors, "no runtime errors", f"{rt.errors}" if rt.errors else "none")
             except Exception:

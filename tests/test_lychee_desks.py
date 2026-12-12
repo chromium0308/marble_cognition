@@ -220,3 +220,25 @@ def test_jira_api_returns_copies(jira):
     assert by_key["SHOP-101"]["labels"] == ["safari", "regression"]
     assert by_key["SHOP-98"]["labels"] == ["ios", "regression"]
     assert jira.locator('#issues tr[data-key="SHOP-101"] .pill').count() == 2
+
+
+@pytest.mark.parametrize("granted", [True, False], ids=["clipboard-api", "execCommand-fallback"])
+def test_slack_copy_link_reaches_the_system_clipboard(browser, granted):
+    ctx = browser.new_context(offline=True)
+    try:
+        page = ctx.new_page()
+        page.goto(slack_url())
+        permalink = "https://northwind.slack.test/archives/bugs/p2"
+        if not granted:  # no Clipboard API at all: the hidden-textarea + execCommand path must do it
+            page.evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
+        ctx.grant_permissions(["clipboard-read", "clipboard-write"])
+        page.get_by_role("button", name="Open thread M-2").click()
+        page.get_by_role("button", name="Copy link M-2").click()
+        assert page.evaluate("window.__slack.clipboard") == permalink
+        assert page.get_by_text("Link copied").is_visible()
+        # paste it into a real field with the keyboard, the way a person would into Jira's Slack link box
+        page.evaluate("() => { const t = document.createElement('input'); t.id = 'paste-target'; document.body.append(t); t.focus(); }")
+        page.keyboard.press("ControlOrMeta+V")
+        assert page.locator("#paste-target").input_value() == permalink
+    finally:
+        ctx.close()
