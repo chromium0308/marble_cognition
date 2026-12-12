@@ -30,3 +30,5 @@
 2026-12-12 13:30 UTC | claude builder L9 | L9 (#44): hidden branch page (profile/resume.py), draft PR on a gap, habits, review outcomes feed trust ledger + habits, PAUSED owned by the tracker; stacked on claude/int-browser | claude/l9-gaps | DONE PR (awaiting backtest)
 2026-12-12 14:00 UTC | claude integrator | int-profiles: L8 + L9 on int-browser (one habits.py: L8 model, L9 review outcomes + live accept/edit feed record_outcome); not a PR, head posted for backtest | claude/int-profiles | CLAIMED
 2026-12-12 14:30 UTC | claude integrator | int-profiles: L8 + L9 on int-browser, one profile/habits.py, live accept/edit + review outcomes feed record_outcome; 409 tests pass, smoke 3/3; not a PR, head posted for backtest | claude/int-profiles | DONE (awaiting backtest)
+2026-12-12 10:55 UTC | claude builder L6 demo | L6 (#49): docs/DEMO.md demo script + fallback plan (docs only) | claude/l6-demo | CLAIMED
+2026-12-12 10:58 UTC | claude builder L6 demo | L6 (#49): docs/DEMO.md demo script + fallback plan (docs only; captures follow on the recording candidate) | claude/l6-demo | DONE PR (see GitHub)
