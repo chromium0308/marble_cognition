@@ -1,7 +1,7 @@
 """Fill in the gaps, the branch (docs/LEARN_THE_RULE.md 5.8 section 6): carry on a walked-off case on a hidden copy.
 
     main    the real desk the person sees, exactly as they left it. Nothing in this module ever touches it.
-    branch  a second page on the same desk (same context, no overlay, never shown), rebuilt to where the person left off
+    branch  a page on the same desk in a separate headless helper browser (no overlay, never shown, never in the person's window), rebuilt to where the person left off
     commit  each planned step done on the branch, with the rule and the habit behind it
     gap     no rule, an abstain, an unrevealed fact, low confidence, a guardrail, or a plan that did not work on the
             branch: work stops and the card is a draft with the open question
@@ -46,8 +46,7 @@ class Branch:
         page, self.page = self.page, None
         if page is not None:
             try:
-                if not page.is_closed():
-                    page.close()
+                page.context.close()  # its own context: closes the page too
             except Exception:
                 pass
 
@@ -71,24 +70,37 @@ def _click(page, target: str) -> bool:
     return False
 
 
+def _helper_browser(main_page):
+    """A separate headless Chrome for the branch. The person's window never gains a tab, so nothing about which tab or
+    window is in front, or which document has focus, can change while they are away."""
+    owner = main_page.context.browser
+    helper = getattr(owner, "_marble_branch_host", None)  # on the person's browser object: dies with it, never stale
+    if helper is not None and helper.is_connected():
+        return helper
+    kind = owner.browser_type
+    try:
+        helper = kind.launch(channel="chrome", headless=True)
+    except Exception:
+        helper = kind.launch(headless=True)
+    owner._marble_branch_host = helper
+    return helper
+
+
 def open_branch(main_page, desk: Desk) -> Branch:
-    """A second page in the same context on the same desk URL, with the same loaded cases. Headless it is simply
-    another tab; a headed window is brought back to the front so the person's view does not change."""
-    page = main_page.context.new_page()
+    """The same desk, offline, in its own headless context with the same loaded cases. Never in the person's browser:
+    no new tab, no bring_to_front, no focus change."""
+    ctx = _helper_browser(main_page).new_context(offline=True, viewport=main_page.viewport_size, bypass_csp=True)
+    page = ctx.new_page()
     branch = Branch(page)
     try:
         page.goto(main_page.url)
         if desk == "invoice":  # a custom case pack the person loaded is part of "the same desk"
             try:
-                main_pack, own = main_page.evaluate("() => [pack, initial]"), page.evaluate("() => [pack, initial]")
-                if main_pack[0] != own[0]:
-                    page.evaluate("p => { pack = p; start(); }", main_pack[0])
+                main_pack, own = main_page.evaluate("() => pack"), page.evaluate("() => pack")
+                if main_pack != own:
+                    page.evaluate("p => { pack = p; start(); }", main_pack)
             except Exception:
                 pass
-        try:
-            main_page.bring_to_front()
-        except Exception:
-            pass
     except Exception:
         branch.close()
         raise
