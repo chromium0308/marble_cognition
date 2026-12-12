@@ -1,10 +1,11 @@
-"""marble-demo: open a Marble desk in Chrome with the quiet-coworker overlay.
+"""marble-demo: open a practice desk in Chrome with the quiet-coworker overlay.
 
     uv run marble-demo                         # invoice desk, headed, until the window closes
     uv run marble-demo --desk purchase --case P-104
     uv run marble-demo --user sam              # start as Sam (alex | sam | new); switch from the overlay's picker
     uv run marble-demo --persist               # use data/profiles/ itself (default: a scratch copy, repo stays clean)
     uv run marble-demo --trust                 # per-rule trust ladder (Ask / Offer / Do); press T for the trust panel
+    uv run marble-demo --desk expense --case E-301
     uv run marble-demo --smoke                 # headless scripted check of both desks, exit 0/1
 """
 from __future__ import annotations
@@ -22,6 +23,8 @@ from ..profile import PROFILES_DIR, ProfileStore
 from .desks import OUT, VIEWPORT, Desk, desk_url
 from .overlay import overlay_state
 from .runtime import DeskRuntime
+
+DEFAULT_CASE = {"purchase": "P-104", "expense": "E-301"}  # invoice starts on its queue, with no case open
 
 
 def open_desk(browser, desk: Desk, case_id: str | None = None, out: Path = OUT, reversible: bool = False,
@@ -197,8 +200,8 @@ def smoke(out: Path = OUT) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="marble-demo", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--desk", choices=["invoice", "purchase"], default="invoice")
-    ap.add_argument("--case", default="P-104", help="purchase case id (P-101..P-104)")
+    ap.add_argument("--desk", choices=["invoice", "purchase", "expense"], default="invoice")
+    ap.add_argument("--case", help="purchase (P-101..P-104, default P-104) or expense (E-301..E-304, default E-301)")
     ap.add_argument("--user", default="alex", help="profile to start as: alex | sam | new")
     ap.add_argument("--learn", action="store_true",
                     help="let live use keep updating alex/sam's timing (default: seeded people stay frozen; new people learn)")
@@ -227,7 +230,8 @@ def main(argv: list[str] | None = None) -> int:
         browser = _launch(pw, headless=False)
         try:
             parts["store"] = ProfileStore() if args.persist else scratch_profiles(args.out)
-            rt = open_desk(browser, args.desk, args.case if args.desk == "purchase" else None, out=args.out,
+            case = (args.case or DEFAULT_CASE[args.desk]) if args.desk in DEFAULT_CASE else None
+            rt = open_desk(browser, args.desk, case, out=args.out,
                            reversible=args.reversible and args.desk == "invoice", **parts)
             print(f"Marble overlay on the {args.desk} desk. Tab accepts, Esc dismisses, ? shows why. "
                   "Close the window to quit.")
