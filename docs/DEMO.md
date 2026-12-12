@@ -31,10 +31,14 @@ Status legend: **VERIFIED** = observed on the code head above. **PENDING** = not
    next week" is **not claimed**: it is closed only by L10 guardrails, which are not in this candidate.
 5. **Trust promotion is repeatable:** `scripts/trust_pack.py` walks the follow-up rule Ask, Offer, Do on synthetic
    INV-204 in one headless run (see the runbook), so shots 04 to 06 can start from a trust file that was earned live.
-6. **Away review:** nothing is written before Merge; Close leaves the desk unchanged; the **switch-away trigger now
-   works in headed Chrome** (another tab brought to the front, desk focus emulation off, desk hidden/blurred; L9 round 2).
-   The branch is planned on a separate headless helper, no `bring_to_front`. Caveat: the switch in the test is made by the
-   harness (another Chrome tab raised), not by a human alt-tab; rehearse the real gesture once.
+6. **Away review:** nothing is written before Merge; Close leaves the desk unchanged. The card is triggered by the tab
+   being hidden, the window losing focus, or the person idling past `walked_off_ms` (never while typing). **The recording-safe
+   way to trigger the card is the idle walk-off** (stop touching the desk for `walked_off_ms`, then touch it): it needs no OS
+   focus and is tested deterministically (`test_the_idle_path_alone_always_triggers_the_gap_and_the_card_on_a_touch`; hidden and
+   blur have deterministic tests too). **The real-switch trigger (alt-tab / another tab raised in headed Chrome) is PENDING:**
+   whether the OS gives the desk's page up depends on which app is in front, so on this Mac the harness's switch did not flip
+   the desk's state in 3 headed runs and those tests skip with the observed state instead of failing.
+   The branch is planned on a separate headless helper, no `bring_to_front`.
 7. **Not claimed on this build** (needs L10): "a write the executor cannot restore becomes a question". Here the runtime's
    own check offers instead of acting when there is no undo path (existing L7 behaviour). **Unassisted sample replay is
    6/6** on this build (pre-conversion decider; L10's 4/6 does not apply).
@@ -56,7 +60,7 @@ decision on screen.
 | 05 | 1:20-1:30 | Press Undo within 5 s. Desk returns to the exact before-state; rule back at **Ask**. | "I undo that save. The desk is restored exactly, and this rule goes back to asking." | Same session as 04 | VERIFIED headless: DOM equal before and after, `history[-1] == undo`, rung Ask, accept count unchanged (`undone-rung-ask`). |
 | 06 | 1:30-1:45 | Rule at Do. INV-311 (bank details) arrives. Hold on the question and the unchanged Open status. | "Even with a trusted rule, a bank-details change stops the agent. I have to decide." | Same trust file, rule at Do; open INV-311 on the reversible desk. Order: 04 (earn Do, see it act), then 06 (still at Do, via a fresh `trust_pack` file), then 05 | VERIFIED headless: asks, no write, status Open, rule still at Do (`bank-details-ask-at-do`). Do 06 before 05 in one take, or re-run the pack. |
 | 07 | 1:45-2:05 | Switch Alex to Sam. Same vague promise (INV-311 Birch Studio). Two proposals, each tied to that person's own rule. | "Alex schedules a follow-up for a vague promise. Sam drafts a reminder. Same reply, different rules, each from that person's own profile." No pause-timing claim. | Profiles (E2 seed + L8 learned rules, one `habits.py`); `marble-demo --user alex`, switch in the picker | VERIFIED headless in `marble-demo --smoke` (alex: Schedule follow-up for Mon 21 Dec; sam: Draft reminder to Birch Studio); `profile-alex-follow-up`, `profile-sam-reminder`. L8 "learned from its demos" wording not checked headed. |
-| 08 | 2:05-2:35 | Alex opens the reply, switches tab, returns. Review card beside an unchanged desk. Merge, or Close. | "I step away mid-case. When I return, the agent has prepared a plan for me to review. The desk is unchanged until I merge. Close leaves it exactly as it was." | E3 + L9 round 2 (`87d3012`) on the pre-conversion decider; `marble-demo --user alex --trust` (default invoice desk) | **VERIFIED headed Chrome** (real switch to another tab, then back): gap triggered, card shows Merge and Close, desk and ledger unchanged, Merge is the only write, Close leaves the desk unchanged (`away-review-card-after-real-switch-away`, `away-review-merged`). Harness-driven switch; rehearse a human one. |
+| 08 | 2:05-2:35 | Alex opens the reply, switches tab, returns. Review card beside an unchanged desk. Merge, or Close. | "I step away mid-case. When I return, the agent has prepared a plan for me to review. The desk is unchanged until I merge. Close leaves it exactly as it was." | E3 + L9 round 2 (`87d3012`) on the pre-conversion decider; `marble-demo --user alex --trust` (default invoice desk) | **Review card, Merge and Close VERIFIED** via the idle walk-off, hidden and blur triggers (desk and ledger unchanged, Merge is the only write, Close leaves the desk unchanged; `away-review-card-idle`, `away-review-merged`). **Real alt-tab / tab switch trigger: PENDING** (OS-dependent, skipped on this Mac); record with the idle walk-off. |
 | 09 | 2:35-3:00 | Open "?" on the suggestion beside the trust panel (keys `t`, `?`): evidence, profile, rung. End on the visible result. | "Teach it once. It asks. It earns autonomy. It learns you. It still stops on what matters." | Same as 04 | VERIFIED headless: `why-card-and-trust-panel`. |
 | F1 | fallback | P-104: open budget and vendors, Vendor review offer, Tab, receipt. | "The preferred vendor is inactive. Marble offers Vendor review and checks the receipt after I accept." | Hand-written rules via E4 runner: `python scripts/demo_v2.py` | VERIFIED headless (`f1-vendor-offer`, `f1-vendor-receipt`). |
 | F2 | fallback | INV-204: dated follow-up offer, Tab, saved status. | "This reply names a payment date. Marble offers a follow-up and saves it when I accept." | Same | VERIFIED headless (`f2-follow-up-offer`, `f2-follow-up-receipt`). |
@@ -75,7 +79,7 @@ not the recording. Regenerate with `MARBLE_SHOTS=docs/demo uv run pytest -q test
       `--trust` (P-104 offers)** or **`--trust` (P-104 asks)**, and narrate to match.
 - [ ] 04 to 06: run `scripts/trust_pack.py` with a new trust file, then use that file in the take (never
       `data/learned/trust.json`). For two takes of the Do segment, run the pack twice with two new files.
-- [ ] 08: rehearse the human switch-away once in headed Chrome (the test uses a second tab raised by the harness).
+- [ ] 08: record the card with the idle walk-off (set a short walked_off_ms or wait it out); only a human alt-tab rehearsal can promote the switch-away trigger from PENDING.
 - [ ] Synthetic data only. Never open `evals/holdout/`.
 - [ ] Keep F1 to F3 (`uv run python scripts/demo_v2.py`) as a safety clip set.
 
