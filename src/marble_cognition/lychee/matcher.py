@@ -466,11 +466,18 @@ def _infer_labels(model: LearnedModel, text: str) -> tuple[Fill | None, Ask | No
         if base and ", ".join(base) not in options:
             options.append(", ".join(base))
         n = len(sets)
-        why = "Only one past run had this wording." if n == 1 else f"Your {n} past runs with this wording disagree."
-        if len(options) == 1:
-            question = f"Add label{'s' if ',' in options[0] else ''} '{options[0]}'? {why}"
+        extras = {s for s in sets if s}  # the label sets some runs added on top of the settled ones
+        if len(extras) == 1:
+            extra = ", ".join(next(iter(extras)))
+            had = sum(1 for s in sets if s)
+            why = "Only one past run had this wording." if n == 1 else f"{had} of your {n} past runs with this wording had {'it' if ',' not in extra else 'them'}."
+            question = f"Add label{'s' if ',' in extra else ''} '{extra}'? {why}"
+            full = ", ".join(base + list(next(iter(extras))))
+            if full in options:  # the proposed option first, the alternatives after it
+                options.remove(full)
+                options.insert(0, full)
         else:
-            question = f"Which labels? {' / '.join(options)}? {why}"
+            question = f"Which labels? Your {n} past runs with this wording disagree."
         options.append(NO_LABELS)
         return None, Ask("labels", options, question, dict(sorted(counts.items())))
     if not base:

@@ -63,7 +63,14 @@ def test_2_disagreeing_labels_ask():
     runs[0] = mk("a", SINCE + " on Chrome", "Checkout", "P1", ["chrome", "regression"])
     runs[1] = mk("b", "Checkout broken on Chrome since yesterday", "Checkout", "P1", ["chrome"])
     ask = ask_of(match({"text": "Checkout broken on Chrome since the 2.5 release"}, runs), "labels")
-    assert ask.options == ["chrome", "chrome, regression", "(none)"]
+    # the proposed option (the labels some past runs added) comes first; the question says how many runs had it
+    assert ask.options == ["chrome, regression", "chrome", "(none)"]
+    assert ask.question == "Add label 'regression'? 1 of your 2 past runs with this wording had it."
+    # runs that disagree about what to add (not one extra set) give a plain question; the options carry the sets
+    runs[1] = mk("b", "Checkout broken on Chrome since yesterday", "Checkout", "P1", ["chrome", "urgent"])
+    ask = ask_of(match({"text": "Checkout broken on Chrome since the 2.5 release"}, runs), "labels")
+    assert ask.question == "Which labels? Your 2 past runs with this wording disagree."
+    assert set(ask.options) == {"chrome, regression", "chrome, urgent", "chrome", "(none)"}
 
 
 # 3 -------------------------------------------------------------------------------------------------------------------

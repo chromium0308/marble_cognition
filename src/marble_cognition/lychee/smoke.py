@@ -266,6 +266,45 @@ class Story:
         check(all(i["key"] != key for i in self.issues()), f"{key} is still listed after Undo")
         return f"{mid}: Tab -> {key} filed; card asked about the reply; Esc -> no reply, {key} stays, Undo button deleted it"
 
+    # -- d4) the caret is the person's: an offer never takes it, typing lands in the Reply box, the buttons still work -----------
+    def caret_safe(self) -> str:
+        rt, s = self.rt, self.slack
+        check(self.wait(lambda: rt.undo_info is None, 7), "the undo window never closed")
+        check(self.wait(lambda: not self.state()["status"], 8), "the last scene's status line never cleared")
+        bug = ("Checkout button does nothing on Edge since this morning. Steps: 1) add any item to the cart 2) click Checkout "
+               "3) nothing happens. Worked yesterday.")
+        reply = s.get_by_label("Reply", exact=True)
+        focused = lambda: s.evaluate("document.activeElement && document.activeElement.id")  # noqa: E731
+        mid = s.evaluate("t => window.__slack.post({author: 'Ines Duarte', text: t})", bug)
+        self.btn(s, f"Open thread {mid}").click()  # the desk puts the caret in Reply by itself
+        check(focused() == "reply-text", f"the desk did not focus Reply: {focused()!r}")
+        check(self.wait(lambda: rt.mode == "offer" and rt.focus == mid, 12), f"no offer for {mid} (last: {rt.reason})")
+        check(focused() == "reply-text", f"the offer took the caret out of Reply: focus is {focused()!r}")
+        st = self.state()
+        check("text box" in st["note"], f"the card does not say a text box has the keyboard: {st['note']!r}")
+        check("Review" in st["buttons"] and "Dismiss" in st["buttons"], f"offer has no buttons: {st['buttons']}")
+        self.shot("d4-offer-caret")
+        s.keyboard.type("thanks")  # S-1: the person types straight away
+        self.settle(0.4)
+        check(reply.input_value() == "thanks", f"typing after the offer painted went elsewhere: Reply is {reply.input_value()!r}")
+        check(rt.flow is None and focused() == "reply-text", "typing in Reply started a flow or moved the caret")
+        reply.fill("")
+        mid2 = s.evaluate("t => window.__slack.post({author: 'Ines Duarte', text: t})", bug.replace("Edge", "Opera"))
+        self.btn(s, f"Open thread {mid2}").click()
+        check(self.wait(lambda: rt.mode == "offer" and rt.focus == mid2, 15), f"no offer for {mid2} (last: {rt.reason})")
+        check(focused() == "reply-text", f"focus is {focused()!r}")
+        self.btn_card("Review").click()  # a click works with the caret in the box, and leaves it there
+        check(self.wait(lambda: rt.mode in ("ask", "preview"), 5), f"the Review button did not open the flow (mode {rt.mode})")
+        check(focused() == "reply-text", f"clicking the card moved the caret: {focused()!r}")
+        check(self.state()["note"] != "" and "Not now" in self.state()["buttons"], f"ask card: {self.state()['note']!r} {self.state()['buttons']}")
+        self.btn_card("Not now").click()
+        check(self.wait(lambda: rt.flow is None and rt.mode == "silent", 5), f"Not now did not cancel (mode {rt.mode})")
+        check(not any(i for i in self.issues() if "Opera" in i.get("summary", "")), "something was filed")
+        return f"{mid}: caret stayed in Reply while the offer painted; typed 'thanks' -> Reply has it; {mid2}: Review and Not now clicked with the caret in the box"
+
+    def btn_card(self, name: str):
+        return self.slack.locator("lychee-overlay").get_by_role("button", name=name, exact=True)
+
     # -- e) chatter -------------------------------------------------------------------------------------------------------
     def chatter(self) -> str:
         rt, s = self.rt, self.slack
@@ -291,8 +330,9 @@ class Story:
         s.keyboard.press("Tab")
         check(self.wait(lambda: rt.mode == "ask", 5), f"Tab did not open a question (mode {rt.mode})")
         st = self.state()
-        check(st["chip"].startswith("Which labels") or "label" in st["chip"].lower(), f"first question is {st['chip']!r}")
-        check(st["options"][-1] == "(no labels)" and "firefox, regression" in st["options"], f"labels options {st['options']}")
+        check(st["chip"] == "Add label 'regression'? 1 of your 2 past runs with this wording had it.", f"first question is {st['chip']!r}")
+        check(st["options"] == ["firefox, regression", "firefox", "(no labels)"], f"labels options {st['options']}")
+        check(st["sub"] == "", f"the labels question repeats its counts: {st['sub']!r}")
         self.shot("f-ask-labels")
         s.keyboard.press(str(st["options"].index("firefox, regression") + 1))
         check(self.wait(lambda: rt.mode == "ask" and "split 2–1" in self.state()["chip"], 5), f"no priority question (mode {rt.mode})")
@@ -355,6 +395,7 @@ def smoke(out: Path = OUT, status_file: Path | None = None) -> int:
 
                 story.step("d2) offer again -> accept again (P1) -> final state is filed", redo)
                 story.step("d3) Esc on the reply card skips the reply; the ticket stays; the Undo button deletes it", story.skip_reply)
+                story.step("d4) an offer never takes the caret: typing in Reply works, card buttons work with the caret in the box", story.caret_safe)
                 story.step("e) chatter message stays silent, '?' says why", story.chatter)
                 emit(not rt.errors, "no runtime errors", f"{rt.errors}" if rt.errors else "none")
             except Exception:

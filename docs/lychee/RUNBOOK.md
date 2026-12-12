@@ -32,7 +32,7 @@ Pick **one** of the two stories:
 | | Command | What the audience sees | Offer line at 1:40 |
 |---|---|---|---|
 | **A. Purely live** (recommended) | `uv run lychee --fresh` | Lychee knows nothing; it learns only from your one demonstration | `Matched to 1 past run · N steps · about 1 min by hand` |
-| **B. With seeded history** | `uv run lychee` | 4 synthetic past runs are loaded; your demonstration is the 5th | `Matched to 5 past runs · N steps · about 1 min by hand`, the labels question becomes `Which labels? …` with a `firefox, regression` option, and the priority question becomes `P1 or P2? Your 3 past checkout bugs split 2–1.` |
+| **B. With seeded history** | `uv run lychee` | 4 synthetic past runs are loaded; your demonstration is the 5th | `Matched to 5 past runs · N steps · about 1 min by hand`, the labels question becomes `Add label 'regression'? 1 of your 2 past runs with this wording had it.` with a `firefox, regression` option, and the priority question becomes `P1 or P2? Your 3 past checkout bugs split 2–1.` |
 
 (`N` is the number of recorded steps; the headless run showed 12. "about 1 min" is rounded from how long your own run took,
 with a minimum of 1 min.)
@@ -175,14 +175,18 @@ Screenshots: [`03-offer-matched.png`](screens/03-offer-matched.png) (A), [`12-of
 
 > "It waited for the pause, and it tells me where this comes from: the run I just did."
 
+Every card has buttons (**Review**, the answer options, **File it**, **Send the reply**, **Skip the reply**, **Undo**, **Not now**).
+If your cursor is in a text box (Slack puts it in Reply when a thread opens) the keys type there; Lychee never moves your cursor
+and says so on the card (`click outside it, then press the key, or use the buttons`), so a click on a button always works.
+
 **1:50 to 2:05, Ask (two questions).** Press **Tab**. Lychee asks about labels first:
 
-> **`Add label 'regression'? Only one past run had this wording.`** / `Past runs: regression ×1` / `1 regression   2 (no labels)`
+> **`Add label 'regression'? Only one past run had this wording.`** / `1 regression   2 (no labels)` / a `Not now` button
 > `Press 1–2 to answer · Esc to cancel`
 
-Screenshot: [`04-ask-labels.png`](screens/04-ask-labels.png). Press **1**. (Story B: `Which labels? firefox / firefox, regression? Your 2 past runs
-with this wording disagree.`, options `firefox`, `firefox, regression`, `(no labels)`, [`13-ask-labels-seeded.png`](screens/13-ask-labels-seeded.png);
-press **2**.) Then priority:
+Screenshot: [`04-ask-labels.png`](screens/04-ask-labels.png). Press **1**. (Story B: `Add label 'regression'? 1 of your 2 past runs with this wording had it.`,
+options `firefox, regression`, `firefox`, `(no labels)`, [`13-ask-labels-seeded.png`](screens/13-ask-labels-seeded.png);
+press **1**.) Then priority:
 
 > **`P1 or P2? You have one past checkout bug on record (P2).`** / `Past runs: P2 ×1` / `1 P1   2 P2`
 > (Story B: **`P1 or P2? Your 3 past checkout bugs split 2–1.`** / `Past runs: P2 ×2 · P1 ×1`)
@@ -214,7 +218,7 @@ Screenshots: [`07-reply-confirm.png`](screens/07-reply-confirm.png), [`09-jira-n
 
 > "The ticket is real now. Posting in the thread is its own decision."
 
-(Pressing **Esc** here sends no reply and keeps the ticket; the card says `Filed SHOP-103 · reply skipped` with the Undo
+(Pressing **Esc** here sends no reply and keeps the ticket; the card says `Filed SHOP-103 · reply skipped` (no `Done in` line) with the Undo
 button: [`10-reply-skipped.png`](screens/10-reply-skipped.png). Show it only if you have 10 s to spare.)
 
 **2:25 to 2:45, Finish, step 2: the reply and the undo.** Press **Tab** again. Lychee posts the reply in the M-4 thread, checks both
@@ -340,7 +344,10 @@ the real desktop surface.
 
 Fixed since the first draft and removed from this list: "Copy link" now uses the real clipboard; the preview shows the reply row
 without scrolling; `?` has a field-safe alternative (Ctrl+/); the "Learned" line clears after about 4 s; the Slack reply is a
-separate confirmation; the Undo button is clickable.
+separate confirmation; the Undo button is clickable; a skipped reply no longer
+shows `Done in N s`; the seeded labels question reads `Add label 'regression'? 1 of your 2 past runs with this wording had it.`;
+the preview card is placed so it does not cover the message being filed (beside or over the thread pane, or just above/below the
+message); every step has a clickable button and the card never moves your cursor.
 
 1. **Headline numbers are small in the live story**: after one demonstration the offer reads `Matched to 1 past run`, the labels
    question `Only one past run had this wording` and the priority question `You have one past checkout bug on record (P2)`;
@@ -348,13 +355,7 @@ separate confirmation; the Undo button is clickable.
    bar cannot start Lychee with `--fresh`, so the purely live story must be launched from the terminal.
 2. **`Done in 0.3 s`** appears in headless runs (no slow-down); the headed run adds 250 ms per action, so expect a few seconds.
    It runs from your accept to the verified write and includes both Tabs' work.
-3. **A skipped reply still shows `Done in N s`** beside `Filed SHOP-103 · reply skipped` (see `10-reply-skipped.png`), which reads oddly.
-4. **The seeded labels question reads awkwardly**: `Which labels? firefox / firefox, regression? Your 2 past runs with this wording
-   disagree.` with `Past runs: none ×1 · regression ×1` while the options are `firefox`, `firefox, regression`, `(no labels)`
-   (see `13-ask-labels-seeded.png`). Press the number of `firefox, regression` and move on; do not read it aloud.
-5. **The preview card covers the message being filed** in the Slack window (see `06-preview.png`). It is fully inside the window
-   and needs no scrolling, but do not rely on reading the message while it is up.
-6. **The menu bar's external-runtime detection needs a fresh status file and the `lychee` script name**; when it misses, only
+3. **The menu bar's external-runtime detection needs a fresh status file and the `lychee` script name**; when it misses, only
    Ctrl+C in the terminal stops the runtime (section 0). Not verified headless.
-7. **Clipboard paste was verified headless with Cmd+V only** (macOS Chromium); Ctrl+V does not paste there, and Windows/Linux
+4. **Clipboard paste was verified headless with Cmd+V only** (macOS Chromium); Ctrl+V does not paste there, and Windows/Linux
    were not tested.
