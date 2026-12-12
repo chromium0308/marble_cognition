@@ -17,7 +17,7 @@ from typing import Any, Awaitable, Callable
 from urllib.parse import urlsplit
 
 from ..trust import TrustLedger
-from . import act, view
+from . import act, population, view
 from .contracts import LearnedRoutine, PageEvent, Step, Suggestion
 
 USER = "me"
@@ -43,6 +43,11 @@ def _label(steps: list[Step]) -> str:
     """A choice in a few words: what gets picked or typed."""
     last = steps[-1]
     return str(last.value or (last.target.name if last.target else "") or last.url or last.kind)[:40]
+
+
+def _popular(s: Suggestion | None) -> bool:
+    """A suggestion from the population prior, not from the person's own work."""
+    return s is not None and s.routine.rule_id.startswith(population.PREFIX)
 
 
 class _TookOver(Exception):
@@ -82,6 +87,8 @@ class Marble:
     can_replay_with_undo: Callable[..., Awaitable[bool]] = act.can_replay_with_undo
     on_pause: Callable[[bool], None] = lambda _on: None  # capture stops too
     log: Callable[[str], None] = print
+    prior: dict | None = None  # Option+L's popular-answer table; None = the packaged one (personal/population.py)
+    read_page: Callable[[Any], Awaitable[dict]] = population.read_page
 
     routines: list[LearnedRoutine] = field(default_factory=list)
     paused: bool = False
@@ -109,6 +116,8 @@ class Marble:
         self._rendered = ""
         self._branches: list[Any] = []  # places where the person picks different things: ask which
         self._running = False  # Marble is acting (or working out a forced run): Option+L does nothing
+        if self.prior is None:
+            self.prior = population.load()
 
     # --- from capture and the page -----------------------------------------------------------------------------------
     def muted(self, tab_id: str, ts: float | None = None) -> bool:
@@ -255,6 +264,11 @@ class Marble:
             return
         s, options = found
         now = self.clock()
+        if _popular(s):  # not the person's own: always an Offer, whatever it is; nothing runs until they say so
+            state = {**view.suggestion_window("offer", s, self.ledger.standing(USER, s.routine.rule_id)),
+                     "why": population.why(s, self.prior), "tag": "Popular answer · Offer"}
+            self._shown = _Shown("offer", s, page, now, state)
+            return
         if options:  # the person picks different things here: they choose, Marble doesn't guess
             self._shown = _Shown("choose", s, page, now, view.choose_window(s.question, options),
                                  options=[o for _label, o in options])
@@ -290,12 +304,26 @@ class Marble:
                 if s is not None:
                     self.ledger.configure(USER, s.routine.rule_id, never_auto=True if s.routine.risky else None,
                                           demos=s.routine.support, say=s.routine.title)
-            if s is None or s.routine.rule_id in self._forgotten or not self._on_origin(page.url, s):
+            if s is None:  # nothing of the person's own fits: the popular answer for this kind of page, if any
+                return await self._popular_suggestion(page, live)
+            if s.routine.rule_id in self._forgotten or not self._on_origin(page.url, s):
                 return None
             return s, []
         except Exception as e:
             self.log(f"[force] {type(e).__name__}: {e}")
             return None
+
+    async def _popular_suggestion(self, page: Any, live):
+        """-> (one-click Offer from the population prior, []) or None. Off unless the prior is non-empty and the
+        setting allows it; risky steps and steps the page doesn't have are never offered (population.lookup)."""
+        if not population.enabled(self.prior, self.home):
+            return None
+        s = population.suggestion(self.prior, live, page.url, await self.read_page(page))
+        if s is None or s.routine.rule_id in self._forgotten or not self._on_origin(page.url, s):
+            return None
+        if any(st.kind != "click" or st.value is not None for st in s.steps) or self.learner.is_risky(s.steps):
+            return None  # belt and braces: population data only ever clicks, and never anything risky
+        return s, []
 
     def _branch(self, live, found: Suggestion | None, now: float):
         """A spot where the person picks different things, matching the live episode at least as closely as the
@@ -430,7 +458,7 @@ class Marble:
                                  view.stopped("I couldn't undo all of it, please check the page", 0, len(d.undos)))
         finally:
             self._muted[tab] = (started, self.clock() + MUTE_GRACE_S)
-        if d.suggestion.routine.rule_id.startswith("amb_"):
+        if d.suggestion.routine.rule_id.startswith("amb_") or _popular(d.suggestion):
             return
         self.ledger.record(USER, d.suggestion.routine.rule_id, "undo", d.suggestion.episode_id)
 
@@ -457,13 +485,13 @@ class Marble:
             self._shown = None
             if self._done:
                 await self._finish()
-            await self._run(shown.suggestion, shown.page)
+            await self._run(shown.suggestion, shown.page, earns=not _popular(shown.suggestion))
         elif kind == "dismiss" and shown:
             self._shown = None
             if shown.suggestion is None:
                 return
             self._handled.add((shown.suggestion.routine.rule_id, shown.suggestion.episode_id))
-            if shown.kind in ("ask", "offer"):
+            if shown.kind in ("ask", "offer") and not _popular(shown.suggestion):
                 self.ledger.record(USER, shown.suggestion.routine.rule_id, "dismiss", shown.suggestion.episode_id)
         elif kind == "undo":
             await self._undo()
@@ -533,7 +561,7 @@ class Marble:
             routine, state = (sug.routine if sug else None), self._shown.state
         else:
             state = view.presence(self.paused)
-        if routine is not None and routine.rule_id.startswith("amb_"):
+        if routine is not None and (routine.rule_id.startswith("amb_") or routine.rule_id.startswith(population.PREFIX)):
             routine = None
         standing = self.ledger.standing(USER, routine.rule_id) if routine else None
         return {**state, "personal": True, "paused": self.paused, "explain": view.explain(routine, standing)}
