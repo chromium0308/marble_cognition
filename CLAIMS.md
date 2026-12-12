@@ -6,3 +6,4 @@
 2026-12-11 19:35 UTC | claude subagent decider | #4 decider | claude/decider | DONE PR #15
 2026-12-11 19:35 UTC | claude subagent browser | #5 browser runtime + overlay | claude/browser | DONE PR #16
 2026-12-12 09:35 UTC | builder (claude) for chromium | #37 land the learning brief: docs + models.py contract changes | orchestrator/land-learning-brief | CLAIMED
+2026-12-12 09:43 UTC | builder (claude) for chromium | #56 E2 profiles lite (simple-first L8): store, seeded alex/sam, personal-rule layering, per-person timing, picker + panel | claude/e2-profiles-lite | CLAIMED
