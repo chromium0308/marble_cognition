@@ -1,4 +1,5 @@
-// Tells Marble the person is busy (never what they typed), and hands it Ctrl+Z while it has something to undo.
+// Tells Marble the person is busy (never what they typed), hands it Ctrl+Z while it has something to undo, and
+// Option+L ("do it now").
 (() => {
   if (window.__marbleActivity) return;
   window.__marbleActivity = true;
@@ -17,6 +18,13 @@
       e.stopImmediatePropagation();
       window.__marbleUndoArmed = false;
       send("undo");
+      return;
+    }
+    // Option+L (Alt+L): "do it now". macOS Option changes e.key, so go by the physical key. Not typed, not a user action.
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyL") {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) send("force");
       return;
     }
     report("key");
