@@ -134,6 +134,22 @@ def test_no_typed_values_or_secrets_are_stored(tmp_path):
     assert entry["text"] == "github.test: Labels → Filter"
 
 
+def test_short_typed_values_are_filtered_too(tmp_path):
+    """Regression (#96 backtest): values under 3 characters skipped the filter."""
+    h = Harness(tmp_path, routines=[])
+    ep = episode("ep-a", h.clock.t - 600, names=("Labels",))
+    for i, (name, value) in enumerate([("Qty", "42"), ("42", None), ("Pay 42 now", None), ("Seat", "B"),
+                                       ("B", None), ("Book", None)]):
+        ep.events.append(PageEvent(ts=ep.ended + 1 + i, tab_id="t9", url=f"{ORIGIN}/x", origin=ORIGIN,
+                                   kind="input" if value else "click", target=Target(role="button", name=name),
+                                   value_class="text" if value else None, value=value))
+    h.store.all = [ep]
+    relearn(h)
+    assert h.marble._main[0]["text"] == "github.test: Labels → Qty → Seat → Book"  # "Labels" kept: "b" is no word
+    raw = (tmp_path / "main.json").read_text(encoding="utf-8")
+    assert "42" not in raw and "→ B " not in raw
+
+
 def test_the_cap_holds(tmp_path):
     h = Harness(tmp_path, routines=[])
     h.store.all = [episode(f"ep-{i:03d}", h.clock.t - 10_000 + 100 * i, tab=f"t{i}") for i in range(70)]

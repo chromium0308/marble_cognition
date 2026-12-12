@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -980,17 +981,25 @@ def _your_summary(ep: Episode) -> str:
     Built from the episode's own target names only: never from a routine title, which can quote typed values.
     Secret fields, chat messages that arrived, and any name that contains a typed value are left out."""
     site = view._site(ep.origin)
-    typed = [v.casefold() for v in (e.value for e in ep.events) if v and len(v.strip()) >= 3]
+    typed = [" ".join(v.split()).casefold() for v in (e.value for e in ep.events) if v and v.strip()]
     names: list[str] = []
     for e in ep.events:
         if e.kind in ("navigate", "message") or e.value_class == "secret" or looks_secret(e.target):
             continue
         name = " ".join(((e.target.name if e.target else "") or (e.key if e.kind == "key" else "") or "").split())
         low = name.casefold()
-        if not name or any(v in low or low in v for v in typed) or name in names:
+        if not name or any(_contains_value(low, v) for v in typed) or name in names:
             continue
         names.append(view._short(name, 40))
     if not names:
         return ""
     more = " …" if len(names) > MAIN_STEPS else ""
     return f"{site}: {' → '.join(names[:MAIN_STEPS])}{more}"
+
+
+def _contains_value(name: str, value: str) -> bool:
+    """Does a (casefolded) step name show a typed value? Values of 3+ characters: any overlap. Shorter ones ("42",
+    "x") would match almost any name as a substring, so they count when they are a whole word of the name."""
+    if len(value) >= 3:
+        return value in name or name in value
+    return name == value or value in re.findall(r"\w+", name)
