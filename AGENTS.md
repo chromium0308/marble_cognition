@@ -21,12 +21,15 @@ Project rules below override it only where stated.
 - Don't poll; wait with background commands. Keep a next check-in scheduled and `STATE.md` current.
 
 ## How work gets merged (`docs/LEARN_THE_RULE.md` §9b)
-- **Builders** (Claude and Codex, one per lane): issue → claim → own branch (`claude/<lane>` / `codex/<lane>`) →
+- **Roles from 2026-12-12 20:30 UTC (owner's decision):** Daksh (Daksh24v, with Daksh's Claude orchestrator) is the
+  **main agent**. Chromium's Claude session no longer merges: it runs Claude builders and Claude backtesters for Daksh.
+  Codex is retired; its backtester and builder roles are taken by Claude agents.
+- **Builders** (Claude, one per lane): issue → claim → own branch (`claude/<lane>`) →
   self-check → non-draft PR with the 9b template (`Closes #n`). Opening the PR asks "is this done?". Never merge,
   review or run the official backtest on their own PR.
-- **Backtester** (Codex): runs every gate in `gates.tsv` plus the full test suite on the PR merged onto current `main`,
+- **Backtester** (a Claude agent that did not build the PR; was Codex): runs every gate in `gates.tsv` plus the full test suite on the PR merged onto current `main`,
   posts the 9b backtest report as a PR comment. Facts only; never edits the PR.
-- **Main agent** ("chromium", the orchestrator Claude session): reads the issue, the diff and the backtest report, then
+- **Main agent** (Daksh / Daksh's Claude orchestrator; was "chromium" until 20:30 UTC): reads the issue, the diff and the backtest report, then
   merges, requests changes or closes. Never merges without a report on the latest commit; builds nothing itself.
 - **Owner** (chromium0308): final say, can veto any merge; decides spend, submission and access.
 
@@ -40,7 +43,8 @@ Project rules below override it only where stated.
 ## Project
 - **Who does what:** `docs/TEAM.md`. Design: `docs/DESIGN.md`. Learning brief (newest, wins on conflict):
   [`docs/LEARN_THE_RULE.md`](docs/LEARN_THE_RULE.md). Codex brief: `docs/CODEX_BRIEF.md`.
-- **Claude builders must not read `evals/holdout/`.** It's Codex's generalisation test.
+- **Builders must not read `evals/holdout/`.** It's the generalisation test; backtesters run the gates on it but never
+  open, print or copy its files.
 - **Goal:** a computer-use agent that lives on the desktop or in the browser, anticipates the next step of a knowledge-work
   task, and **knows when to help and when to stay quiet**. Judged, not auto-scored. See `PROBLEM.md`.
 - **Deadline:** 23:59 Europe/Berlin, Sat 12 Dec 2026 (**22:59 UTC**); submit by 23:00. Judging criteria: still
