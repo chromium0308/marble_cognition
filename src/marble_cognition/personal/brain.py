@@ -35,7 +35,6 @@ MUTE_GRACE_S = 1.5  # late reports of Marble's own clicks and navigations
 NAME_PER_RELEARN = 8  # LLM ladder: at most this many new routines or branches named per relearn (one call each)
 MAIN_VERSION = 2  # main.json's format: {"version": 2, "main": [{who, id, text, tokens, at}]}; text is value-free
 MAIN_MAX = 50  # "main" keeps the last 50 entries: what the person did and the pull requests they merged
-MAIN_STEPS = 4  # step names in one "you" entry of main
 _ARM = "window.__marbleUndoArmed = {}"
 
 
@@ -888,7 +887,7 @@ class Marble:
         self._main_add([{"who": "pr", "id": ident, "text": text, "tokens": tokens, "at": at}])
 
     def _yours_to_main(self, episodes: list[Episode]) -> None:
-        """The person's own completed episodes join main: site and routine or step names, and when. Never a value."""
+        """The person's own completed episodes join main as site + step counts and when: no page text, no values."""
         gap, now = float(getattr(self.store, "idle_gap_s", EPISODE_GAP_S)), self.clock()
         latest: dict[str, Episode] = {}
         for ep in episodes:
