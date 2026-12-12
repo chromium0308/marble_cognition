@@ -6,6 +6,48 @@ Marble is the challenge company; **Lychee** is our product. The code still uses 
 
 ## How it works: Notice → Leash → light GPT → pull request → merge
 
+```mermaid
+flowchart LR
+    U(["You work in Chrome<br/>or pause"]) --> N
+    subgraph L1 ["1 · NOTICE: Lychee, local"]
+        N["Lychee notices work it can<br/>simplify, autocomplete,<br/>or do while you're idle"]
+        N --> K{"Already learned?"}
+    end
+    K -- "yes: 0 tokens" --> PR
+    K -- "no: needs language" --> S
+    subgraph L2 ["2 · OPTIMISE: Leash, required"]
+        S["Sanitise + redact<br/>check cache"] --> R["Leash auto routing<br/>picks the model per task"]
+    end
+    R --> G
+    subgraph L3 ["3 · COMPLETE: light GPT model"]
+        G["Writes the autocompletion<br/>(hackathon OpenAI key, via Leash)"]
+    end
+    G --> PR
+    subgraph L4 ["4 · REVIEW: you, like GitHub"]
+        PR["Lychee opens a PULL REQUEST<br/>diff: field before → after<br/>tokens + model shown"]
+        PR --> D{"Merge?"}
+    end
+    D -- "Merge (Tab)" --> M[("MAIN<br/>everything you did or approved")]
+    D -- "Close (Esc)" --> X["Dropped; Lychee learns"]
+    M -- "Revert (Ctrl+Z)" --> X
+    M -. "learns from main" .-> N
+```
+
+On your end it works like git: **main** is your flow of work, and every autocompletion arrives as a **pull request**.
+
+```mermaid
+gitGraph
+    commit id: "you: file issue"
+    commit id: "you: file issue again"
+    branch lychee-pr
+    checkout lychee-pr
+    commit id: "Lychee: autocomplete issue"
+    checkout main
+    merge lychee-pr id: "you: Merge"
+    commit id: "you: keep working"
+```
+
+
 | Step | Who | What happens |
 |---|---|---|
 | **1. Notice** | **Lychee** (local, on your machine) | It watches your work in its own Chrome window and learns the routines you repeat (from 2 runs). It notices when what you're doing can be simplified, autocompleted, or done while you've paused, and decides *whether* and *when* to step in. Work it has already learned costs **0 tokens**. |
