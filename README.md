@@ -4,9 +4,13 @@ CSEE x OpenAI hackathon, **Marble's computer-use track** (Munich): a computer-us
 
 - **The problem:** [`PROBLEM.md`](PROBLEM.md)
 - **Agent / team instructions:** [`AGENTS.md`](AGENTS.md)
+- **Build brief (learn the rule, earn trust, learn the person):** [`docs/LEARN_THE_RULE.md`](docs/LEARN_THE_RULE.md)
 - **Working standard:** [`framework/`](framework/README.md) (12 principles, playbooks, standards)
 - **Coordination:** [`PREFLIGHT.md`](PREFLIGHT.md) · [`STATE.md`](STATE.md) · [`CLAIMS.md`](CLAIMS.md) · [`LEDGER.md`](LEDGER.md) · [`QUEUE.md`](QUEUE.md) · [`gates.tsv`](gates.tsv)
 - **Organisers' rules (quoted):** [`docs/RULES.md`](docs/RULES.md)
+
+## Using Leash
+Every OpenAI client is built by [`src/marble_cognition/llm.py`](src/marble_cognition/llm.py). To route calls through a running Leash Local gateway (OpenAI-compatible, `http://127.0.0.1:4141/v1`), export `OPENAI_BASE_URL=http://127.0.0.1:4141/app/marble/v1` (the `/app/marble` part names this app) and, if you want Leash to pick a small or large model per request, `MARBLE_LLM_MODEL=auto`, which overrides `OPENAI_MODEL` and `OPENAI_LEARNER_MODEL`. Both are optional: unset, calls go to OpenAI directly with the usual models. Structured outputs and Responses API calls pass through unchanged; `OPENAI_API_KEY` is still required. `.env` is not loaded automatically, so export the variables in your shell (or use `uv run --env-file .env`).
 
 ## Setup
 ```sh

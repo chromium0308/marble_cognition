@@ -1,0 +1,23 @@
+[
+  {
+    "case_id": "INV-322",
+    "name": "Birch Studio",
+    "reply": "We will pay by the end of next week.",
+    "today": "2026-12-07",
+    "kind": "draft_reminder"
+  },
+  {
+    "case_id": "INV-323",
+    "name": "Cedar Works",
+    "reply": "We expect to settle this next week.",
+    "today": "2026-12-07",
+    "kind": "draft_reminder"
+  },
+  {
+    "case_id": "INV-324",
+    "name": "Alder Studio",
+    "reply": "We are looking into this and expect to pay soon.",
+    "today": "2026-12-07",
+    "kind": "draft_reminder"
+  }
+]

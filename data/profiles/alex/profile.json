@@ -1,0 +1,19 @@
+{
+  "user_id": "alex",
+  "name": "Alex",
+  "rules": [
+    {
+      "id": "vague_week_monday",
+      "kind": "learned",
+      "say": "A vague week ('next week', 'end of next week') gets a follow-up on the Monday after",
+      "source": "INV-311",
+      "feature": "vague_week",
+      "action_kind": "schedule_follow_up",
+      "date_rule": "monday_after_week",
+      "sources": [
+        "INV-311",
+        "INV-312"
+      ]
+    }
+  ]
+}

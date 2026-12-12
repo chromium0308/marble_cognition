@@ -45,7 +45,7 @@ def execute(page, desk: Desk, action: Action, case_id: str) -> Result:
         with marked(page):
             if desk == "invoice":
                 return _invoice(page, action)
-            return _purchase(page, action, case_id)
+            return _route(page, action, case_id)
     except Exception as e:  # Playwright timeouts etc.: report, never crash the runtime
         return Result(False, f"could not {action.label}: {type(e).__name__}: {str(e).splitlines()[0]}")
 
@@ -80,15 +80,15 @@ def _invoice(page, action: Action) -> Result:
     return Result(True, got.removeprefix("Status: "))
 
 
-def _purchase(page, action: Action, case_id: str) -> Result:
+def _route(page, action: Action, case_id: str) -> Result:
     if action.kind != "route":
-        return Result(False, f"the purchase desk can't {action.kind}")
+        return Result(False, f"a routing desk can't {action.kind}")
     queue = action.params["queue"]
     button = page.locator("#routes").get_by_role("button", name=queue, exact=True)
     if button.count() != 1:
         return Result(False, f"no '{queue}' button on screen")
     if button.is_disabled():
-        return Result(False, f"'{queue}' is disabled: check the budget and vendors first")
+        return Result(False, f"'{queue}' is disabled: run the desk's checks first")
     button.click()
     expected = f"{case_id} → {queue}"
     got = _wait_text(page.locator("#receipt"), expected)
@@ -97,18 +97,45 @@ def _purchase(page, action: Action, case_id: str) -> Result:
     return Result(True, f"receipt {got}")
 
 
+def fill(page, desk: Desk, action: Action, case_id: str) -> Result:
+    """"Check out" a plan: type the planned value into the desk's own field and stop. No Save / Route click, so the
+    desk records nothing; the person reviews what is there and saves it themselves."""
+    facts = extract_facts(page, desk)
+    if facts is None or facts.case_id != case_id:
+        return Result(False, f"{case_id} is no longer on screen; nothing was changed")
+    if desk != "invoice" or action.kind not in ("draft_reminder", "schedule_follow_up"):
+        return Result(True, f"nothing to fill in: '{action.label}' is the final step, left for you")
+    box, details, key = (("#body", "draft", "body") if action.kind == "draft_reminder" else ("#date", "follow", "date"))
+    try:
+        with marked(page):
+            _open(page, details)
+            page.locator(box).fill(action.params[key])
+            got = page.locator(box).input_value()
+    except Exception as e:
+        return Result(False, f"could not fill in {action.label}: {type(e).__name__}: {str(e).splitlines()[0]}")
+    if got != action.params[key]:
+        return Result(False, f"expected '{action.params[key]}' in the field, saw '{got}'")
+    return Result(True, "filled in, not saved: review it and save it yourself")
+
+
 # --- undo ------------------------------------------------------------------------------------------------------------
 PURCHASE_NO_UNDO = "Routing can't be undone here: ask Purchasing"
+NO_UNDO = {"purchase": PURCHASE_NO_UNDO, "expense": "Routing can't be undone here: ask your finance team"}
 WRITES = {"draft_reminder", "schedule_follow_up", "route"}
 
 
 def snapshot(page, desk: Desk) -> dict[str, str]:
-    """What an undo would restore: invoice status + the draft/date fields; purchase receipt."""
-    if desk == "purchase":
+    """What an undo would restore: invoice status + the draft/date fields; a routing desk's receipt."""
+    if desk != "invoice":
         return {"receipt": " ".join((page.locator("#receipt").text_content() or "").split())}
-    return page.evaluate("""() => ({
-        status: (document.getElementById('status').textContent || '').replace(/\\s+/g, ' ').trim().replace(/^Status: /, ''),
-        body: document.getElementById('body').value, date: document.getElementById('date').value})""")
+    return page.evaluate("""() => {
+        const $ = id => document.getElementById(id), t = id => $(id) ? $(id).textContent : '';
+        return {
+        status: (t('status') || '').replace(/\\s+/g, ' ').trim().replace(/^Status: /, ''),
+        body: $('body').value, date: $('date').value,
+        // the reversible practice desk (browser/practice/): it has its own "Undo last save" control
+        reversible: !!$('reopen'), receipt: t('receipt'), notice: t('notice'),
+        draft_open: $('draft').open, follow_open: $('follow').open}}""")
 
 
 KEEPS_SAVED = "the desk keeps saved results; edit it there to change it"
@@ -123,6 +150,8 @@ def restorable(desk: Desk, action: Action, prior: Any) -> bool:
     status = prior.get("status")
     if not isinstance(status, str):
         return False
+    if prior.get("reversible") is True:  # the desk keeps the record before each save and can give it back, even "Open"
+        return all(isinstance(prior.get(k), str) for k in ("body", "date", "receipt", "notice"))
     if status == "Reminder drafted":
         return isinstance(prior.get("body"), str) and bool(prior["body"].strip())
     if status.startswith("Follow-up on "):
@@ -134,11 +163,13 @@ def undo(page, desk: Desk, action: Action, case_id: str, prior: dict[str, str]) 
     """Put the case back the way it was before `action` by re-saving its prior saved result with the desk's own
     controls. Refuses (changing nothing) unless ``restorable``."""
     if not restorable(desk, action, prior):
-        return Result(False, PURCHASE_NO_UNDO if desk == "purchase" else f"can't undo {action.label}: {KEEPS_SAVED}")
+        return Result(False, NO_UNDO.get(desk) or f"can't undo {action.label}: {KEEPS_SAVED}")
     facts = extract_facts(page, desk)
     if facts is None or facts.case_id != case_id:
         return Result(False, f"{case_id} is no longer on screen; nothing was changed")
     status = prior["status"]
+    if prior.get("reversible") is True:
+        return _undo_reversible(page, action, prior)
     try:
         with marked(page):
             if status == "Reminder drafted":
@@ -155,3 +186,25 @@ def undo(page, desk: Desk, action: Action, case_id: str, prior: dict[str, str]) 
     if got != f"Status: {status}":
         return Result(False, f"expected 'Status: {status}' on screen, saw '{got}'")
     return Result(True, f"restored '{status}'")
+
+
+def _undo_reversible(page, action: Action, prior: dict) -> Result:
+    """Undo on the reversible practice desk: press the desk's own "Undo last save", put the form back the way it was
+    (fields, which sections were open), and refuse to say "restored" unless the whole before-state is on screen again."""
+    want = f"Status: {prior['status']}"
+    try:
+        with marked(page):
+            page.locator("#reopen").click()
+            page.evaluate("""p => {
+                const $ = id => document.getElementById(id);
+                $('body').value = p.body; $('date').value = p.date;
+                $('draft').open = p.draft_open; $('follow').open = p.follow_open;}""", prior)
+            got = _wait_text(page.locator("#status"), want)
+    except Exception as e:
+        return Result(False, f"could not undo {action.label}: {type(e).__name__}: {str(e).splitlines()[0]}")
+    now = snapshot(page, "invoice")
+    keys = ("status", "body", "date", "receipt", "notice", "draft_open", "follow_open")
+    wrong = [k for k in keys if now.get(k) != prior.get(k)]
+    if got != want or wrong:
+        return Result(False, f"expected the case back as it was, but {', '.join(wrong) or 'status'} differs on screen")
+    return Result(True, f"restored '{prior['status']}'")

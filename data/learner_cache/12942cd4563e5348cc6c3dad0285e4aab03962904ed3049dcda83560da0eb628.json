@@ -1,0 +1,133 @@
+{
+  "format": 1,
+  "prompt_hash": "12942cd4563e5348cc6c3dad0285e4aab03962904ed3049dcda83560da0eb628",
+  "origin": "recorded-openai",
+  "model": "gpt-4.1-mini",
+  "note": "D3 live_learn: expense E-301..E-306 (with why); synthetic demonstrations only",
+  "candidates": [
+    {
+      "workflow_id": "expense-claims",
+      "version": 1,
+      "rules": [
+        {
+          "id": "return_to_employee_if_receipt_missing_or_mismatched",
+          "when": [
+            {
+              "feature": "receipt_matches",
+              "op": "is_false",
+              "value": null
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Return to employee"
+            },
+            "label": null
+          },
+          "say": "The receipt does not match the claim or is missing, so return it to the employee.",
+          "source": [
+            "E-302",
+            "E-306"
+          ],
+          "pinned": false
+        },
+        {
+          "id": "manager_review_if_client_entertainment",
+          "when": [
+            {
+              "feature": "category",
+              "op": "eq",
+              "value": "client entertainment"
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Manager review"
+            },
+            "label": null
+          },
+          "say": "Client entertainment always goes to manager review, even when the receipt matches and it is within the limit.",
+          "source": [
+            "E-304"
+          ],
+          "pinned": false
+        },
+        {
+          "id": "manager_review_if_over_limit_and_receipt_matches",
+          "when": [
+            {
+              "feature": "over_limit",
+              "op": "is_true",
+              "value": null
+            },
+            {
+              "feature": "receipt_matches",
+              "op": "is_true",
+              "value": null
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Manager review"
+            },
+            "label": null
+          },
+          "say": "The receipt matches, but the amount is over the policy limit, so it goes to manager review.",
+          "source": [
+            "E-303"
+          ],
+          "pinned": false
+        },
+        {
+          "id": "approve_if_receipt_matches_and_within_limit_and_not_client_entertainment",
+          "when": [
+            {
+              "feature": "receipt_matches",
+              "op": "is_true",
+              "value": null
+            },
+            {
+              "feature": "over_limit",
+              "op": "is_false",
+              "value": null
+            },
+            {
+              "feature": "category",
+              "op": "ne",
+              "value": "client entertainment"
+            }
+          ],
+          "action": {
+            "kind": "route",
+            "params": {
+              "queue": "Approve"
+            },
+            "label": null
+          },
+          "say": "The receipt matches the claim, the amount is within the policy limit and it is not client entertainment, so approve it.",
+          "source": [
+            "E-301",
+            "E-305"
+          ],
+          "pinned": false
+        }
+      ],
+      "precedence": [
+        {
+          "winner": "return_to_employee_if_receipt_missing_or_mismatched",
+          "loser": "manager_review_if_over_limit_and_receipt_matches",
+          "why": "Return to employee if receipt is missing or mismatched, even if over limit."
+        },
+        {
+          "winner": "manager_review_if_client_entertainment",
+          "loser": "approve_if_receipt_matches_and_within_limit_and_not_client_entertainment",
+          "why": "Client entertainment always requires manager review, even if within limit and receipt matches."
+        }
+      ],
+      "default": "ask"
+    }
+  ]
+}
