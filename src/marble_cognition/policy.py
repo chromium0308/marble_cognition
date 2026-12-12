@@ -10,6 +10,8 @@ Implements the policy v1 table in docs/DESIGN.md. Rows are checked top to bottom
        >= HINT_CONFIDENCE and the person has been idle >= HINT_IDLE_MS (they seem stuck on an obvious step).
     5. AT_DECISION: SILENT until idle >= IDLE_BEFORE_OFFER_MS. Then OFFER if the proposal has an action and
        confidence >= effective threshold; ASK if it abstains or is below threshold. No proposal yet -> SILENT.
+    A "waiting" abstain (no question, rationale starting "Waiting:") -> SILENT in any phase (after rows 1-2): the
+    facts aren't revealed yet and the next obvious click shows them, so a question would be noise.
 
 Trust adaptation: the effective offer threshold is
     offer_confidence + TRUST_MAX_BUMP * dismissals_total / (dismissals_total + accepts_total + TRUST_PRIOR)
@@ -58,6 +60,12 @@ def _pct(x: float) -> str:
     return f"{round(x * 100)}%"
 
 
+def is_waiting(proposal: Proposal | None) -> bool:
+    """An abstain that means "the facts aren't on screen yet" (decider.waiting_proposal), not "I'm unsure"."""
+    return (proposal is not None and proposal.action is None and not proposal.question
+            and proposal.rationale.startswith("Waiting:"))
+
+
 def _silent(reason: str) -> Nudge:
     return Nudge(mode=Mode.SILENT, reason=reason, proposal=None)
 
@@ -104,6 +112,10 @@ class QuietPolicy:
                 f"Quiet: you dismissed {activity.dismissals_this_case} suggestions on this case, so I'll stay out of it"
             )
 
+        # 2b. Facts not revealed yet (any phase): the next obvious click shows them, so say why we wait, nothing more.
+        if is_waiting(proposal):
+            return _silent(proposal.rationale.strip())
+
         idle = self.idle_ms(state, activity)
         idle_txt = "no activity yet" if idle is None else f"you paused {_secs(idle)}"
         threshold = self.effective_offer_confidence(activity)
@@ -111,9 +123,10 @@ class QuietPolicy:
 
         # 3. Between cases: help before a task is welcome.
         if state.phase in (Phase.IDLE, Phase.DONE):
-            where = "Case done" if state.phase == Phase.DONE else "No case open"
+            where = ("case done" if state.phase == Phase.DONE
+                     else "no case open" if state.case_id is None else f"{state.case_id} is open")
             if proposal is None or proposal.action is None:
-                return _silent(f"Quiet: {where.lower()}, nothing to suggest")
+                return _silent(f"Quiet: {where}, nothing to suggest")
             if idle is not None and idle < c.idle_before_offer_ms:
                 return _silent(f"Waiting: you moved {_secs(idle)} ago")
             if proposal.confidence < threshold:
@@ -122,7 +135,7 @@ class QuietPolicy:
                 )
             return Nudge(
                 Mode.OFFER,
-                f"Offering: {where.lower()}, {proposal.action.label} ({_pct(proposal.confidence)} sure)",
+                f"Offering: {where}, {proposal.action.label} ({_pct(proposal.confidence)} sure)",
                 proposal,
             )
 

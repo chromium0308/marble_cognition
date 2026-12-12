@@ -1,0 +1,38 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Upstream data schema
+        run: python3 upstream/make-it-hackathon/scripts/validate.py
+      - name: Unit + integration tests
+        run: uv run pytest -q
+      - name: Browser smoke (headless Chrome, offline)
+        run: uv run marble-demo --smoke
+      - name: Backtest (once #6 lands)
+        run: |
+          if [ -f src/marble_cognition/evals.py ] || [ -d src/marble_cognition/evals ]; then uv run marble-eval; else echo "evals not merged yet (#6)"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out
+          path: out/
+          if-no-files-found: ignore
