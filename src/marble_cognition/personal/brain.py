@@ -17,9 +17,9 @@ from typing import Any, Awaitable, Callable
 from urllib.parse import urlsplit
 
 from ..trust import TrustLedger
-from . import act, handoff, view
+from . import act, handoff, population, view
 from . import ladder as llm_ladder
-from .contracts import LearnedRoutine, PageEvent, Step, Suggestion
+from .contracts import LearnedRoutine, PageEvent, Step, Suggestion, Target
 
 USER = "me"
 DEFAULT_PAUSE_S = 4.0
@@ -27,6 +27,7 @@ RELEARN_EVERY_S = 180.0
 RELEARN_MIN_GAP_S = 10.0
 HINT_S = 6.0
 NOTHING_FITS = "Nothing I've learned fits here yet."
+LLM_PREFIX = "llm_"  # Option+L's LLM tier (d): a one-click pull request proposed by a light model via Leash
 EPISODE_GAP_S = 90.0
 MUTE_GRACE_S = 1.5  # late reports of Marble's own clicks and navigations
 NAME_PER_RELEARN = 8  # LLM ladder: at most this many new routines or branches named per relearn (one call each)
@@ -45,6 +46,16 @@ def _label(steps: list[Step]) -> str:
     """A choice in a few words: what gets picked or typed."""
     last = steps[-1]
     return str(last.value or (last.target.name if last.target else "") or last.url or last.kind)[:40]
+
+
+def _popular(s: Suggestion | None) -> bool:
+    """A suggestion from the population prior or the LLM ladder's Option+L tier: not from the person's own work.
+    Always an Offer (a pull request), never earns trust, and a Close is not held against a routine."""
+    return s is not None and s.routine.rule_id.startswith((population.PREFIX, LLM_PREFIX))
+
+
+def _from_llm(s: Suggestion | None) -> bool:
+    return s is not None and s.routine.rule_id.startswith(LLM_PREFIX)
 
 
 class _TookOver(Exception):
@@ -88,7 +99,9 @@ class Marble:
     can_replay_with_undo: Callable[..., Awaitable[bool]] = act.can_replay_with_undo
     on_pause: Callable[[bool], None] = lambda _on: None  # capture stops too
     log: Callable[[str], None] = print
-    ladder: Any = field(default_factory=lambda: llm_ladder.from_env())  # off unless LYCHEE_LLM* says so
+    ladder: Any = field(default_factory=lambda: llm_ladder.from_env())  # on by default; MARBLE_LLM_OFF=1 kills it
+    prior: dict | None = None  # Option+L's popular-answer table; None = the packaged one (personal/population.py)
+    read_page: Callable[[Any], Awaitable[dict]] = population.read_page
 
     routines: list[LearnedRoutine] = field(default_factory=list)
     paused: bool = False
@@ -127,9 +140,12 @@ class Marble:
         self._metered: set[str] = set()  # rule_ids whose LLM cost has been shown once
         self._naming: asyncio.Future | None = None
         self._run_usage: Any = None
+        self._next_usage: Any = None  # tokens Option+L's LLM tier spent on this press
         self._extract_queue: deque = deque()  # (event, page): messages from a known sender that didn't parse cleanly
         self._extracting: asyncio.Future | None = None
         self._main: list[dict] = self._read_main()  # git's main: the pull requests the person merged
+        if self.prior is None:
+            self.prior = population.load()
 
     # --- from capture and the page -----------------------------------------------------------------------------------
     def muted(self, tab_id: str, ts: float | None = None) -> bool:
@@ -380,14 +396,27 @@ class Marble:
             if page in self._tabs:
                 self._page, self._tab = page, self._tabs[page][0]
             await self.relearn()  # right away: RELEARN gaps do not apply
+            self._next_usage = None
             found = await self._forced_suggestion(page)
         finally:
             self._running = False
-        if found is None:
-            self._shown = _Shown("hint", None, page, self.clock(), view.notice(NOTHING_FITS))
+        if found is None:  # tokens spent on a "nothing fits" answer are still shown: they were spent
+            self._shown = _Shown("hint", None, page, self.clock(), view.notice(NOTHING_FITS),
+                                 tokens=self.ladder.meter(self._next_usage) if self._next_usage else None)
             return
         s, options = found
         now = self.clock()
+        if _from_llm(s):  # proposed by the model: a pull request; nothing runs until the person merges it
+            state = {**view.suggestion_window("offer", s, self.ledger.standing(USER, s.routine.rule_id)),
+                     "why": "Nothing I learned fits here, so a light model via Leash suggested this from the page's "
+                            "buttons. Nothing happens until you merge.", "tag": "Pull request · Offer"}
+            self._shown = _Shown("offer", s, page, now, state, tokens=self.ladder.meter(self._next_usage))
+            return
+        if _popular(s):  # not the person's own: always an Offer, whatever it is; nothing runs until they say so
+            state = {**view.suggestion_window("offer", s, self.ledger.standing(USER, s.routine.rule_id)),
+                     "why": population.why(s, self.prior), "tag": "Popular answer · Offer"}
+            self._shown = _Shown("offer", s, page, now, state, tokens=self.ladder.meter(None))
+            return
         if options:  # the person picks different things here: they choose, Marble doesn't guess
             self._shown = _Shown("choose", s, page, now, view.choose_window(s.question, options),
                                  options=[o for _label, o in options], tokens=self._meter(s.routine.rule_id))
@@ -424,12 +453,50 @@ class Marble:
                 if s is not None:
                     self.ledger.configure(USER, s.routine.rule_id, never_auto=True if s.routine.risky else None,
                                           demos=s.routine.support, say=s.routine.title)
-            if s is None or s.routine.rule_id in self._forgotten or not self._on_origin(page.url, s):
+            if s is None:  # nothing of the person's own fits: the popular answer for this kind of page, then the LLM
+                return await self._popular_suggestion(page, live) or await self._llm_suggestion(page, live)
+            if s.routine.rule_id in self._forgotten or not self._on_origin(page.url, s):
                 return None
             return s, []
         except Exception as e:
             self.log(f"[force] {type(e).__name__}: {e}")
             return None
+
+    async def _popular_suggestion(self, page: Any, live):
+        """-> (one-click Offer from the population prior, []) or None. Off unless the prior is non-empty and the
+        setting allows it; risky steps and steps the page doesn't have are never offered (population.lookup)."""
+        if not population.enabled(self.prior, self.home):
+            return None
+        s = population.suggestion(self.prior, live, page.url, await self.read_page(page))
+        if s is None or s.routine.rule_id in self._forgotten or not self._on_origin(page.url, s):
+            return None
+        if any(st.kind != "click" or st.value is not None for st in s.steps) or self.learner.is_risky(s.steps):
+            return None  # belt and braces: population data only ever clicks, and never anything risky
+        return s, []
+
+    async def _llm_suggestion(self, page: Any, live):
+        """Tier 1d: -> (one-click pull request proposed by the model from the page outline, []) or None.
+        Only a click on a visible control that is exactly one element; never anything risky or commit-like."""
+        if not self.ladder.allows("next"):
+            return None
+        outline = await act.visible_candidates(page)
+        got, self._next_usage = await asyncio.to_thread(self.ladder.next_step, outline, live.events)
+        if not got:
+            return None
+        index, question = got
+        t = Target(role=outline[index].role, name=outline[index].name)
+        step = Step(kind="click", target=t)
+        if self.learner.is_risky([step]) or handoff.is_commit(step) or await act.exactly_one(page, t) is None:
+            return None
+        address = urlsplit(page.url)
+        origin = f"{address.scheme}://{address.netloc}"
+        rid = LLM_PREFIX + hashlib.sha1(json.dumps([origin, t.role, t.name]).encode()).hexdigest()[:12]
+        if rid in self._forgotten:
+            return None
+        routine = LearnedRoutine(rule_id=rid, origin=origin, title=f"Click “{t.name}”", trigger=[], steps=[step],
+                                 support=0, evidence=[], risky=False)
+        self.ledger.configure(USER, rid, never_auto=True, demos=0, say=routine.title)
+        return Suggestion(routine=routine, episode_id=live.id, confidence=0.5, question=question, steps=[step]), []
 
     def _branch(self, live, found: Suggestion | None, now: float):
         """A spot where the person picks different things, matching the live episode at least as closely as the
@@ -718,7 +785,7 @@ class Marble:
                                  view.stopped("I couldn't undo all of it, please check the page", 0, len(d.undos)))
         finally:
             self._muted[tab] = (started, self.clock() + MUTE_GRACE_S)
-        if d.suggestion.routine.rule_id.startswith("amb_"):
+        if d.suggestion.routine.rule_id.startswith("amb_") or _popular(d.suggestion):
             return
         self.ledger.record(USER, d.suggestion.routine.rule_id, "undo", d.suggestion.episode_id)
 
@@ -748,13 +815,13 @@ class Marble:
             if shown.suggestion.routine.rule_id.startswith("ho_"):
                 await self._run_handoff(shown)
             else:
-                await self._run(shown.suggestion, shown.page)
+                await self._run(shown.suggestion, shown.page, earns=not _popular(shown.suggestion))
         elif kind == "dismiss" and shown:
             self._shown = None
             if shown.suggestion is None:
                 return
             self._handled.add((shown.suggestion.routine.rule_id, shown.suggestion.episode_id))
-            if shown.kind in ("ask", "offer"):
+            if shown.kind in ("ask", "offer") and not _popular(shown.suggestion):
                 self.ledger.record(USER, shown.suggestion.routine.rule_id, "dismiss", shown.suggestion.episode_id)
         elif kind == "undo":
             await self._undo()
@@ -864,7 +931,7 @@ class Marble:
             h = next((x for x in self.handoffs if x.rule_id == routine.rule_id), None)
             explain = view.handoff_explain(routine.title, handoff.explain_text(h)) if h else view.explain()
             return {**state, "personal": True, "paused": self.paused, "explain": explain}
-        if routine is not None and routine.rule_id.startswith("amb_"):
+        if routine is not None and routine.rule_id.startswith(("amb_", population.PREFIX, LLM_PREFIX)):
             routine = None
         standing = self.ledger.standing(USER, routine.rule_id) if routine else None
         return {**state, "personal": True, "paused": self.paused, "explain": view.explain(routine, standing)}

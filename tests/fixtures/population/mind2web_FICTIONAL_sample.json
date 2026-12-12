@@ -1,0 +1,2819 @@
+[
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-0-0",
+"website": "fictional-site-0",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: desk",
+"[button]  Search -> CLICK",
+"[button]  Next page -> CLICK",
+"[link]  Result 0 -> CLICK",
+"[tab]  Reviews -> CLICK",
+"[textbox]  Message -> TYPE: FICTIONAL message text",
+"[button]  Send -> CLICK",
+"[button]  Attach file -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-161973069",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "desk"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-423938499",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-698935572",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-51847156",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-77777868",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-881836553",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL message text"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-575398922",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-101071364",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-0-1",
+"website": "fictional-site-0",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: desk",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 1 -> CLICK",
+"[tab]  Reviews -> CLICK",
+"[textbox]  Message -> TYPE: FICTIONAL message text",
+"[button]  Send -> CLICK",
+"[button]  Attach file -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-625763863",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "desk"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-62275869",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-976787301",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-544854973",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-230530419",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-40260662",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL message text"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-92285142",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-465623510",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-0-2",
+"website": "fictional-site-0",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: desk",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 2 -> CLICK",
+"[tab]  Reviews -> CLICK",
+"[textbox]  Message -> TYPE: FICTIONAL message text",
+"[button]  Send -> CLICK",
+"[button]  Attach file -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-75006691",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "desk"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-258409929",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-97402358",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-591682483",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-455824009",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-63469421",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL message text"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-887825707",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-607151283",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-1-0",
+"website": "fictional-site-1",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: lamp",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 0 -> CLICK",
+"[tab]  Reviews -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-239701014",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "lamp"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-677129422",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-673701293",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-625988156",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-66423868",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-1-1",
+"website": "fictional-site-1",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: FICTIONAL-SECRET-VALUE-42",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 1 -> CLICK",
+"[tab]  Reviews -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-628720317",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL-SECRET-VALUE-42"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-425932421",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-53246119",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-237384804",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-50017772",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-1-2",
+"website": "fictional-site-1",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: FICTIONAL-SECRET-VALUE-42",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 2 -> CLICK",
+"[tab]  Reviews -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-921773490",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL-SECRET-VALUE-42"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-142995371",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-310965605",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-450047120",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-154892713",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-2-0",
+"website": "fictional-site-2",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: FICTIONAL-SECRET-VALUE-42",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 0 -> CLICK",
+"[tab]  Reviews -> CLICK",
+"[textbox]  Message -> TYPE: FICTIONAL message text",
+"[button]  Send -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-126478448",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL-SECRET-VALUE-42"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-613013910",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-331229838",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-601571670",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-876309003",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-732294821",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL message text"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-194053474",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-2-1",
+"website": "fictional-site-2",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: lamp",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 1 -> CLICK",
+"[tab]  Reviews -> CLICK",
+"[textbox]  Message -> TYPE: FICTIONAL message text",
+"[button]  Send -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-624488420",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "lamp"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-613326042",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-686028113",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-201724977",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-399858816",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-104615284",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL message text"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-588136138",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-2-2",
+"website": "fictional-site-2",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: FICTIONAL-SECRET-VALUE-42",
+"[button]  Search -> CLICK",
+"[button]  Next page -> CLICK",
+"[link]  Result 2 -> CLICK",
+"[tab]  Reviews -> CLICK",
+"[textbox]  Message -> TYPE: FICTIONAL message text",
+"[button]  Send -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-67419149",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL-SECRET-VALUE-42"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-605985840",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-63996269",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-664656492",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-221146487",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-533021001",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL message text"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-730573909",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-3-0",
+"website": "fictional-site-3",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: FICTIONAL-SECRET-VALUE-42",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 0 -> CLICK",
+"[tab]  Reviews -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-459123743",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL-SECRET-VALUE-42"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-834543046",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-337312955",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-499936196",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-628742260",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-3-1",
+"website": "fictional-site-3",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: desk",
+"[button]  Search -> CLICK",
+"[button]  Next page -> CLICK",
+"[link]  Result 1 -> CLICK",
+"[tab]  Reviews -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-388246102",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "desk"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-321872363",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-266746013",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-852958473",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-193023078",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-3-2",
+"website": "fictional-site-3",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: FICTIONAL-SECRET-VALUE-42",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 2 -> CLICK",
+"[tab]  Reviews -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-837335688",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL-SECRET-VALUE-42"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-262096638",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-87891151",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-616782763",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-322390037",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-4-0",
+"website": "fictional-site-4",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: FICTIONAL-SECRET-VALUE-42",
+"[button]  Search -> CLICK",
+"[button]  Next page -> CLICK",
+"[link]  Result 0 -> CLICK",
+"[tab]  Reviews -> CLICK",
+"[textbox]  Message -> TYPE: FICTIONAL message text",
+"[button]  Send -> CLICK",
+"[button]  Attach file -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-531627137",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL-SECRET-VALUE-42"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-939671729",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-368804211",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-783235912",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-481932046",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-309170818",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL message text"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-653864767",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-78598835",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-4-1",
+"website": "fictional-site-4",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: lamp",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 1 -> CLICK",
+"[tab]  Reviews -> CLICK",
+"[textbox]  Message -> TYPE: FICTIONAL message text",
+"[button]  Send -> CLICK",
+"[button]  Attach file -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-549683695",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "lamp"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-448955962",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-177126709",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-812973887",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-367279627",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-163192149",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL message text"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-525020128",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-452795162",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-4-2",
+"website": "fictional-site-4",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: lamp",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 2 -> CLICK",
+"[tab]  Reviews -> CLICK",
+"[textbox]  Message -> TYPE: FICTIONAL message text",
+"[button]  Send -> CLICK",
+"[button]  Attach file -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-717491316",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "lamp"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-83344353",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-820951719",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-599229278",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-615281916",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-847283415",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL message text"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-940037141",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-878700210",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-5-0",
+"website": "fictional-site-5",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: desk",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 0 -> CLICK",
+"[tab]  Reviews -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-365203600",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "desk"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-746567715",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-376001182",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-638199795",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-533300498",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-5-1",
+"website": "fictional-site-5",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: FICTIONAL-SECRET-VALUE-42",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 1 -> CLICK",
+"[tab]  Reviews -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-855656247",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL-SECRET-VALUE-42"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-489846746",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-73833652",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-901908543",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-100497933",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-5-2",
+"website": "fictional-site-5",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: desk",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 2 -> CLICK",
+"[tab]  Reviews -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-509059210",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "desk"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-748443217",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-713128006",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-69793196",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-65143298",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-6-0",
+"website": "fictional-site-6",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: FICTIONAL-SECRET-VALUE-42",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 0 -> CLICK",
+"[tab]  Reviews -> CLICK",
+"[textbox]  Message -> TYPE: FICTIONAL message text",
+"[button]  Send -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-753221325",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL-SECRET-VALUE-42"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-332438386",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-694849312",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-620565036",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-731472844",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-882535017",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL message text"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-478503132",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-6-1",
+"website": "fictional-site-6",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: desk",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 1 -> CLICK",
+"[tab]  Reviews -> CLICK",
+"[textbox]  Message -> TYPE: FICTIONAL message text",
+"[button]  Send -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-769473236",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "desk"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-414240403",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-952452258",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-717960391",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-372594063",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-24226753",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL message text"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-495741540",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-6-2",
+"website": "fictional-site-6",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: desk",
+"[button]  Search -> CLICK",
+"[button]  Next page -> CLICK",
+"[link]  Result 2 -> CLICK",
+"[tab]  Reviews -> CLICK",
+"[textbox]  Message -> TYPE: FICTIONAL message text",
+"[button]  Send -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-180440569",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "desk"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-655969870",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-125730654",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-530098818",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-63301824",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-234298814",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL message text"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-824883888",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-7-0",
+"website": "fictional-site-7",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: desk",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 0 -> CLICK",
+"[tab]  Reviews -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-138878003",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "desk"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-792811641",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-265874400",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-427239380",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-419779047",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-7-1",
+"website": "fictional-site-7",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: desk",
+"[button]  Search -> CLICK",
+"[button]  Next page -> CLICK",
+"[link]  Result 1 -> CLICK",
+"[tab]  Reviews -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-86523513",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "desk"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-178634438",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-482311296",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-431262237",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-589956612",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-7-2",
+"website": "fictional-site-7",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: desk",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 2 -> CLICK",
+"[tab]  Reviews -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-948526166",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "desk"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-147023327",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-879695030",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-462269100",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-927696258",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-8-0",
+"website": "fictional-site-8",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: FICTIONAL-SECRET-VALUE-42",
+"[button]  Search -> CLICK",
+"[button]  Next page -> CLICK",
+"[link]  Result 0 -> CLICK",
+"[tab]  Reviews -> CLICK",
+"[textbox]  Message -> TYPE: FICTIONAL message text",
+"[button]  Send -> CLICK",
+"[button]  Attach file -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-298952339",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL-SECRET-VALUE-42"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-758487694",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-445921235",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-385227600",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-733068297",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-949394817",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL message text"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-408495730",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-247767551",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-8-1",
+"website": "fictional-site-8",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: lamp",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 1 -> CLICK",
+"[tab]  Reviews -> CLICK",
+"[textbox]  Message -> TYPE: FICTIONAL message text",
+"[button]  Send -> CLICK",
+"[button]  Attach file -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-89104138",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "lamp"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-189212348",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-162455407",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-249061789",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-707076898",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-250542714",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL message text"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-12952615",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-520724767",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-8-2",
+"website": "fictional-site-8",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: FICTIONAL-SECRET-VALUE-42",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 2 -> CLICK",
+"[tab]  Reviews -> CLICK",
+"[textbox]  Message -> TYPE: FICTIONAL message text",
+"[button]  Send -> CLICK",
+"[button]  Attach file -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-195789171",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL-SECRET-VALUE-42"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-282122033",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-302720815",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-4395478",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-156418835",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-449840379",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL message text"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-574012672",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-396483003",
+"cleaned_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"raw_html": "<html><body><textarea aria_label=\"Message\"></textarea><button >Send</button><button >Attach file</button></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-9-0",
+"website": "fictional-site-9",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: FICTIONAL-SECRET-VALUE-42",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 0 -> CLICK",
+"[tab]  Reviews -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-608104260",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL-SECRET-VALUE-42"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-342106685",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-134745481",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-741411915",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-922561068",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-9-1",
+"website": "fictional-site-9",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: FICTIONAL-SECRET-VALUE-42",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 1 -> CLICK",
+"[tab]  Reviews -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-663135165",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "FICTIONAL-SECRET-VALUE-42"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-703264880",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-726064310",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-794337824",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-57974425",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+},
+{
+"_fictional": "FICTIONAL test fixture in Mind2Web's documented schema. Not Mind2Web data. Not a result.",
+"annotation_id": "fict-9-2",
+"website": "fictional-site-9",
+"domain": "Fictional",
+"subdomain": "Fictional",
+"confirmed_task": "FICTIONAL task",
+"action_reprs": [
+"[searchbox]  Search -> TYPE: desk",
+"[button]  Search -> CLICK",
+"[button]  Filters -> CLICK",
+"[link]  Result 2 -> CLICK",
+"[tab]  Reviews -> CLICK"
+],
+"actions": [
+{
+"action_uid": "fict-965866211",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "TYPE",
+"original_op": "TYPE",
+"value": "desk"
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-935207117",
+"cleaned_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"raw_html": "<html><body><input type=\"search\" aria_label=\"Search\"><button >Search</button><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-837485860",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-939001380",
+"cleaned_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"raw_html": "<html><body><h1>Results</h1><select aria_label=\"Sort by\"></select><button >Filters</button><button >Next page</button><a href=\"#\">Result 0</a><a href=\"#\">Result 1</a><a href=\"#\">Result 2</a><a href=\"#\">Result 3</a><a href=\"#\">Result 4</a><a href=\"#\">Result 5</a><a href=\"#\">Result 6</a><a href=\"#\">Result 7</a><a href=\"#\">Result 8</a><a href=\"#\">Result 9</a><a href=\"#\">Result 10</a><a href=\"#\">Result 11</a><a href=\"#\">Result 12</a><a href=\"#\">Result 13</a><a href=\"#\">Result 14</a><a href=\"#\">Result 15</a><a href=\"#\">Result 16</a><a href=\"#\">Result 17</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+},
+{
+"action_uid": "fict-730761951",
+"cleaned_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"raw_html": "<html><body><h1>Fictional Lamp</h1><button >Add to cart</button><a role=\"tab\">Reviews</a><a >Help</a></body></html>",
+"operation": {
+"op": "CLICK",
+"original_op": "CLICK",
+"value": ""
+},
+"pos_candidates": [],
+"neg_candidates": []
+}
+]
+}
+]

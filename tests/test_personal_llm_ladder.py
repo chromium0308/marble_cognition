@@ -606,3 +606,68 @@ def test_repair_tokens_show_on_the_merged_toast(monkeypatch, tmp_path):
     h.pause_after_event()
     h.say("accept")
     assert h.window.state["tokens"] == f"Leash · model: {ANSWERED} · 2,200 tokens"  # two repaired steps
+
+
+# --- tier 1d: Option+L when nothing learned fits ------------------------------------------------------------------
+def _force_harness(monkeypatch, tmp_path, client, outline):
+    from marble_cognition.personal import act
+
+    ladder_on(monkeypatch, tmp_path, client)
+    h = harness(tmp_path, routines=[])
+    client.calls.clear()
+
+    async def cands(page, role=""):
+        return list(outline)
+
+    async def one(page, t):
+        return object()
+
+    monkeypatch.setattr(act, "visible_candidates", cands)
+    monkeypatch.setattr(act, "exactly_one", one)
+    h.event()
+    h.marble.activity(h.page, "force")
+    h.tick()
+    return h
+
+
+def test_option_l_llm_proposal_is_a_pull_request_that_waits_for_merge(monkeypatch, tmp_path):
+    client = FakeClient({"NextOut": A.NextOut(index=1, question="Want me to open Labels?")})
+    h = _force_harness(monkeypatch, tmp_path, client,
+                       [Target(role="link", name="Inbox"), Target(role="button", name="Labels")])
+    assert [c["text_format"].__name__ for c in client.calls] == ["NextOut"]
+    st = h.window.state
+    assert st["kind"] == "offer" and st["accept"] == "Merge" and st["diff"] == [{"field": "click", "after": "Labels"}]
+    assert st["tokens"] == f"Leash · model: {ANSWERED} · 1,100 tokens" and h.performed == []
+    rid = h.marble._shown.suggestion.routine.rule_id
+    assert rid.startswith("llm_") and h.ledger.standing("me", rid).never_auto
+    h.say("accept")
+    assert [s.target.name for s in h.performed] == ["Labels"]
+    h.tick(after=6)
+    assert h.ledger.standing("me", rid).accepts == 0  # a model's guess never earns trust
+
+
+def test_option_l_never_proposes_a_commit(monkeypatch, tmp_path):
+    client = FakeClient({"NextOut": A.NextOut(index=0, question="Want me to send it?")})
+    h = _force_harness(monkeypatch, tmp_path, client, [Target(role="button", name="Send")])
+    assert h.kind == "hint" and h.window.state["text"] == "Nothing I've learned fits here yet."
+    assert h.window.state["tokens"].endswith(" · 1,100 tokens") and h.performed == []
+
+
+def test_option_l_population_prior_comes_before_the_llm(monkeypatch, tmp_path):
+    client = FakeClient({"NextOut": A.NextOut(index=0, question="Want me to?")})
+    ladder_on(monkeypatch, tmp_path, client)
+    h = harness(tmp_path, routines=[])
+    client.calls.clear()
+    popular = routine(rule_id="pop_x").model_copy(update={"steps": [Step(kind="click", target=Target(role="button", name="Go"))]})
+
+
+    from marble_cognition.personal.contracts import Suggestion
+
+    async def pop(page, live):
+        return Suggestion(routine=popular, episode_id=live.id, confidence=0.5, question="Go?", steps=popular.steps), []
+
+    monkeypatch.setattr(h.marble, "_popular_suggestion", pop)
+    h.event()
+    h.marble.activity(h.page, "force")
+    h.tick()
+    assert client.calls == [] and h.kind == "offer"
