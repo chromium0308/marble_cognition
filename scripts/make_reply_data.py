@@ -1,8 +1,11 @@
 """Make synthetic training data for the reply classifier (brief 5.1b §1). Run once; commit the output.
 
-    uv run --extra llm python scripts/make_reply_data.py                 # ~400 replies, $5 hard cap
-    uv run --extra llm python scripts/make_reply_data.py --budget 2 --n 120
+    uv run python scripts/make_reply_data.py --dry-run --model gpt-4o-mini        # FREE: plan, tokens, cost; no key, no network
+    uv run --extra llm python scripts/make_reply_data.py --model gpt-4o-mini --n 400 --max-calls 70 --budget-usd 2
     uv run --extra llm python scripts/make_reply_data.py --list-models   # preflight: print the model ids the key can call
+
+Every client comes from ``marble_cognition.llm.openai_client`` (honours ``OPENAI_BASE_URL``, so the Leash gateway works);
+``MARBLE_LLM_MODEL`` overrides the model when set. The model is otherwise ``--model`` or ``OPENAI_DATA_MODEL``.
 
 Two separate passes, both structured outputs with the model in ``OPENAI_DATA_MODEL``:
 1. **Generate**: batches of short fictional customer replies aimed at one target each (every reply_issue and promise
@@ -11,7 +14,12 @@ Two separate passes, both structured outputs with the model in ``OPENAI_DATA_MOD
 2. **Label**: a fresh call that sees only the reply text labels it again.
 Only rows where both passes agree on all four labels are kept (``data/reply_data/replies.jsonl``); the rest go to
 ``disagreements.jsonl`` for spot checks. Token usage and estimated cost are printed and a spend row is appended to
-``LEDGER.md``. The run stops before any call that could take spend past ``--budget``.
+``LEDGER.md``. The run stops before any call that could take spend past ``--budget-usd`` (cost so far comes from the
+``usage`` of every response, plus the worst case of the next call) and before call number ``--max-calls`` + 1.
+Output goes to a NEW file (default ``data/reply_data/replies_llm.jsonl``, next to the template data
+``replies_offline.jsonl``); the script refuses to overwrite an existing file. A manifest ``<out stem>.manifest.json``
+records the model, the call count, the total usage and the estimated cost. Rows that contain an email address, URL or
+phone number are dropped, so the data stays synthetic.
 
 The client is injectable (``run(client=...)``) so tests use a fake and CI never touches the network.
 Fictional data only: no real companies or people.
@@ -22,6 +30,7 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -30,10 +39,13 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from marble_cognition.llm import model_override, openai_client
 from marble_cognition.learn.text import LABEL_GUIDE, LABELS, ReplyIssue, ReplyLabels, Promise, normalize
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_OUT = ROOT / "data" / "reply_data" / "replies.jsonl"
+DEFAULT_OUT = ROOT / "data" / "reply_data" / "replies_llm.jsonl"
+TEMPLATE_DATA = ROOT / "data" / "reply_data" / "replies_offline.jsonl"  # never written here
+DEFAULT_MODEL = "gpt-4o-mini"  # dry-run default only; a paid run needs --model or OPENAI_DATA_MODEL
 DEFAULT_LEDGER = ROOT / "LEDGER.md"
 
 # USD per 1M tokens (input, output). Estimates only; unknown models use the conservative fallback so the budget cap
@@ -45,7 +57,15 @@ PRICES: dict[str, tuple[float, float]] = {
     "gpt-5-nano": (0.05, 0.40),
     "gpt-5-mini": (0.25, 2.00),
 }
-FALLBACK_PRICE = (5.0, 20.0)
+FALLBACK_PRICE = (5.0, 20.0)  # unknown model (incl. the Leash alias "auto"): assume an expensive one
+
+# Dry-run token model. Input counts chars/3 (generous); output is per reply: the JSON for one reply plus its labels
+# is ~70 tokens for generation (reply text + 4 labels), ~25 for the separate label pass. The worst case is the
+# per-call ``max_completion_tokens`` cap.
+IN_CHARS_PER_TOKEN = 3
+GEN_OUT_TOKENS_PER_REPLY = 70
+LABEL_OUT_TOKENS_PER_REPLY = 25
+DEFAULT_MAX_CALLS = 100
 
 BATCH = 12
 GEN_MAX_TOKENS = 6000
@@ -79,7 +99,7 @@ SPECS: tuple[str, ...] = (
 
 GEN_SYSTEM = ("You write short fictional customer replies to an overdue-invoice reminder from a small supplier, "
               "for training a classifier. Today is Monday 7 December 2026. Use made-up company and person names "
-              "only. Each reply is 1 to 3 sentences, plain email text, varied tone and wording. Label every reply "
+              "only: no real people, companies, email addresses, URLs or phone numbers. Each reply is 1 to 3 sentences, plain email text, varied tone and wording. Label every reply "
               "you write.\n\n" + LABEL_GUIDE)
 LABEL_SYSTEM = ("You label short customer replies to an overdue-invoice reminder. Today is Monday 7 December 2026. "
                 "Label each numbered reply on its own.\n\n" + LABEL_GUIDE)
@@ -109,12 +129,25 @@ class BudgetExceeded(RuntimeError):
     pass
 
 
+class CallLimitReached(BudgetExceeded):
+    pass
+
+
+_REAL_WORLD = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+|https?://|www\.|\+?\d[\d ()-]{8,}\d", re.I)
+
+
+def looks_real(text: str) -> bool:
+    """True for replies carrying an email address, URL or phone number: not synthetic, so never kept."""
+    return bool(_REAL_WORLD.search(text))
+
+
 @dataclass
 class Spend:
     model: str
     budget: float
     price_in: float
     price_out: float
+    max_calls: int = DEFAULT_MAX_CALLS
     calls: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
@@ -125,10 +158,12 @@ class Spend:
         return (self.input_tokens * self.price_in + self.output_tokens * self.price_out) / 1e6
 
     def worst_case(self, prompt_chars: int, max_tokens: int) -> float:
-        est_in = prompt_chars / 3  # generous chars-per-token
+        est_in = prompt_chars / IN_CHARS_PER_TOKEN  # generous chars-per-token
         return (est_in * self.price_in + max_tokens * self.price_out) / 1e6
 
     def check(self, prompt_chars: int, max_tokens: int) -> None:
+        if self.calls >= self.max_calls:
+            raise CallLimitReached(f"--max-calls {self.max_calls} reached")
         nxt = self.worst_case(prompt_chars, max_tokens)
         if self.cost + nxt > self.budget:
             raise BudgetExceeded(f"next call could cost up to ${nxt:.4f}; spent ${self.cost:.4f} of ${self.budget:.2f}")
@@ -189,10 +224,15 @@ def _strings(g: GeneratedReply) -> dict[str, str]:
 
 def run(client: Any, model: str, n: int = 400, budget: float = 5.0, out_path: Path = DEFAULT_OUT,
         ledger_path: Path | None = DEFAULT_LEDGER, batch: int = BATCH, price_in: float | None = None,
-        price_out: float | None = None) -> dict:
-    """Generate, label, keep agreements, write files, log spend. Returns a summary dict."""
+        price_out: float | None = None, max_calls: int = DEFAULT_MAX_CALLS) -> dict:
+    """Generate, label, keep agreements, write files + manifest, log spend. Returns a summary dict.
+
+    Refuses to overwrite ``out_path`` (or the template data): paid output always goes to a new file."""
+    out_path = Path(out_path)
+    if out_path.exists() or out_path.resolve() == TEMPLATE_DATA.resolve():
+        raise FileExistsError(f"{out_path} already exists; choose a new --out (this script never overwrites data)")
     pin, pout = prices_for(model, price_in, price_out)
-    spend = Spend(model=model, budget=budget, price_in=pin, price_out=pout)
+    spend = Spend(model=model, budget=budget, price_in=pin, price_out=pout, max_calls=max_calls)
     kept: list[dict] = []
     rejected: list[dict] = []
     seen: set[str] = set()
@@ -206,6 +246,8 @@ def run(client: Any, model: str, n: int = 400, budget: float = 5.0, out_path: Pa
             gen = [g for g in generate_batch(client, spend, spec, k) if g.reply.strip()]
             fresh = []
             for g in gen:
+                if looks_real(g.reply):
+                    continue
                 key = normalize(g.reply).lower()
                 if key not in seen:
                     seen.add(key)
@@ -226,14 +268,14 @@ def run(client: Any, model: str, n: int = 400, budget: float = 5.0, out_path: Pa
         aborted = str(e)
         print(f"ABORTED: {aborted}", file=sys.stderr)
 
-    out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     for i, row in enumerate(kept):
         row["id"] = f"R{i + 1:04d}"
     with out_path.open("w", encoding="utf-8", newline="\n") as fh:
         for row in kept:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-    with (out_path.parent / "disagreements.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
+    dis_path = out_path.with_name(out_path.stem + "_disagreements.jsonl")
+    with dis_path.open("w", encoding="utf-8", newline="\n") as fh:
         for row in rejected:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
 
@@ -243,8 +285,18 @@ def run(client: Any, model: str, n: int = 400, budget: float = 5.0, out_path: Pa
         "model": model, "generated": generated, "kept": len(kept), "agreement": round(agreement, 3),
         "calls": spend.calls, "input_tokens": spend.input_tokens, "output_tokens": spend.output_tokens,
         "est_cost_usd": round(spend.cost, 4), "price_per_m": [pin, pout], "budget": budget,
-        "aborted": aborted, "counts": counts,
+        "aborted": aborted, "counts": counts, "max_calls": max_calls, "out": out_path.name,
     }
+    manifest = {
+        "model": model, "script": "scripts/make_reply_data.py", "created_utc": datetime.now(timezone.utc).isoformat(),
+        "synthetic": True, "n_requested": n, "batch": batch, "calls": spend.calls, "max_calls": max_calls,
+        "input_tokens": spend.input_tokens, "output_tokens": spend.output_tokens,
+        "est_cost_usd": round(spend.cost, 6), "price_per_m_usd": [pin, pout], "budget_usd": budget,
+        "generated": generated, "kept": len(kept), "rejected": len(rejected), "aborted": aborted,
+        "output": out_path.name, "disagreements": dis_path.name,
+    }
+    out_path.with_name(out_path.stem + ".manifest.json").write_text(json.dumps(manifest, indent=1) + "\n",
+                                                                     encoding="utf-8")
     print(json.dumps(summary, indent=1))
     if ledger_path is not None:
         append_ledger(Path(ledger_path), summary)
@@ -259,12 +311,40 @@ def append_ledger(path: Path, s: dict) -> None:
            f"{s['input_tokens']} in / {s['output_tokens']} out tokens, model {s['model']} @ "
            f"${s['price_per_m'][0]}/${s['price_per_m'][1]} per 1M | both passes agree on all 4 labels | "
            f"kept {s['kept']}/{s['generated']} (pass agreement {s['agreement']:.1%}) | {status} | "
-           f"data/reply_data/replies.jsonl |\n")
+           f"data/reply_data/{s['out']} |\n")
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     with path.open("a", encoding="utf-8", newline="\n") as fh:
         if text and not text.endswith("\n"):
             fh.write("\n")
         fh.write(row)
+
+
+def plan(model: str, n: int, batch: int, budget: float, max_calls: int, price_in: float | None = None,
+         price_out: float | None = None) -> dict:
+    """The dry run: what a paid run would do, from the same prompts and prices. No client, no network."""
+    pin, pout = prices_for(model, price_in, price_out)
+    gens = math.ceil(n / batch)
+    in_tok = out_tok = worst_out = 0
+    for c in range(gens):
+        k = min(batch, n - c * batch)
+        g_user = f"Write {k} replies. Target: {SPECS[c % len(SPECS)]}"
+        l_user = "Label these replies:\n" + "\n".join(f"{i}. " + "x" * 160 for i in range(k))
+        in_tok += math.ceil((len(GEN_SYSTEM) + len(g_user)) / IN_CHARS_PER_TOKEN)
+        in_tok += math.ceil((len(LABEL_SYSTEM) + len(l_user)) / IN_CHARS_PER_TOKEN)
+        out_tok += k * (GEN_OUT_TOKENS_PER_REPLY + LABEL_OUT_TOKENS_PER_REPLY)
+        worst_out += GEN_MAX_TOKENS + LABEL_MAX_TOKENS
+    calls = 2 * gens
+
+    def cost(i: int, o: int) -> float:
+        return (i * pin + o * pout) / 1e6
+
+    return {
+        "model": model, "planned_calls": calls, "calls_allowed": min(calls, max_calls),
+        "capped_by_max_calls": calls > max_calls, "est_input_tokens": in_tok, "est_output_tokens": out_tok,
+        "est_cost_usd": round(cost(in_tok, out_tok), 4), "worst_case_cost_usd": round(cost(in_tok, worst_out), 4),
+        "price_per_m_usd": [pin, pout], "budget_usd": budget,
+        "worst_case_within_budget": cost(in_tok, worst_out) <= budget,
+    }
 
 
 def load_dotenv(path: Path = ROOT / ".env") -> None:
@@ -285,7 +365,13 @@ def load_dotenv(path: Path = ROOT / ".env") -> None:
 def main(argv: list[str] | None = None, client: Any = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--n", type=int, default=400, help="replies to request (default 400)")
-    ap.add_argument("--budget", type=float, default=5.0, help="hard cap in USD (default 5)")
+    ap.add_argument("--budget-usd", "--budget", dest="budget", type=float, default=5.0,
+                    help="hard stop in USD: no call starts that could take spend past it (default 5)")
+    ap.add_argument("--max-calls", type=int, default=DEFAULT_MAX_CALLS,
+                    help=f"hard stop on the number of API calls (default {DEFAULT_MAX_CALLS})")
+    ap.add_argument("--model", default=None, help="model id (default: MARBLE_LLM_MODEL, else OPENAI_DATA_MODEL)")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="print planned calls, model, estimated tokens and cost, then exit; no key, no network")
     ap.add_argument("--batch", type=int, default=BATCH)
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--ledger", type=Path, default=DEFAULT_LEDGER)
@@ -295,23 +381,31 @@ def main(argv: list[str] | None = None, client: Any = None) -> int:
     args = ap.parse_args(argv)
 
     load_dotenv()
+    model = model_override() or args.model or os.environ.get("OPENAI_DATA_MODEL")
+    if args.dry_run:
+        p = plan(model or DEFAULT_MODEL, args.n, args.batch, args.budget, args.max_calls, args.price_in, args.price_out)
+        p["model_source"] = "set" if model else f"default {DEFAULT_MODEL} (pass --model; a paid run requires one)"
+        print("DRY RUN: no API call made.")
+        print(json.dumps(p, indent=1))
+        return 0
     if client is None:
         if not os.environ.get("OPENAI_API_KEY"):
             print("OPENAI_API_KEY is not set (put it in the git-ignored .env).", file=sys.stderr)
             return 2
-        from openai import OpenAI  # `uv run --extra llm`
-
-        client = OpenAI()
+        client = openai_client()  # `uv run --extra llm`; honours OPENAI_BASE_URL (Leash)
     if args.list_models:
         for m in sorted(m.id for m in client.models.list()):
             print(m)
         return 0
-    model = os.environ.get("OPENAI_DATA_MODEL")
     if not model:
-        print("OPENAI_DATA_MODEL is not set.", file=sys.stderr)
+        print("No model: pass --model or set OPENAI_DATA_MODEL.", file=sys.stderr)
         return 2
-    s = run(client, model, n=args.n, budget=args.budget, out_path=args.out, ledger_path=args.ledger,
-            batch=args.batch, price_in=args.price_in, price_out=args.price_out)
+    try:
+        s = run(client, model, n=args.n, budget=args.budget, out_path=args.out, ledger_path=args.ledger,
+                batch=args.batch, price_in=args.price_in, price_out=args.price_out, max_calls=args.max_calls)
+    except FileExistsError as e:
+        print(e, file=sys.stderr)
+        return 2
     return 1 if s["aborted"] else 0
 
 

@@ -1,0 +1,26 @@
+[
+  {
+    "case_id": "INV-331",
+    "kind": "schedule_follow_up",
+    "default": "2026-12-01",
+    "final": "2026-12-02"
+  },
+  {
+    "case_id": "INV-332",
+    "kind": "schedule_follow_up",
+    "default": "2026-12-08",
+    "final": "2026-12-09"
+  },
+  {
+    "case_id": "INV-333",
+    "kind": "schedule_follow_up",
+    "default": "2026-12-04",
+    "final": "2026-12-07"
+  },
+  {
+    "case_id": "INV-334",
+    "kind": "schedule_follow_up",
+    "default": "2026-12-10",
+    "final": "2026-12-11"
+  }
+]

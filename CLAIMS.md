@@ -19,3 +19,6 @@
 2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L6 Lychee 3-min demo runbook + fallback screenshots | lychee-runbook | DONE merged into lychee (#32), 2026-12-12 06:40 UTC
 2026-12-12 09:30 UTC | claude subagent expense | #41 L4 expense claims workflow (desk, workflow, E-301..E-304, features_expense) | claude/l4-expense | CLAIMED
 2026-12-12 09:35 UTC | claude subagent expense | #41 L4 expense claims workflow | claude/l4-expense | DONE PR #51 (awaiting backtest)
+2026-12-12 15:00 UTC | claude integrator | recording candidate: L3 + int-profiles + L9 round 2 + L6 + E4 (no L10, no L11, per Omen 11:09 UTC); 646 tests pass (chunked), smoke 4/4; do not merge without Chromium's decision | claude/recording-candidate | DONE (awaiting backtest)
+2026-12-12 13:23 UTC | claude builder SHA-5 | SHA-5: route every OpenAI client through the Leash gateway (llm.py helper, OPENAI_BASE_URL, MARBLE_LLM_MODEL) | claude/sha-5-leash | CLAIMED
+2026-12-12 13:30 UTC | claude builder SHA-5 | SHA-5: Leash routing; 699 tests pass | claude/sha-5-leash | DONE (PR open, awaiting review)

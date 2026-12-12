@@ -29,6 +29,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from ..llm import model_override, openai_client
+
 UNKNOWN = "UNKNOWN"
 THRESHOLD = 0.7
 
@@ -157,7 +159,8 @@ class LLMExtractor:
 
     def __init__(self, client: Any = None, model: str | None = None, cache_dir: str | Path | None = None):
         self.client = client
-        self.model = model or os.environ.get("OPENAI_MODEL") or os.environ.get("OPENAI_DATA_MODEL")
+        self.model = (model or model_override() or os.environ.get("OPENAI_MODEL")
+                      or os.environ.get("OPENAI_DATA_MODEL"))
         self.cache_dir = Path(cache_dir or os.environ.get("MARBLE_REPLY_CACHE") or DEFAULT_CACHE_DIR)
         self.calls = 0
 
@@ -167,9 +170,7 @@ class LLMExtractor:
         client = None
         if os.environ.get("OPENAI_API_KEY") and os.environ.get("MARBLE_OFFLINE") != "1":
             try:
-                from openai import OpenAI  # optional extra: `uv sync --extra llm`
-
-                client = OpenAI()
+                client = openai_client()  # optional extra `uv sync --extra llm`; honours OPENAI_BASE_URL
             except Exception:  # noqa: BLE001 - missing package or bad config: stay offline
                 client = None
         return cls(client=client, cache_dir=cache_dir)

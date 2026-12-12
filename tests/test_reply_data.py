@@ -80,7 +80,7 @@ def test_run_keeps_only_agreed_rows_and_logs_spend(tmp_path):
     assert all("DISAGREE" not in r["reply"] for r in rows)
     assert rows[0]["id"] == "R0001" and set(rows[0]) >= {"reply", "reply_issue", "promise", "promise_hedged",
                                                           "promise_conditional", "spec"}
-    rejected = (tmp_path / "disagreements.jsonl").read_text(encoding="utf-8").splitlines()
+    rejected = (tmp_path / "replies_disagreements.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(rejected) == 3 and json.loads(rejected[0])["second_pass"]["promise"] == "vague"
     # 3 generate + 3 label calls, each 1000 in / 500 out at gpt-4o-mini prices
     assert s["calls"] == 6 and s["input_tokens"] == 6000 and s["output_tokens"] == 3000
@@ -150,3 +150,56 @@ def test_main_without_key_never_calls_network(monkeypatch):
     monkeypatch.setattr(M, "load_dotenv", lambda *a, **k: None)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     assert M.main([]) == 2
+
+
+def test_dry_run_prints_plan_and_makes_no_call(monkeypatch, capsys, tmp_path):
+    monkeypatch.setattr(M, "load_dotenv", lambda *a, **k: None)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("MARBLE_LLM_MODEL", raising=False)
+    monkeypatch.setattr(M, "openai_client", lambda **k: pytest.fail("dry run must not build a client"))
+    assert M.main(["--dry-run", "--model", "gpt-4o-mini", "--n", "400", "--out", str(tmp_path / "x.jsonl")]) == 0
+    out = capsys.readouterr().out
+    assert "DRY RUN" in out and '"planned_calls": 68' in out and '"model": "gpt-4o-mini"' in out
+    assert not (tmp_path / "x.jsonl").exists()
+
+
+def test_max_calls_stops_before_the_next_call(tmp_path):
+    client = FakeClient()
+    s = M.run(client, "gpt-4o-mini", n=400, out_path=tmp_path / "r.jsonl", ledger_path=None, max_calls=4)
+    assert s["calls"] == 4 == len(client.chat.completions.calls) and "max-calls" in s["aborted"]
+
+
+def test_manifest_records_model_usage_and_cost(tmp_path):
+    out = tmp_path / "replies_llm.jsonl"
+    M.run(FakeClient(), "gpt-4o-mini", n=12, out_path=out, ledger_path=None)
+    man = json.loads((tmp_path / "replies_llm.manifest.json").read_text(encoding="utf-8"))
+    assert man["model"] == "gpt-4o-mini" and man["calls"] == 2 and man["synthetic"] is True
+    assert man["input_tokens"] == 2000 and man["output_tokens"] == 1000 and man["est_cost_usd"] > 0
+
+
+def test_never_overwrites_existing_data(tmp_path):
+    out = tmp_path / "r.jsonl"
+    out.write_text("keep me\n", encoding="utf-8")
+    client = FakeClient()
+    with pytest.raises(FileExistsError):
+        M.run(client, "gpt-4o-mini", n=12, out_path=out, ledger_path=None)
+    assert out.read_text(encoding="utf-8") == "keep me\n" and not client.chat.completions.calls
+    with pytest.raises(FileExistsError):
+        M.run(client, "gpt-4o-mini", n=12, out_path=M.TEMPLATE_DATA, ledger_path=None)
+
+
+def test_replies_with_real_world_identifiers_are_dropped():
+    for bad in ("Mail me at jo.smith@acme.com", "see https://pay.example.com/x", "call +49 170 1234567"):
+        assert M.looks_real(bad)
+    assert not M.looks_real("We will pay on the 14th, invoice INV-204 attached.")
+
+
+def test_clients_come_from_the_llm_helper(monkeypatch):
+    from marble_cognition.learn import text
+    calls = []
+    monkeypatch.setattr(text, "openai_client", lambda **k: calls.append(k) or "client")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.delenv("MARBLE_OFFLINE", raising=False)
+    assert text.LLMExtractor.from_env(cache_dir="x").client == "client" and calls == [{}]
+    monkeypatch.setenv("MARBLE_LLM_MODEL", "auto")
+    assert text.LLMExtractor(client=None).model == "auto"

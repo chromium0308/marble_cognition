@@ -3,7 +3,7 @@ name = "marble-cognition"
 version = "0.1.0"
 description = "A computer-use coworker that knows when to help and when to stay quiet (Marble track, CSEE x OpenAI hackathon)."
 requires-python = ">=3.11"
-dependencies = ["playwright==1.59.0", "pydantic>=2", "scikit-learn>=1.5", "joblib>=1.4"]
+dependencies = ["playwright==1.59.0", "pydantic>=2", "scikit-learn", "joblib"]
 
 [project.optional-dependencies]
 llm = ["openai>=2.0"]
@@ -14,7 +14,7 @@ marble-demo = "marble_cognition.browser.app:main"
 marble-eval = "marble_cognition.evals:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "hypothesis>=6"]
+dev = ["pytest>=8", "hypothesis"]
 
 [build-system]
 requires = ["hatchling"]

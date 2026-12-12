@@ -10,6 +10,9 @@ Implements the policy v1 table in docs/DESIGN.md. Rows are checked top to bottom
        >= HINT_CONFIDENCE and the person has been idle >= HINT_IDLE_MS (they seem stuck on an obvious step).
     5. AT_DECISION: SILENT until idle >= IDLE_BEFORE_OFFER_MS. Then OFFER if the proposal has an action and
        confidence >= effective threshold; ASK if it abstains or is below threshold. No proposal yet -> SILENT.
+    With a TrustSource (trust.TrustLedger) row 5 also consults the rule's rung for this person: Ask -> ASK even when
+    confident; Offer -> OFFER; Do -> ACT if confidence >= ACT_CONFIDENCE and the rule isn't pinned / never-auto,
+    else OFFER. Without one it is exactly policy v1. Rows 1-2 come first, so ACT never fires while someone works.
     A "waiting" abstain (Proposal.waiting, no action) -> SILENT in any phase (after rows 1-2): the facts aren't
     revealed yet and the next obvious click shows them, so a question would be noise.
     PAUSED (the person left mid-case) -> SILENT on the real desk; fill-in-the-gaps works on a hidden branch (L9).
@@ -26,8 +29,10 @@ now_ms - state.last_event_ms, and if that is unknown too the person counts as id
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from typing import Protocol
 
 from .models import Activity, Mode, Nudge, Phase, Proposal, TrackerState
+from .trust import ASK as RUNG_ASK, DO as RUNG_DO, Standing, rule_key
 
 TYPING_QUIET_MS = 2500  # a keystroke this recent means they are mid-thought: stay quiet
 IDLE_BEFORE_OFFER_MS = 1000  # natural pause before an offer/ask may appear
@@ -37,6 +42,7 @@ HINT_CONFIDENCE = 0.9  # mid-task hints need a very confident proposal...
 HINT_IDLE_MS = 4000  # ...and a long pause (the person looks stuck)
 TRUST_MAX_BUMP = 0.15  # most the offer threshold can rise from dismissals
 TRUST_PRIOR = 2  # pseudo-accepts that smooth the dismissal rate early on
+ACT_CONFIDENCE = 0.9  # a rule at the Do rung still needs this much confidence to act on its own
 
 DEFAULT_QUESTION = "Which way should this case go?"
 
@@ -51,6 +57,15 @@ class PolicyConfig:
     hint_idle_ms: int = HINT_IDLE_MS
     trust_max_bump: float = TRUST_MAX_BUMP
     trust_prior: int = TRUST_PRIOR
+    act_confidence: float = ACT_CONFIDENCE
+
+
+class TrustSource(Protocol):
+    """Where the per-person, per-rule rung comes from (trust.TrustLedger). Read-only here: the policy stays pure."""
+
+    promote_streak: int
+
+    def standing(self, user_id: str, key: str) -> Standing: ...
 
 
 def _secs(ms: int) -> str:
@@ -74,8 +89,9 @@ def _silent(reason: str) -> Nudge:
 class QuietPolicy:
     """Policy protocol implementation. See module docstring for the decision table."""
 
-    def __init__(self, config: PolicyConfig | None = None) -> None:
+    def __init__(self, config: PolicyConfig | None = None, trust: TrustSource | None = None) -> None:
         self.config = config or PolicyConfig()
+        self.trust = trust  # None = policy v1 (no ladder): every confident proposal is an OFFER
 
     # --- helpers -------------------------------------------------------------------------------------------------
     def effective_offer_confidence(self, activity: Activity) -> float:
@@ -92,6 +108,27 @@ class QuietPolicy:
             return max(0, min(seen))
         if state.last_event_ms is not None:
             return max(0, activity.now_ms - state.last_event_ms)
+        return None
+
+    def _ladder(self, state: TrackerState, activity: Activity, proposal: Proposal, lead: str) -> Nudge | None:
+        """Trust ladder (5.7) for a confident proposal at a decision point: rung 0 asks, rung 2 acts, rung 1 (and
+        everything the ladder can't vouch for) falls through to the plain offer. Only ever called after the hard-quiet
+        and dismissal rows, so ACT can never fire while someone is typing, in a field, or mid-action."""
+        key = rule_key(proposal, state.workflow_id) if self.trust is not None else None
+        if key is None:
+            return None
+        s = self.trust.standing(activity.user_id, key)
+        label = proposal.action.label
+        if s.rung == RUNG_ASK:
+            q = f"Should I {label[:1].lower()}{label[1:]}? Say yes, or tell me what to do instead."
+            return Nudge(
+                Mode.ASK,
+                f"Asking: {lead}{_pct(proposal.confidence)} sure, but this rule hasn't earned trust yet "
+                f"({s.rung_name}, {s.progress(self.trust.promote_streak)})",
+                replace(proposal, question=q),
+            )
+        if s.rung >= RUNG_DO and not s.never_auto and not s.pinned and proposal.confidence >= self.config.act_confidence:
+            return Nudge(Mode.ACT, f"Doing: {label} ({s.describe()}), Undo for 5 s", proposal)
         return None
 
     # --- the decision --------------------------------------------------------------------------------------------
@@ -179,6 +216,9 @@ class QuietPolicy:
                 )
             why = proposal.rationale.strip().rstrip(".")
             lead = f"{why}, " if why else ""
+            ladder = self._ladder(state, activity, proposal, lead)
+            if ladder is not None:
+                return ladder
             return Nudge(
                 Mode.OFFER,
                 f"Offering: {lead}{_pct(proposal.confidence)} sure ({idle_txt})",
