@@ -23,15 +23,16 @@ are drafts into `lychee`; nothing goes into `main` except one final draft PR for
 - Menu bar `--selftest-start-stop` against the real `uv run lychee --headless` → PASS, graceful stop 0.05 s, status `running=false`, no leftover process.
 
 ## Open follow-ups (not blocking)
-- Overlay: no `e.repeat` guard, so a held Tab could auto-repeat into the reply card (the card is painted, but the accept wasn't chosen).
+- ~~Overlay: no `e.repeat` guard~~ fixed with F1/B-1 (overlay swallows repeats and a second Tab on the same card; the runtime's stage check was already in place).
 - Recorder: `duration_ms` uses a stale `last_open` after a detour; a retake after the 10-minute timeout with no reopen is ignored.
 - Executor: a silent Cancel failure in `_abandon_form`; Labels are not read back.
 - Not tested: the headed side-by-side windows, the SwiftUI menu UI states in a real GUI session, and Windows liveness (tested only by Omen, on af07c4a).
 
 ## Blockers
-- none.
+- none open. **F1/B-1 fixed** (S-2): after "Send the reply" a stray `u` / Ctrl+Z deleted the confirmed ticket and reply, because the executor left focus on the desk's `#send-reply` button; `send_reply` now restores the person's focus (or blurs to body) in `finally`. Commit: see the top of the log.
 
 ## Log (newest first)
+- 2026-12-12: F1/B-1 fixed on `lychee` (focus restored after the Slack reply write; repeated Tab swallowed in the overlay; 3 headless regression tests in `tests/test_lychee_overlay_keys.py`).
 - 06:40 UTC: #35 merged after an independent re-review. `lychee` verified (318 passed, smoke 13/13, swift 22/22, menu-bar selftest PASS).
 - 06:05 UTC: #31 merged (carries #29 and #33), then #32. Chromium did not reply within 2 h on #29 round 3, #33 or #35, so fresh Claude reviewer subagents reviewed them per the hand-off rule (noted on each PR). The #29 reviews found two more retake bugs; fixed in rounds 4–5.
 - 03:15 UTC: #27 and #30 merged into lychee after independent approval. Chromium RC on #31 (keys in auto-focused fields, orphan on partial failure, drafts overwritten) and #29 round 2 (N1). Fixers running. Matcher fix PR #33 makes labels an Ask after one run (adds a second question in the live story).

@@ -159,6 +159,7 @@ class Executor:
                               ticket=key, url=url, refused=True)
         self._guard(True)
         step = "start"
+        had_focus = self._remember_focus(self.slack)  # CONTRACT section 4: the person's caret is never touched
         try:
             s, to = self.slack, self.timeout_ms
             progress(f"Replying in {msg_id}…")
@@ -183,7 +184,37 @@ class Executor:
             return ExecResult(False, f"{key} created, reply failed: stopped at '{step}': {type(e).__name__}: {str(e).splitlines()[0][:120]}",
                               ticket=key, url=url, elapsed_s=time.monotonic() - t0)
         finally:
+            if had_focus is not None:
+                self._restore_focus(self.slack)
             self._guard(False)
+
+    @staticmethod
+    def _remember_focus(page) -> bool | None:
+        """Note which element the person had focused (None if the page cannot be asked). Lychee's own clicks move focus
+        (the desk focuses Reply when a thread opens and the Send button keeps it); `_restore_focus` puts it back."""
+        try:
+            return bool(page.evaluate("""() => {
+                const a = document.activeElement;
+                const real = a && a !== document.body && a !== document.documentElement && a.tagName !== "LYCHEE-OVERLAY";
+                window.__lycheeFocus = real ? { el: a, id: a.id || "" } : null;
+                return !!real;
+            }"""))
+        except Exception:
+            return None
+
+    @staticmethod
+    def _restore_focus(page) -> None:
+        """Give the caret back to what had it before the write; if nothing had it, blur to body. Never leave focus on a
+        button the executor clicked: it is not a text control, so a stray `u` / Ctrl+Z would undo the confirmed write."""
+        try:
+            page.evaluate("""() => {
+                const f = window.__lycheeFocus; window.__lycheeFocus = null;
+                const el = f && f.el && f.el.isConnected ? f.el : (f && f.id ? document.getElementById(f.id) : null);
+                if (el && typeof el.focus === "function") el.focus({ preventScroll: true });
+                else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+            }""")
+        except Exception:
+            pass
 
     def file_ticket(self, msg_id: str, fields: dict[str, Any], progress: Callable[[str], None] = lambda _t: None) -> ExecResult:
         """Both writes back to back (scripts and tests only; the live runtime confirms each one separately)."""

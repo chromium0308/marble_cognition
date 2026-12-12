@@ -52,6 +52,8 @@
   const ui = {};
   let view = { mode: "silent" };
   let why = false;
+  let acceptedAt = 0;
+  let accepted = ""; // the card (mode|chip|sub) a Tab already accepted; cleared when the card changes
   const act = { last_key_ms: null, last_pointer_ms: null, last_action_ms: null };
   // A caret that the person did not put there (the desk focuses the Reply box when a thread opens) does not count as
   // "typing in a field": it would keep Lychee silent forever. Own it by pointer/Tab/typing, or by having content in it.
@@ -130,6 +132,11 @@
     if (key === "Tab") tabAt = Date.now();
     if (key === "Tab" && plain && !e.shiftKey && !editable && shown && (mode === "offer" || mode === "preview" || mode === "reply")) {
       e.preventDefault(); e.stopImmediatePropagation();
+      // One card, one accept: a held Tab (auto-repeat) or a quick second press on the same card is swallowed here; the
+      // runtime also ignores an accept whose stage is not the card it is on.
+      const card = mode + "|" + (view.chip || "") + "|" + (view.sub || "");
+      if (e.repeat || (card === accepted && Date.now() - acceptedAt < 2000)) return;
+      accepted = card; acceptedAt = Date.now();
       send({ kind: "accept", stage: mode, t_ms: Date.now() });
       return;
     }
@@ -343,7 +350,7 @@
 
   window.__lychee = {
     app: APP,
-    render(v) { view = v || { mode: "silent" }; paint(); },
+    render(v) { view = v || { mode: "silent" }; if (accepted && accepted !== (view.mode + "|" + (view.chip || "") + "|" + (view.sub || ""))) accepted = ""; paint(); },
     exec(on) { exec = Math.max(0, exec + (on ? 1 : -1)); },
     state() {
       return {
