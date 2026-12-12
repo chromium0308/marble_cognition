@@ -13,3 +13,4 @@
 2026-12-12 11:30 UTC | builder (claude) for chromium | #39 L2 learner + verifier + replay cache (learn/learner.py, verify.py, demos.py, MARBLE_LEARNER selector) | claude/l2-learner | CLAIMED
 2026-12-12 12:00 UTC | builder (claude) for chromium | #39 L2 learner + verifier + replay cache | claude/l2-learner | DONE PR (awaiting backtest)
 2026-12-12 12:20 UTC | builder (claude) for chromium | #45 L10 convert purchase + invoice decisions to learned rules (data/learned/team, guardrails.py, tests/oracle, CI grep) | claude/l10-convert | CLAIMED
+2026-12-12 13:40 UTC | builder (claude) for chromium | #45 L10 convert purchase + invoice to learned rules | claude/l10-convert | DONE PR (awaiting backtest)

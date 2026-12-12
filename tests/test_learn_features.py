@@ -155,6 +155,7 @@ def test_no_date_is_unknown_not_false(no_provider):
 def test_no_reply_on_screen_asks_to_read_it(no_provider):
     v = inv(None)
     assert set(v) == set(F.feature_spec(INVOICE))
+    assert v.pop("case_status") == "open"  # what the status line says needs no reply
     assert all(isinstance(x, Unknown) and x.question == "Read the latest reply first?" for x in v.values())
 
 
@@ -167,3 +168,19 @@ def test_invoice_sample_cases(no_provider):
     for c in invoice_cases():
         v = features(CaseFacts(INVOICE, c["id"], c, TODAY))
         assert set(v) == set(F.feature_spec(INVOICE))
+
+
+@pytest.mark.parametrize("status,expected", [
+    (None, "open"), ("Open", "open"), ("Status: Open", "open"), ("Follow-up on 2026-12-14", "handled"),
+    ("Reminder drafted", "handled"), ("Follow-up scheduled", "handled"), ("Paid", "closed"), ("Disputed", "closed"),
+    ("Written off", "closed"), ("Unpaid", "open"),
+])
+def test_case_status_reads_the_status_line(status, expected):
+    assert F.case_status(status) == expected
+
+
+def test_date_issue_and_future_dates(no_provider):
+    assert inv("We will pay on Thursday 11 December.")["date_issue"] is True  # 11 Dec 2026 is a Friday
+    assert inv("We will pay on 11 December.")["date_issue"] is False
+    assert inv("Paying 8 Dec and again on 11 Dec.")["future_dates"] == 2
+    assert inv("We will pay on 3 December.")["future_dates"] == 0

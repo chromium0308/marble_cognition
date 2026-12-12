@@ -33,8 +33,9 @@ from .rules import ORDERING_OPS, Condition, Precedence, Rule, RuleAction, RuleSe
 
 # ------------------------------------------------------------------------------------------------ pinned rules
 # Pinned rules are guardrails written in the rule language (brief 2b, section 6). They can only stop the agent short of
-# a switch; the verifier, the trust ladder and the panels treat them like any rule. guardrails.py can replace these
-# registrations; the verifier only ever asks ``pinned_rules(workflow_id)``.
+# a switch; the verifier, the trust ladder and the panels treat them like any rule. They are written in
+# ``marble_cognition/guardrails.py`` (L10), which registers them here on import; the verifier only ever asks
+# ``pinned_rules(workflow_id)``.
 
 _PINNED: dict[str, tuple[Rule, ...]] = {}
 
@@ -47,16 +48,9 @@ def register_pinned(workflow_id: str, rules: Sequence[Rule]) -> None:
 
 
 def pinned_rules(workflow_id: str) -> tuple[Rule, ...]:
+    from .. import guardrails  # noqa: F401  (importing it registers its pinned rules; lazy, so there is no import cycle)
+
     return _PINNED.get(workflow_id, ())
-
-
-register_pinned(PURCHASE, [Rule(
-    id="never_switch_vendor",
-    when=[Condition(feature="preferred_status", op="in", value=["inactive", "missing"]),
-          Condition(feature="has_active_alternate", op="is_true")],
-    action=RuleAction(kind="route", params={"queue": "Vendor review"}),
-    say="The preferred vendor isn't active. An active alternate is not approval to switch, so it goes to vendor review.",
-    pinned=True)])
 
 
 # ------------------------------------------------------------------------------------------------ results

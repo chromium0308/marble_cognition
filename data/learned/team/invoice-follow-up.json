@@ -1,0 +1,98 @@
+{
+  "workflow_id": "invoice-follow-up",
+  "version": 1,
+  "rules": [
+    {
+      "id": "vague_reminder",
+      "when": [
+        {
+          "feature": "case_status",
+          "op": "eq",
+          "value": "open"
+        },
+        {
+          "feature": "reply_issue",
+          "op": "eq",
+          "value": "none"
+        },
+        {
+          "feature": "promise",
+          "op": "eq",
+          "value": "vague"
+        }
+      ],
+      "action": {
+        "kind": "draft_reminder",
+        "params": {},
+        "label": null
+      },
+      "say": "The reply promises payment without a date, so a reminder asks for one.",
+      "source": [
+        "demo-01"
+      ],
+      "pinned": false
+    },
+    {
+      "id": "dated_follow_up",
+      "when": [
+        {
+          "feature": "case_status",
+          "op": "eq",
+          "value": "open"
+        },
+        {
+          "feature": "reply_issue",
+          "op": "eq",
+          "value": "none"
+        },
+        {
+          "feature": "promise",
+          "op": "eq",
+          "value": "dated"
+        },
+        {
+          "feature": "promise_in_past",
+          "op": "is_false",
+          "value": null
+        },
+        {
+          "feature": "promise_hedged",
+          "op": "is_false",
+          "value": null
+        },
+        {
+          "feature": "promise_conditional",
+          "op": "is_false",
+          "value": null
+        },
+        {
+          "feature": "date_issue",
+          "op": "is_false",
+          "value": null
+        },
+        {
+          "feature": "future_dates",
+          "op": "le",
+          "value": 1
+        },
+        {
+          "feature": "days_until_promise",
+          "op": "le",
+          "value": 90
+        }
+      ],
+      "action": {
+        "kind": "schedule_follow_up",
+        "params": {},
+        "label": null
+      },
+      "say": "The reply promises payment on a clear date, so follow up the next business day after it.",
+      "source": [
+        "demo-02"
+      ],
+      "pinned": false
+    }
+  ],
+  "precedence": [],
+  "default": "ask"
+}

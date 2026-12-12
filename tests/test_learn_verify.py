@@ -5,11 +5,11 @@ import itertools
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from oracle.old_decider import OldRuleDecider
 from learn_fakes import (HAS_ALT, NO_WHY, OVER, STATUS_INACTIVE, SWITCH_RULE, WITH_WHY_ALT, WITH_WHY_BEST, WITHIN,
                          FakeOpenAI, rule, seed_script)
 from learn_strategies import ENUM, NUMS, SPEC, conditions
 
-from marble_cognition.decider import RuleDecider
 from marble_cognition.learn import verify as V
 from marble_cognition.learn.demos import Demonstration, purchase_demos
 from marble_cognition.learn.evaluate import _holds, evaluate
@@ -19,7 +19,7 @@ from marble_cognition.learn.rules import Condition, Precedence, RuleSet
 from marble_cognition.models import PURCHASE, Action, CaseFacts, TrackerState
 
 DEMOS = purchase_demos()
-RD = RuleDecider()
+RD = OldRuleDecider()  # the hand-written rules are the reference for G-learn-3 (oracle since L10)
 
 
 def facts(fields, case_id="X-1"):

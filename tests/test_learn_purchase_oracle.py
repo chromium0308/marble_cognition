@@ -9,7 +9,9 @@ import math
 
 import pytest
 
-from marble_cognition.decider import PURCHASE_RULES, RuleDecider, demo_feedback
+from oracle.old_decider import PURCHASE_RULES, OldRuleDecider
+
+from marble_cognition.decider import demo_feedback
 from marble_cognition.learn.evaluate import evaluate
 from marble_cognition.learn.features import allowed_actions, feature_spec, features
 from marble_cognition.learn.rules import Condition, Rule, RuleAction, RuleSet, lint
@@ -17,7 +19,7 @@ from marble_cognition.models import PURCHASE, CaseFacts, TrackerState
 from marble_cognition.traces import purchase_cases
 
 TODAY = "2026-12-07"
-RD = RuleDecider()
+RD = OldRuleDecider()
 
 
 def _r(rid, conds, queue, source, say):

@@ -563,6 +563,10 @@ def test_slow_decider_never_stalls_the_ticker(browser, tmp_path, monkeypatch):
     import marble_cognition.browser.runtime as R
 
     monkeypatch.setattr(R, "DECIDER_TIMEOUT_S", 0.5)
+    from marble_cognition.learn import features as F
+    from marble_cognition.learn.demos import demo_label_provider
+
+    F.set_text_provider(demo_label_provider)  # no trained reply model yet: the two sample replies are hand-labelled
     slow = SlowDecider()
     rt = open_desk(browser, "invoice", out=tmp_path, log=lambda *_: None, **real("invoice", slow))
     page = rt.page
@@ -574,13 +578,15 @@ def test_slow_decider_never_stalls_the_ticker(browser, tmp_path, monkeypatch):
         rt.tick()
         assert time.monotonic() - t0 < 0.5  # waited DECIDER_WAIT_S at most, not the backend's 30 s
         assert rt.mode == "silent"  # nothing to say while it thinks
-        # After the timeout the rules answer instead: the follow-up offer appears.
-        assert rt.run(until=lambda: rt.mode == "offer", timeout_s=4), rt.nudge
+        # After the timeout the rules answer instead. The learned rule has one demo behind it (confidence 0.70), so the
+        # policy asks about the follow-up rather than offering it.
+        assert rt.run(until=lambda: rt.mode == "ask", timeout_s=4), rt.nudge
         assert rt.nudge.proposal.action.params == {"date": "2026-12-14"}
         calls = slow.calls
         rt.run(timeout_s=0.6)
         assert slow.calls == calls  # cached by facts + state: no new call for the same screen
     finally:
+        F.set_text_provider(None)
         slow.release.set()
         page.context.close()
 

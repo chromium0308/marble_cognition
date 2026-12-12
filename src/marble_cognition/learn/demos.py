@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from ..models import PURCHASE, Action, CaseFacts
+from ..models import INVOICE, PURCHASE, Action, CaseFacts
 
 
 @dataclass(frozen=True)
@@ -49,3 +49,42 @@ def purchase_demos(*, with_why: bool = True, today: str = "2026-12-07") -> list[
 
 def action_json(a: Action) -> dict[str, Any]:
     return {"kind": a.kind, "params": dict(a.params)}
+
+
+# What the two sample replies say, labelled by hand. Stands in for the learned reply classifier (L11) wherever the rule
+# sets are built and verified offline (scripts/build_team_rules.py, tests). Never used at runtime: with no trained model
+# the runtime reads every reply as UNKNOWN and asks.
+INVOICE_DEMO_LABELS: dict[str, dict[str, Any]] = {
+    "We are looking into this and expect to pay soon.": {
+        "reply_issue": "none", "promise": "vague", "promise_hedged": False, "promise_conditional": False},
+    "Thanks for checking. We will pay this Friday, 11 December.": {
+        "reply_issue": "none", "promise": "dated", "promise_hedged": False, "promise_conditional": False},
+}
+
+_INVOICE_SAVES = {"Save draft": ("draft_reminder", "Draft a reminder"),
+                  "Save follow-up": ("schedule_follow_up", "Schedule a follow-up")}
+
+
+def invoice_demos(*, today: str = "2026-12-07") -> list[Demonstration]:
+    """demo-01 (INV-118: reminder) and demo-02 (INV-204: follow-up). The rollouts carry the clicks, the reply text comes
+    from ``data/cases/invoice.json`` (what the desk showed). Params the desk fills in (body, date) are not part of a rule."""
+    from ..traces import invoice_cases, load_all
+
+    _, rollouts = load_all()[INVOICE]
+    cases = {c["id"]: c for c in invoice_cases()}
+    out: list[Demonstration] = []
+    for r in rollouts:
+        case_id = re.match(r"^(INV-\d+)", r.events[0].target)
+        save = next((e.target for e in r.events if e.target in _INVOICE_SAVES), None)
+        if not case_id or save is None or case_id.group(1) not in cases:
+            continue
+        kind, label = _INVOICE_SAVES[save]
+        cid = case_id.group(1)
+        out.append(Demonstration(id=r.id, facts=CaseFacts(INVOICE, cid, dict(cases[cid]), today),
+                                 action=Action(kind, {}, label), why=None))
+    return out
+
+
+def demo_label_provider(reply: str) -> dict[str, Any]:
+    """A text provider (``features.set_text_provider``) that knows only the two sample replies; unseen text gets nothing."""
+    return dict(INVOICE_DEMO_LABELS.get(" ".join(reply.split()), {}))

@@ -13,6 +13,7 @@ Money and vendor parsing stay in ``decider.py`` (perception, tested); this modul
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any, Callable, Literal, Mapping
 
@@ -164,6 +165,7 @@ register_workflow(WorkflowFeatures(
 REPLY_ISSUES = ("none", "dispute", "already_paid", "bank_details", "not_received", "copy", "wrong_amount", "partial",
                 "contact_change", "cant_pay")
 PROMISES = ("none", "vague", "dated", "negated")
+CASE_STATUSES = ("open", "handled", "closed")
 TEXT_FEATURES = ("reply_issue", "promise", "promise_hedged", "promise_conditional")
 
 INVOICE_FEATURES = (
@@ -176,6 +178,12 @@ INVOICE_FEATURES = (
     Feature("days_until_promise", "number", "Days from the desk's today to the latest date the reply names "
             "(negative = already past)."),
     Feature("promise_in_past", "bool", "The latest date the reply names is before the desk's today."),
+    Feature("date_issue", "bool", "The latest date is ambiguous ('next Tuesday', '11/12') or its weekday and day number "
+            "disagree ('Thursday 11 December' when 11 December is a Friday)."),
+    Feature("future_dates", "number", "How many different dates, today or later, the reply names."),
+    Feature("case_status", "enum", "What the desk's status line says about the case: open (nothing done yet), handled "
+            "(a follow-up or reminder is already scheduled or drafted) or closed (paid, disputed, written off, cancelled).",
+            CASE_STATUSES),
 )
 
 # The learned reply classifier (L11, learn/text.py) plugs in here: reply text -> {feature name: value or Scored}.
@@ -188,19 +196,35 @@ def set_text_provider(fn: TextProvider | None) -> None:
     _TEXT_PROVIDER = fn
 
 
+def get_text_provider() -> TextProvider | None:
+    return _TEXT_PROVIDER
+
+
+_HANDLED = re.compile(r"\bfollow-?up on\b|\breminder drafted\b|\bdrafted\b|\bscheduled\b", re.I)
+_CLOSED = re.compile(r"\b(?<!un)paid\b|\bdisputed\b|\bwritten off\b|\bcancel", re.I)
+
+
+def case_status(raw: Any) -> str:
+    """Reads the desk's status line (perception: what it says, not what to do about it)."""
+    text = re.sub(r"^status:\s*", "", " ".join(str(raw or "").split()), flags=re.I)
+    return "handled" if _HANDLED.search(text) else "closed" if _CLOSED.search(text) else "open"
+
+
 def _invoice_features(facts: CaseFacts) -> dict[str, FeatureValue]:
     from datetime import date
 
     from ..dates import find_dates
 
     f = facts.fields or {}
+    status = case_status(f.get("status"))
     reply = f.get("reply")
     if not isinstance(reply, str) or not reply.strip():
         no_reply = Unknown("the customer's latest reply (not on screen)", question="Read the latest reply first?")
-        return {name: no_reply for name in (*TEXT_FEATURES, "days_until_promise", "promise_in_past")}
+        return {**{name: no_reply for name in (*TEXT_FEATURES, "days_until_promise", "promise_in_past", "date_issue",
+                                              "future_dates")}, "case_status": status}
     reply = " ".join(reply.split())
 
-    out: dict[str, FeatureValue] = {}
+    out: dict[str, FeatureValue] = {"case_status": status}
     got = dict(_TEXT_PROVIDER(reply)) if _TEXT_PROVIDER else {}
     for name in TEXT_FEATURES:
         out[name] = got[name] if name in got else Unknown(f"{name.replace('_', ' ')} (no reply classifier available)")
@@ -209,14 +233,16 @@ def _invoice_features(facts: CaseFacts) -> dict[str, FeatureValue]:
         today = date.fromisoformat(facts.today)
     except ValueError:
         bad = Unknown(f"the desk date '{facts.today}'", question="What is today's date on the desk?")
-        return {**out, "days_until_promise": bad, "promise_in_past": bad}
+        return {**out, "days_until_promise": bad, "promise_in_past": bad, "date_issue": bad, "future_dates": bad}
     dates = find_dates(reply, today)
     if not dates:
         none = Unknown("a date in the reply (it names none)")
-        out.update(days_until_promise=none, promise_in_past=none)
+        out.update(days_until_promise=none, promise_in_past=none, date_issue=none, future_dates=none)
     else:
         latest = max(d.date for d in dates)  # several dates: the latest is the real promise
-        out.update(days_until_promise=(latest - today).days, promise_in_past=latest < today)
+        pick = next(d for d in dates if d.date == latest)
+        out.update(days_until_promise=(latest - today).days, promise_in_past=latest < today,
+                   date_issue=bool(pick.issues), future_dates=len({d.date for d in dates if d.date >= today}))
     return out
 
 
