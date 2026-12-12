@@ -407,7 +407,8 @@ class DeskRuntime:
         if facts is None:
             return None
         key = (facts.case_id, repr(sorted(facts.fields.items())), facts.today, state.phase, state.node_id,
-               self.user_id, tuple(r.id for r in self.profile.rules) if self.profile else ())
+               self.user_id, tuple(r.id for r in self.profile.rules) if self.profile else (),
+               tuple((h.id, h.value) for h in self.profile.habits()) if self.profile else ())
         self._proposal_key = key
         if key in self._cache:
             self._cache.move_to_end(key)

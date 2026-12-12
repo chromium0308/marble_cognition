@@ -4,9 +4,17 @@
   "rules": [
     {
       "id": "no_exact_date_reminder",
-      "kind": "no_exact_date_reminder",
+      "kind": "learned",
       "say": "No exact date in the reply means a reminder, not a follow-up",
-      "source": "INV-322"
+      "source": "INV-322",
+      "feature": "no_exact_date",
+      "action_kind": "draft_reminder",
+      "date_rule": "",
+      "sources": [
+        "INV-322",
+        "INV-323",
+        "INV-324"
+      ]
     }
   ]
 }

@@ -42,10 +42,14 @@ def test_vague_week_alex_follow_up_sam_reminder(store, reply):
 
 
 def test_exact_date_is_team_default_for_both(store):
+    """No personal rule fires on an exact date: the action kind is the team's. Only a habit may fill the date (Sam)."""
     reply = "We will pay this Friday, 11 December."
     base = RuleDecider().propose(facts(reply))
-    for user in ("alex", "sam"):
-        assert propose(store, user, reply) == base
+    assert propose(store, "alex", reply) == base  # Alex has no follow-up habit
+    s = propose(store, "sam", reply)
+    assert s.action.kind == base.action.kind == "schedule_follow_up" and s.rule_id == base.rule_id is None
+    assert s.action.params["date"] == "2026-12-15" and base.action.params["date"] == "2026-12-14"  # Sam: +1 business day
+    assert "habit" in s.rationale
 
 
 def test_new_person_gets_team_default(store):
@@ -126,6 +130,7 @@ def test_forget_one_rule_and_rhythm(store):
     p = store.load("alex")
     assert p.forget("rule", "vague_week_monday") and not p.rules
     assert p.forget("rhythm") and not thresholds(p.rhythm).learned_pace
+    assert p.forget("habit", "reminder_signoff") and p.habits() == []
     assert not p.forget("rule", "nope")
     store.save(p)
     q = store.load("alex")
@@ -155,8 +160,8 @@ def test_new_person_ids_do_not_collide(store):
 
 def test_know_lists_rules_and_rhythm(store):
     rows = store.load("alex").know()
-    assert [r["kind"] for r in rows] == ["rule", "rhythm"]
-    assert "INV-311" in rows[0]["text"] and "0.6 s" in rows[1]["text"]
+    assert [r["kind"] for r in rows] == ["rule", "habit", "rhythm"]
+    assert "INV-311" in rows[0]["text"] and "Best, Alex" in rows[1]["text"] and "0.6 s" in rows[2]["text"]
 
 
 def test_tracked_seed_files_match_the_seed_code(tmp_path):
@@ -164,5 +169,5 @@ def test_tracked_seed_files_match_the_seed_code(tmp_path):
     from marble_cognition.profile import PROFILES_DIR
     seed(ProfileStore(tmp_path))
     for u in ("alex", "sam"):
-        for f in ("profile.json", "rhythm.json"):
+        for f in ("profile.json", "rhythm.json", "demos.json", "outcomes.json"):
             assert json.loads((PROFILES_DIR / u / f).read_text()) == json.loads((tmp_path / u / f).read_text())
