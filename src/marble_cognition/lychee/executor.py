@@ -26,6 +26,7 @@ class ExecResult:
     reply_id: str = ""
     reply_text: str = ""
     elapsed_s: float = 0.0
+    refused: bool = False  # nothing was written because the person has unsent work in the way
 
 
 def _field_text(v: Any) -> str:
@@ -49,31 +50,53 @@ class Executor:
                 pass
 
     # -- file --------------------------------------------------------------------------------------------------------
-    def file_ticket(self, msg_id: str, fields: dict[str, Any], progress: Callable[[str], None] = lambda _t: None) -> ExecResult:
-        t0 = time.monotonic()
-        self._guard(True)
-        step = "start"
+    # Two writes, two confirmations: `file_issue` (Jira) and, after the person confirms the real key, `send_reply` (Slack).
+    def _form_has_content(self) -> bool:
+        return bool(self.jira.evaluate(
+            "() => { const f = document.getElementById('create-form'); return !!f && !f.hidden && "
+            "['summary','steps','labels','link'].some(id => (document.getElementById(id) || {value: ''}).value.trim() !== ''); }"))
+
+    def _draft(self, msg_id: str) -> str:
         try:
-            j, s, to = self.jira, self.slack, self.timeout_ms
+            return str(self.slack.evaluate("id => (window.__slack && window.__slack.draft) ? window.__slack.draft(id) : ''", msg_id) or "").strip()
+        except Exception:
+            return ""
+
+    def check_clear(self, msg_id: str) -> str:
+        """Why Lychee must not start (empty string = clear): it never destroys the person's unsent work."""
+        if self._form_has_content():
+            return "You have a half-filled Jira form; Lychee won't discard it"
+        if self._draft(msg_id):
+            return f"You have an unsent draft in {msg_id}; Lychee won't overwrite it"
+        return ""
+
+    def file_issue(self, msg_id: str, fields: dict[str, Any], progress: Callable[[str], None] = lambda _t: None) -> ExecResult:
+        """Create the Jira issue and verify it on screen. On a failure after Create the result still carries the key."""
+        t0 = time.monotonic()
+        refusal = self.check_clear(msg_id)
+        if refusal:
+            return ExecResult(False, refusal, refused=True)
+        self._guard(True)
+        step, key, url = "start", "", ""
+        try:
+            j, to = self.jira, self.timeout_ms
             progress("Filing…")
             step = "open the form"
-            if j.locator("#create-form").is_visible():
-                j.get_by_role("button", name="Cancel", exact=True).click(timeout=to)  # start from a clean form
             j.get_by_role("button", name="Create issue", exact=True).click(timeout=to)
             j.locator("#create-form").wait_for(state="visible", timeout=to)
             self._pause(j)
-            for label, key in (("Summary", "summary"), ("Steps to reproduce", "steps")):
+            for label, k in (("Summary", "summary"), ("Steps to reproduce", "steps")):
                 step = f"fill {label}"
-                j.get_by_label(label, exact=True).fill(_field_text(fields.get(key)), timeout=to)
+                j.get_by_label(label, exact=True).fill(_field_text(fields.get(k)), timeout=to)
                 self._pause(j)
-            for label, key in (("Component", "component"), ("Priority", "priority")):
-                if fields.get(key):
+            for label, k in (("Component", "component"), ("Priority", "priority")):
+                if fields.get(k):
                     step = f"choose {label}"
-                    j.get_by_label(label, exact=True).select_option(label=_field_text(fields[key]), timeout=to)
+                    j.get_by_label(label, exact=True).select_option(label=_field_text(fields[k]), timeout=to)
                     self._pause(j)
-            for label, key in (("Labels", "labels"), ("Slack link", "link")):
+            for label, k in (("Labels", "labels"), ("Slack link", "link")):
                 step = f"fill {label}"
-                j.get_by_label(label, exact=True).fill(_field_text(fields.get(key)), timeout=to)
+                j.get_by_label(label, exact=True).fill(_field_text(fields.get(k)), timeout=to)
             self._pause(j)
             step = "click Create"
             j.get_by_role("button", name="Create", exact=True).click(timeout=to)
@@ -85,17 +108,35 @@ class Executor:
             if not m:
                 return ExecResult(False, f"Jira did not confirm the ticket: {toast.inner_text()!r}", elapsed_s=time.monotonic() - t0)
             key = m.group(1)
+            url = JIRA_BROWSE + key
             step = "verify the row"
             row = j.locator(f'tr[data-key="{key}"]')
             row.wait_for(state="visible", timeout=to)
             row_text = " ".join(row.inner_text(timeout=to).split())
             want = str(fields.get("summary") or "")
             if want and want not in row_text:
-                return ExecResult(False, f"{key} is listed but its summary differs: {row_text!r}", ticket=key, elapsed_s=time.monotonic() - t0)
-            url = JIRA_BROWSE + key
+                return ExecResult(False, f"{key} created, but its summary differs: {row_text!r}", ticket=key, url=url, elapsed_s=time.monotonic() - t0)
             self._pause(j)
+            return ExecResult(True, f"Filed {key}", key, url, elapsed_s=time.monotonic() - t0)
+        except Exception as e:  # a missing control or a timeout: report it (keeping the key if Create already ran), never crash
+            msg = f"stopped at '{step}': {type(e).__name__}: {str(e).splitlines()[0][:160]}"
+            return ExecResult(False, f"{key} created, but {msg}" if key else msg, ticket=key, url=url, elapsed_s=time.monotonic() - t0)
+        finally:
+            self._guard(False)
 
-            progress(f"Filed {key} · replying in the thread…")
+    def send_reply(self, msg_id: str, key: str, progress: Callable[[str], None] = lambda _t: None) -> ExecResult:
+        """Reply `Filed <key>: <url>` in the message's thread and verify it is visible. Never overwrites a draft."""
+        t0 = time.monotonic()
+        url = JIRA_BROWSE + key
+        draft = self._draft(msg_id)
+        if draft:
+            return ExecResult(False, f"{key} created, reply not sent: you have an unsent draft in {msg_id}; Lychee won't overwrite it",
+                              ticket=key, url=url, refused=True)
+        self._guard(True)
+        step = "start"
+        try:
+            s, to = self.slack, self.timeout_ms
+            progress(f"Replying in {msg_id}…")
             step = "open the thread"
             s.get_by_role("button", name=f"Open thread {msg_id}", exact=True).click(timeout=to)
             s.locator("#thread").wait_for(state="visible", timeout=to)
@@ -109,13 +150,24 @@ class Executor:
             shown = s.locator("#thread .reply", has_text=key).last
             shown.wait_for(state="visible", timeout=to)
             if reply not in " ".join(shown.inner_text(timeout=to).split()):
-                return ExecResult(False, f"the reply is not visible in the thread for {msg_id}", ticket=key, url=url, elapsed_s=time.monotonic() - t0)
+                return ExecResult(False, f"{key} created, but the reply is not visible in the thread for {msg_id}", ticket=key, url=url,
+                                  elapsed_s=time.monotonic() - t0)
             rid = shown.get_attribute("data-reply-id", timeout=to) or ""
             return ExecResult(True, f"Filed {key} · replied in thread", key, url, rid, reply, time.monotonic() - t0)
-        except Exception as e:  # a missing control or a timeout: report it, never crash the loop
-            return ExecResult(False, f"stopped at '{step}': {type(e).__name__}: {str(e).splitlines()[0][:160]}", elapsed_s=time.monotonic() - t0)
+        except Exception as e:
+            return ExecResult(False, f"{key} created, reply failed: stopped at '{step}': {type(e).__name__}: {str(e).splitlines()[0][:120]}",
+                              ticket=key, url=url, elapsed_s=time.monotonic() - t0)
         finally:
             self._guard(False)
+
+    def file_ticket(self, msg_id: str, fields: dict[str, Any], progress: Callable[[str], None] = lambda _t: None) -> ExecResult:
+        """Both writes back to back (scripts and tests only; the live runtime confirms each one separately)."""
+        a = self.file_issue(msg_id, fields, progress)
+        if not a.ok:
+            return a
+        b = self.send_reply(msg_id, a.ticket, progress)
+        b.elapsed_s += a.elapsed_s
+        return b
 
     # -- undo --------------------------------------------------------------------------------------------------------
     def undo(self, msg_id: str, ticket: str, reply_id: str) -> ExecResult:
@@ -135,7 +187,8 @@ class Executor:
                 step = f"delete {ticket}"
                 j.get_by_role("button", name=f"Delete {ticket}", exact=True).click(timeout=to)
                 j.locator(f'tr[data-key="{ticket}"]').wait_for(state="detached", timeout=to)
-            return ExecResult(True, f"Undone: deleted the reply and {ticket}", ticket, elapsed_s=time.monotonic() - t0)
+            what = f"the reply and {ticket}" if reply_id else ticket
+            return ExecResult(True, f"Undone: deleted {what}", ticket, elapsed_s=time.monotonic() - t0)
         except Exception as e:
             return ExecResult(False, f"undo stopped at '{step}': {type(e).__name__}: {str(e).splitlines()[0][:160]}", ticket=ticket, elapsed_s=time.monotonic() - t0)
         finally:

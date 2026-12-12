@@ -279,6 +279,7 @@
       return id;
     },
     openThreadId: () => openId,
+    draft: (id) => (id === openId ? el("reply-text").value : drafts.get(id) || ""),  // unsent text in that thread's Reply box
   };
 
   DATA.seed.forEach((m) => add(m, false));

@@ -20,7 +20,7 @@ from playwright.sync_api import sync_playwright
 from .desks import jira_url, slack_url
 from .overlay import install
 from .recipe import RecipeStore
-from .runtime import OUT, SEEDS, VIEWPORT, LycheeRuntime
+from .runtime import OUT, SEEDS, VIEWPORT, LycheeRuntime, write_not_running
 
 HEADED_HINT = (
     "Lychee: Slack (left) and Jira (right) are open. Do the task once yourself: open a bug thread, copy the link, "
@@ -144,6 +144,9 @@ def run_live(args) -> int:
         browser = launch(pw, args.headless, log)
         rt = None
         try:
+            if flag:  # SIGTERM during browser start: do not even open the desks
+                log(f"[signal] {signal.Signals(flag['signum']).name}: shut down during startup")
+                return 0
             rt = open_desks(browser, recipes, out_dir=out, runs_dir=runs_dir, status_file=status_file,
                             headless=args.headless, slow_ms=0 if args.headless else 250, log=log)
             rt.parent_pid = parent_pid
@@ -161,6 +164,8 @@ def run_live(args) -> int:
         finally:
             if rt is not None:
                 rt.close()
+            else:
+                write_not_running(status_file)  # interrupted or failed during startup
             close_browser(browser)
     return 0
 

@@ -61,6 +61,14 @@
     if (!isEditable(a) || !document.hasFocus()) return false;
     return owned === a || (a.value !== undefined && a.value !== "");
   };
+  // Any focused text control (even one the desk focused by itself) owns the keyboard: Lychee's keys pass through to it.
+  const typingHere = () => isEditable(document.activeElement);
+  // A caret nobody put there (the desk's auto-focus) is released when the card asks for a key, so Tab/digits/u reach Lychee
+  // only when no field is focused; a field the person focuses afterwards keeps its keys.
+  const releaseAutoFocus = () => {
+    const a = document.activeElement;
+    if (isEditable(a) && owned !== a && (a.value === undefined || a.value === "")) a.blur();
+  };
   const inOverlay = (e) => !!host && e.composedPath().includes(host);
   let lastPush = 0;
   const pushAct = (force) => {
@@ -119,16 +127,16 @@
   document.addEventListener("keydown", (e) => {
     if (exec || inOverlay(e)) return;
     const plain = !e.altKey && !e.ctrlKey && !e.metaKey;
-    const editable = busy();
+    const editable = typingHere();
     const mode = view.mode, shown = visible();
     const key = e.key;
     if (key === "Tab") tabAt = Date.now();
-    if (key === "Tab" && plain && !e.shiftKey && !editable && shown && (mode === "offer" || mode === "preview")) {
+    if (key === "Tab" && plain && !e.shiftKey && !editable && shown && (mode === "offer" || mode === "preview" || mode === "reply")) {
       e.preventDefault(); e.stopImmediatePropagation();
       send({ kind: "accept", t_ms: Date.now() });
       return;
     }
-    if (key === "Escape" && shown && (mode === "offer" || mode === "ask" || mode === "preview")) {
+    if (key === "Escape" && shown && (mode === "offer" || mode === "ask" || mode === "preview" || mode === "reply")) {
       e.preventDefault(); e.stopImmediatePropagation();
       act.last_key_ms = act.last_action_ms = Date.now();
       send({ kind: "dismiss" });
@@ -205,6 +213,7 @@
     .undo{margin-top:4px;font-size:13px;font-weight:600;color:${PINK}}
     .why{margin-top:8px;padding-top:6px;border-top:1px dashed #ecd3da;font-size:12px;color:#5b4650}
     .foot{margin-top:8px;font-size:11px;color:#9a7f88}
+    .undo button{pointer-events:auto;cursor:pointer;font:600 13px system-ui,sans-serif;color:${PINK};background:#fff;border:1px solid #e3bfca;border-radius:8px;padding:2px 10px}
   `;
   function build() {
     host = document.createElement("lychee-overlay");
@@ -221,10 +230,13 @@
     card.innerHTML =
       '<div class="head"><span class="dot"></span><span class="brand">Lychee</span><span class="mode"></span></div>' +
       '<div class="chip"></div><div class="sub"></div><div class="opts"></div><dl></dl>' +
-      '<div class="status"></div><div class="undo"></div><div class="why"></div><div class="foot"></div>';
+      '<div class="status"></div><div class="undo"><button type="button"></button></div><div class="why"></div><div class="foot"></div>';
     root.append(card);
     ui.card = card;
     for (const k of ["mode", "chip", "sub", "opts", "dl", "status", "undo", "why", "foot"]) ui[k] = card.querySelector("." + k) || card.querySelector(k);
+    ui.undoBtn = ui.undo.querySelector("button");
+    // Clickable Undo: works while a field has the keyboard (u / Ctrl+Z then belong to the field).
+    ui.undoBtn.addEventListener("click", (e) => { e.stopPropagation(); if (view.undo > 0) send({ kind: "undo" }); });
     (document.documentElement || document).append(host);
   }
   const visible = () => !!ui.card && !ui.card.hidden;
@@ -235,8 +247,9 @@
     const v = view, m = v.mode || "silent";
     const hasStatus = !!v.status, hasUndo = v.undo > 0;
     ui.card.dataset.mode = m;
+    if (m === "offer" || m === "ask" || m === "preview" || m === "reply") releaseAutoFocus();
     ui.card.hidden = !(m !== "silent" || hasStatus || why);
-    ui.mode.textContent = { offer: "offer", ask: "question", preview: "preview", working: "working", done: "done", silent: "quiet" }[m] || m;
+    ui.mode.textContent = { offer: "offer", ask: "question", preview: "preview", reply: "reply", working: "working", done: "done", silent: "quiet" }[m] || m;
     ui.chip.textContent = v.chip || "";
     ui.chip.hidden = !v.chip;
     ui.sub.textContent = v.sub || "";
@@ -254,7 +267,7 @@
     ui.status.textContent = v.status || "";
     ui.status.className = "status" + (v.ok === false ? " bad" : "");
     ui.status.hidden = !hasStatus;
-    ui.undo.textContent = hasUndo ? `Undo (${v.undo} s) · press u` : "";
+    ui.undoBtn.textContent = hasUndo ? `Undo (${v.undo} s)` : "";
     ui.undo.hidden = !hasUndo;
     ui.why.textContent = why ? "Why: " + (v.reason || "no reason yet") : "";
     ui.why.hidden = !why;
