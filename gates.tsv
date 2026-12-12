@@ -1,1 +1,2 @@
 id	date	change	control	metric	delta	interval_or_P	noise_cost	verdict	builder	reader
+overnight-G-conv-4	2026-12-12	six exact candidate heads	main 38b0e8d	existing tracker oracle tests	all pass	fixed suite	0 observed regressions	pass on individually tested heads	lane builders	omen

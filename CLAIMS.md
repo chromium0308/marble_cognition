@@ -8,3 +8,4 @@
 2026-12-12 09:32 UTC | claude builder L12 labels | L12 (#47): learned tracker label map replaces `_LABELS` (learn/labels.py, gate G-conv-4) | claude/l12-labels | CLAIMED
 2026-12-12 09:36 UTC | claude builder L12 labels | L12 (#47): learned label map in, `_LABELS` deleted, G-conv-4 builder pass | claude/l12-labels | DONE PR #52 (awaiting backtest)
 2026-12-12 10:19 UTC | Omen | Independent new-head backtests #53 #51 #62 #63 #64 #65; no build edits | omen/learning-backtest | CLAIMED
+2026-12-12 10:22 UTC | Omen | Initial independent backtests of #53 #51 #62 #63 #64 #65 | omen/learning-backtest | DONE exact-head reports posted; integrated run pending

@@ -15,3 +15,9 @@ updated: 2026-12-11 21:15 UTC   by: orchestrator (claude)
 ## Files (path, md5)
 | file | md5 | note |
 |---|---|---|
+
+## Learning build handoff and independent backtest
+- Fact: Daksh owns the remaining implementation queue in issue #1 comment 7649831179. Main control is 38b0e8d.
+- Fact: #53 be39d7a, #51 b7d34c0, #62 42b7032, #63 137dd32, #64 a287888 and #65 43f535d passed their individual Windows suites and the paired browser/sample checks. Exact-head reports are on the PRs.
+- Blockers: #51 and the #53/#63 line conflict in CLAIMS.md. Pairwise #62/#64/#65 conflicts overlap browser runtime and overlay, so a combined acceptance run is pending. #65 cannot show live Do on the current desks. Feature lanes E1/L2/L3/L10 and recording integration remain open.
+- Next check-in: the 15-minute learning build schedule. Feature freeze 20:00 Europe/Berlin per the owner brief.
