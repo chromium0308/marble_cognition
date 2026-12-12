@@ -4,12 +4,40 @@ from __future__ import annotations
 from typing import Any
 
 from ..trust import ASK, DO, RUNG_NAMES, Standing
-from .contracts import LearnedRoutine, Suggestion
+from .contracts import LearnedRoutine, Step, Suggestion
 
 HINT_BELOW = 0.5  # under this confidence Marble only mentions it
 UNDO_S = 5
 GUARDRAIL = ("Everything stays on this computer. Steps that send, pay, delete or publish are never done "
              "on their own.")
+# Lychee works like git (docs/NORTH_STAR.md): an offer is a pull request; Merge = accept, Close = decline, Revert = undo.
+MERGE, CLOSE, REVERT = "Merge", "Close", "Revert"
+EMPTY = "(empty)"
+DIFF_MAX = 8
+_VALUE_MAX = 60
+
+
+def _short(v: str, n: int = _VALUE_MAX) -> str:
+    v = " ".join(str(v or "").split())
+    return v if len(v) <= n else v[:n - 1].rstrip() + "…"
+
+
+def diff_rows(steps: list[Step]) -> list[dict[str, str]]:
+    """What a pull request will change, one row per step: a field and its new value, or a click. ``before`` is unknown
+    until Lychee reads the page, so it is left out rather than guessed."""
+    rows = []
+    for st in steps[:DIFF_MAX]:
+        name = (st.target.name if st.target else "") or (st.target.role if st.target else "") or ""
+        if st.kind in ("input", "select") and st.value is not None:
+            rows.append({"field": _short(name, 30) or "field", "after": _short(st.value)})
+        elif st.kind == "navigate":
+            rows.append({"field": "open", "after": _short(st.url or "")})
+        else:
+            verb = {"click": "click", "submit": "submit", "key": "press"}.get(st.kind, st.kind)
+            rows.append({"field": verb, "after": _short(st.value if st.kind == "key" else name)})
+    if len(steps) > DIFF_MAX:
+        rows.append({"field": "…", "after": f"{len(steps) - DIFF_MAX} more steps"})
+    return rows
 
 
 def decide(confidence: float, rung: int, risky: bool, ambiguous: bool) -> str:
@@ -71,8 +99,9 @@ def suggestion_window(kind: str, s: Suggestion, standing: Standing) -> dict[str,
                 "body": "It can send, pay, delete or publish. From now on I'll only offer it.",
                 "tag": "Never automatic", "open_label": "Show me"}
     tag = "Offer" if s.routine.risky else f"{RUNG_NAMES[standing.rung]} · {standing.progress()}"
-    return {"kind": "offer", "caption": "Next step", "case": "", "title": s.question, "quote": "", "why": why,
-            "accept": "Do it", "tag": tag}
+    return {"kind": "offer", "caption": "Pull request", "case": "",
+            "title": f"Lychee opened a pull request: {s.routine.title}", "quote": "", "why": f"{s.question} {why}",
+            "diff": diff_rows(s.steps), "accept": MERGE, "dismiss_label": CLOSE, "tag": tag}
 
 
 def choose_window(question: str, options: list) -> dict[str, Any]:
@@ -91,7 +120,7 @@ def doing(title: str) -> dict[str, Any]:
 
 def done(text: str, remaining_ms: int, can_undo: bool) -> dict[str, Any]:
     return {"kind": "undo", "text": text, "case": "", "can_undo": can_undo, "seconds": UNDO_S,
-            "remaining_ms": remaining_ms}
+            "remaining_ms": remaining_ms, "undo_label": REVERT}
 
 
 def stopped(error: str, steps_done: int, total: int) -> dict[str, Any]:
@@ -99,10 +128,44 @@ def stopped(error: str, steps_done: int, total: int) -> dict[str, Any]:
             "body": f"{error}. {steps_done} of {total} steps done.", "tag": "Nothing else done", "open_label": "Show me"}
 
 
-def learned(routines: list[LearnedRoutine], rung_of, confirm: bool, paused: bool) -> dict[str, Any]:
-    """"What Marble learned": every routine with Forget, plus Pause and Forget everything."""
+def learned(routines: list[LearnedRoutine], rung_of, confirm: bool, paused: bool,
+            main: list[dict] | None = None) -> dict[str, Any]:
+    """"What Marble learned": every routine with Forget, plus Pause and Forget everything, and ``main``: the pull
+    requests the person merged (newest first)."""
     n = len(routines)
     return {"kind": "learned", "confirm": confirm, "paused": paused,
             "title": f"{n} routine{'' if n == 1 else 's'} learned" if n else "Nothing learned yet",
             "rows": [{"id": r.rule_id, "text": r.title, "count": r.support,
-                      "badge": "Offer only" if r.risky else RUNG_NAMES[rung_of(r.rule_id)]} for r in routines]}
+                      "badge": "Offer only" if r.risky else RUNG_NAMES[rung_of(r.rule_id)]} for r in routines],
+            "main": [{"text": m.get("text", ""), "tokens": m.get("tokens", "")} for m in reversed(main or [])][:8]}
+
+
+
+HANDOFF_FIELDS = ("title", "description", "priority", "label")
+
+
+def handoff_window(s: Suggestion, site: str, fields: dict[str, str], why: str, sender: str = "",
+                   source: str = "", topic: str = "") -> dict[str, Any]:
+    """A message just arrived that the person usually files elsewhere: a pull request to create it there. Always a
+    pull request, never automatic: creating it publishes. The diff is the new issue's fields ("(empty)" -> value)."""
+    subtitle = f"From {sender}'s {source} message about {topic}".replace(" ''s", "") if sender else s.question
+    diff = [{"field": k.capitalize(), "before": EMPTY, "after": _short(fields[k])} for k in HANDOFF_FIELDS
+            if fields.get(k)]
+    return {"kind": "offer", "caption": "Pull request", "case": "",
+            "title": f"Lychee opened a pull request to create it in {site}: Merge?", "quote": subtitle,
+            "why": why, "diff": diff, "accept": MERGE, "dismiss_label": CLOSE, "tag": "Pull request"}
+
+
+def handoff_explain(title: str, text: str) -> dict[str, Any]:
+    return {"title": title, "rung": ASK, "text": text,
+            "reason": "Creating an issue publishes it, so I fill it in and you press Create.", "rows": [], "case": "",
+            "guardrail": GUARDRAIL, "tag": "Your trust"}
+
+
+def handoff_paused(n_fields: int, sender: str, commit: str, used_prefill: bool) -> dict[str, Any]:
+    word = commit.split()[0] if commit else "Create"
+    title = f"Filled {n_fields} field{'' if n_fields == 1 else 's'} from {sender}'s message. Review and press {word}."
+    body = ("I opened the new-issue form from its address with the title and description" if used_prefill
+            else "I stopped before") + f" '{commit}'. I won't press it."
+    return {"kind": "stop", "case": "", "title": title, "quote": "", "body": body, "tag": "Paused before write",
+            "open_label": "Show me"}

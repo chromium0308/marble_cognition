@@ -171,6 +171,8 @@ def _segments(ep: Episode, *, keep_trailing_barrier: bool = False) -> list[list[
     events = sorted(ep.events, key=lambda e: e.ts)  # stable for equal timestamps
     runs: list[list[Tok]] = [[]]
     for ev in events:
+        if ev.kind == "message":
+            continue  # someone else's message is not the person's action (cross-site handoffs: handoff.py)
         opaque = ev.kind == "navigate" and ev.opaque_navigation
         secret = ev.kind in ("input", "select") and (ev.value_class == "secret" or _looks_secret_target(ev.target))
         if opaque or secret:

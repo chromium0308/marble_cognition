@@ -1,12 +1,12 @@
-"""marble: Marble watches the owner's own work in their Marble Chrome window, learns their routines and offers help.
+"""marble: Lychee watches the owner's own work in their Lychee Chrome window, learns their routines and offers help.
 
-    uv run --extra desktop marble              # opens Marble Chrome and the glass window, bottom-right
+    uv run --extra desktop marble              # opens Lychee Chrome and the glass window, bottom-right
     uv run --extra desktop marble --no-tray
 
-Press Option+L (Alt+L on Windows) in the Marble Chrome window to make Marble do what it learned right now,
+Press Option+L (Alt+L on Windows) in the Lychee Chrome window to make Lychee do what it learned right now,
 without waiting for a pause. Steps that send, pay, delete or publish are still only offered.
 
-Sign into your sites once in the Marble Chrome window. Click the dot for what Marble learned, Pause, Forget
+Sign into your sites once in the Lychee Chrome window. Click the dot for what Lychee learned, Pause, Forget
 everything and Quit. Everything stays in ~/.marble/personal/. See docs/PERSONAL.md.
 """
 from __future__ import annotations
@@ -80,6 +80,7 @@ async def agent(pw: Any, window: Any, home: Path, stop: threading.Event, parts: 
         await watch_activity(context, marble.activity)
         await capture.start()
         ready(marble)
+        marble.announce()  # connected to Leash or not: said at startup, never silent
         await marble.relearn()
         while not (stop.is_set() or marble.quit or closed.is_set()):
             await marble.tick()
@@ -114,7 +115,7 @@ def run(args: argparse.Namespace, webview: Any, parts: Parts | None = None, os_:
     stop, done, remote = threading.Event(), threading.Event(), _TrayRemote()
     window.on_closed = stop.set
     window.create()
-    tray = None if args.no_tray else start_tray(remote, extra=[("What Marble learned", "learned"),
+    tray = None if args.no_tray else start_tray(remote, extra=[("What Lychee learned", "learned"),
                                                                ("Forget everything…", "forget_all")])
     failed: list[BaseException] = []
 
@@ -130,13 +131,19 @@ def run(args: argparse.Namespace, webview: Any, parts: Parts | None = None, os_:
             failed.append(e)
             print(f"marble: {type(e).__name__}: {e}", file=sys.stderr)
             if "ProcessSingleton" in str(e) or "already in use" in str(e):
-                print("marble: Marble Chrome is already open. Close it (or the other `marble`) and try again.",
+                print("marble: the Lychee Chrome window is already open. Close it (or the other `marble`) and try again.",
                       file=sys.stderr)
         finally:
             window.close()
             done.set()
 
-    webview.start(work)
+    try:
+        webview.start(work)
+    except Exception as e:  # no window system here (a Linux box without GTK/Qt, or no display): say so plainly
+        print(f"marble: can't open the Lychee window ({type(e).__name__}: {e})", file=sys.stderr)
+        if tray is not None:
+            tray.stop()
+        return 1
     stop.set()  # the window is gone: let the agent finish
     done.wait(20)
     if tray is not None:
@@ -160,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError:
         raise SystemExit("marble needs the desktop extra: uv run --extra desktop marble") from None
     args.home.mkdir(parents=True, exist_ok=True)
-    print("Marble is starting. Work in the Marble Chrome window; Marble speaks up bottom-right.")
+    print("Lychee is starting. Work in the Lychee Chrome window; Lychee speaks up bottom-right.")
     return run(args, webview)
 
 
