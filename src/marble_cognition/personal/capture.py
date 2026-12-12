@@ -22,7 +22,7 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -77,8 +77,20 @@ def strip_url(url: str) -> tuple[str, str]:
         return "", ""
     if p.scheme not in CAPTURED_SCHEMES:
         return "", ""
-    origin = f"{p.scheme}://{p.netloc}"
+    origin = f"{p.scheme}://{host_port(p)}"  # never user:password@ from the netloc
     return origin + p.path, origin
+
+
+def host_port(p: SplitResult) -> str:
+    """hostname[:port] of a urlsplit() result: the netloc without any user:password@ in front of it."""
+    host = p.hostname or ""
+    if ":" in host:
+        host = f"[{host}]"  # IPv6
+    try:
+        port = p.port
+    except ValueError:
+        port = None
+    return host + (f":{port}" if port else "")
 
 
 def denied(origin: str, deny: list[str]) -> bool:

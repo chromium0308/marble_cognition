@@ -285,3 +285,20 @@ def test_a_current_main_json_keeps_its_good_entries_and_drops_bad_ones(tmp_path)
     h = Harness(tmp_path, routines=[])
     assert h.marble._main == [good]
     assert "Nightjar" not in (tmp_path / "main.json").read_text()
+
+
+@pytest.mark.parametrize("origin, host", [("https://alice:hunter2@intranet.test", "intranet.test"),
+                                          ("http://alice@10.0.0.7:8080", "10.0.0.7:8080"), ("file://", "this site")])
+def test_credentials_in_an_origin_never_reach_main(tmp_path, origin, host):
+    """Regression (#96 round 4, G): the site in an entry came from the whole netloc, user:password@ included."""
+    from marble_cognition.personal.contracts import Suggestion
+
+    r = routine().model_copy(update={"origin": origin})
+    h = Harness(tmp_path, routines=[r])
+    h.store.all = [episode("ep-a", h.clock.t - 600, origin=origin)]
+    relearn(h)
+    h.marble._to_main(h.marble._pr_summary(Suggestion(routine=r, episode_id="e", confidence=1.0, question="?",
+                                                      steps=r.steps)), None)
+    assert [m["text"] for m in h.marble._main] == [f"{host}: 2 steps (1 click, 1 field)"] * 2
+    raw = (tmp_path / "main.json").read_text(encoding="utf-8")
+    assert "hunter2" not in raw and "alice" not in raw

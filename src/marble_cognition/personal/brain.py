@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 from ..trust import TrustLedger
 from . import act, handoff, population, view
 from . import ladder as llm_ladder
+from .capture import host_port
 from .contracts import Episode, LearnedRoutine, PageEvent, Step, Suggestion, Target
 
 USER = "me"
@@ -687,8 +688,8 @@ class Marble:
         if ok:
             # Hosts only: never the title (Slack text) or the site names read from page titles.
             h = next((x for x in self.handoffs if x.rule_id == s.routine.rule_id), None)
-            where = view._site(h.origin) if h else "the tracker"
-            source = f" from a message in {view._site(h.source_origin)}" if h else ""
+            where = _host(h.origin) if h else "the tracker"
+            source = f" from a message in {_host(h.source_origin)}" if h else ""
             self._to_main(f"Created an issue in {where}{source}", None)
         self._done = _Done(s, page, [], self.clock() + view.UNDO_S, text, False, earns=False)
 
@@ -908,7 +909,7 @@ class Marble:
     def _pr_summary(s: Suggestion) -> str:
         """A merged pull request in main: site and counts of its step kinds, like a "you" entry. Safe by
         construction: never the routine's title, a step's value or any name from the page."""
-        site = view._site(s.routine.origin)
+        site = _host(s.routine.origin)
         return _shape(s.routine.origin, [st.kind for st in s.steps]) or f"{site}: {len(s.steps)} steps"
 
     def _main_add(self, entries: list[dict]) -> None:
@@ -1022,7 +1023,16 @@ def _shape(origin: str, kinds: list[str]) -> str:
     if not n:
         return ""
     parts = ", ".join(f"{c} {_KIND_WORDS[k][c != 1]}" for k, c in counts.items())
-    return f"{view._site(origin)}: {n} step{'' if n == 1 else 's'} ({parts})"
+    return f"{_host(origin)}: {n} step{'' if n == 1 else 's'} ({parts})"
+
+
+def _host(origin: str) -> str:
+    """The site in a main entry: hostname[:port] only. Never user:password@ (capture strips it too; this is the
+    second guard), never a scheme, path or query."""
+    try:
+        return host_port(urlsplit(origin)) or "this site"
+    except ValueError:
+        return "this site"
 
 
 def _main_entry_ok(m: Any) -> bool:
