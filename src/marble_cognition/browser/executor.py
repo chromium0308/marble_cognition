@@ -106,9 +106,14 @@ def snapshot(page, desk: Desk) -> dict[str, str]:
     """What an undo would restore: invoice status + the draft/date fields; purchase receipt."""
     if desk == "purchase":
         return {"receipt": " ".join((page.locator("#receipt").text_content() or "").split())}
-    return page.evaluate("""() => ({
-        status: (document.getElementById('status').textContent || '').replace(/\\s+/g, ' ').trim().replace(/^Status: /, ''),
-        body: document.getElementById('body').value, date: document.getElementById('date').value})""")
+    return page.evaluate("""() => {
+        const $ = id => document.getElementById(id), t = id => $(id) ? $(id).textContent : '';
+        return {
+        status: (t('status') || '').replace(/\\s+/g, ' ').trim().replace(/^Status: /, ''),
+        body: $('body').value, date: $('date').value,
+        // the reversible practice desk (browser/practice/): it has its own "Undo last save" control
+        reversible: !!$('reopen'), receipt: t('receipt'), notice: t('notice'),
+        draft_open: $('draft').open, follow_open: $('follow').open}}""")
 
 
 KEEPS_SAVED = "the desk keeps saved results; edit it there to change it"
@@ -123,6 +128,8 @@ def restorable(desk: Desk, action: Action, prior: Any) -> bool:
     status = prior.get("status")
     if not isinstance(status, str):
         return False
+    if prior.get("reversible") is True:  # the desk keeps the record before each save and can give it back, even "Open"
+        return all(isinstance(prior.get(k), str) for k in ("body", "date", "receipt", "notice"))
     if status == "Reminder drafted":
         return isinstance(prior.get("body"), str) and bool(prior["body"].strip())
     if status.startswith("Follow-up on "):
@@ -139,6 +146,8 @@ def undo(page, desk: Desk, action: Action, case_id: str, prior: dict[str, str]) 
     if facts is None or facts.case_id != case_id:
         return Result(False, f"{case_id} is no longer on screen; nothing was changed")
     status = prior["status"]
+    if prior.get("reversible") is True:
+        return _undo_reversible(page, action, prior)
     try:
         with marked(page):
             if status == "Reminder drafted":
@@ -155,3 +164,25 @@ def undo(page, desk: Desk, action: Action, case_id: str, prior: dict[str, str]) 
     if got != f"Status: {status}":
         return Result(False, f"expected 'Status: {status}' on screen, saw '{got}'")
     return Result(True, f"restored '{status}'")
+
+
+def _undo_reversible(page, action: Action, prior: dict) -> Result:
+    """Undo on the reversible practice desk: press the desk's own "Undo last save", put the form back the way it was
+    (fields, which sections were open), and refuse to say "restored" unless the whole before-state is on screen again."""
+    want = f"Status: {prior['status']}"
+    try:
+        with marked(page):
+            page.locator("#reopen").click()
+            page.evaluate("""p => {
+                const $ = id => document.getElementById(id);
+                $('body').value = p.body; $('date').value = p.date;
+                $('draft').open = p.draft_open; $('follow').open = p.follow_open;}""", prior)
+            got = _wait_text(page.locator("#status"), want)
+    except Exception as e:
+        return Result(False, f"could not undo {action.label}: {type(e).__name__}: {str(e).splitlines()[0]}")
+    now = snapshot(page, "invoice")
+    keys = ("status", "body", "date", "receipt", "notice", "draft_open", "follow_open")
+    wrong = [k for k in keys if now.get(k) != prior.get(k)]
+    if got != want or wrong:
+        return Result(False, f"expected the case back as it was, but {', '.join(wrong) or 'status'} differs on screen")
+    return Result(True, f"restored '{prior['status']}'")

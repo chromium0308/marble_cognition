@@ -18,12 +18,13 @@ from .overlay import overlay_state
 from .runtime import DeskRuntime
 
 
-def open_desk(browser, desk: Desk, case_id: str | None = None, out: Path = OUT, **parts) -> DeskRuntime:
+def open_desk(browser, desk: Desk, case_id: str | None = None, out: Path = OUT, reversible: bool = False,
+              **parts) -> DeskRuntime:
     ctx = browser.new_context(offline=True, viewport=VIEWPORT[desk], bypass_csp=True)
     page = ctx.new_page()
     rt = DeskRuntime(page, desk, out_dir=out, **parts)
     rt.attach()
-    page.goto(desk_url(desk, case_id, out))
+    page.goto(desk_url(desk, case_id, out, reversible))
     rt.start()
     return rt
 
@@ -139,6 +140,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--trust", action="store_true", help="trust ladder: rules earn Offer then Do from your feedback")
     ap.add_argument("--trust-file", type=Path, default=None, help="where trust is kept (default data/learned/trust.json)")
     ap.add_argument("--user", default="default", help="whose trust this is (fictional demo users only)")
+    ap.add_argument("--reversible", action="store_true",
+                    help="invoice desk variant whose saves Ctrl+Z fully restores, so a rule at Do can act live")
     ap.add_argument("--out", type=Path, default=OUT, help="screenshots go here")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):  # Windows consoles can't print "→"/"·" in cp1252
@@ -155,7 +158,8 @@ def main(argv: list[str] | None = None) -> int:
     with sync_playwright() as pw:
         browser = _launch(pw, headless=False)
         try:
-            rt = open_desk(browser, args.desk, args.case if args.desk == "purchase" else None, out=args.out, **parts)
+            rt = open_desk(browser, args.desk, args.case if args.desk == "purchase" else None, out=args.out,
+                           reversible=args.reversible and args.desk == "invoice", **parts)
             print(f"Marble overlay on the {args.desk} desk. Tab accepts, Esc dismisses, ? shows why. "
                   "Close the window to quit.")
             rt.run()
