@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "workflow_id": "slack-bug-to-jira",
+  "rollout_id": "seed-01",
+  "provenance": "synthetic",
+  "recording": null,
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "events": [
+    {
+      "t_ms": 0,
+      "node_id": "read",
+      "target": "Open thread H-1",
+      "type": "click",
+      "app": "slack",
+      "value": null,
+      "x": 430,
+      "y": 212
+    },
+    {
+      "t_ms": 4082,
+      "node_id": "read",
+      "target": "Copy link H-1",
+      "type": "click",
+      "app": "slack",
+      "value": null,
+      "x": 905,
+      "y": 242
+    },
+    {
+      "t_ms": 6540,
+      "node_id": "open",
+      "target": "Create issue",
+      "type": "click",
+      "app": "jira",
+      "value": null,
+      "x": 1118,
+      "y": 96
+    },
+    {
+      "t_ms": 10026,
+      "node_id": "fill",
+      "target": "Summary",
+      "type": "type",
+      "app": "jira",
+      "value": "Checkout button does nothing on Safari"
+    },
+    {
+      "t_ms": 16049,
+      "node_id": "fill",
+      "target": "Steps to reproduce",
+      "type": "type",
+      "app": "jira",
+      "value": "1. Add any item to the cart\n2. Open the checkout page\n3. Click Place order"
+    },
+    {
+      "t_ms": 21070,
+      "node_id": "fill",
+      "target": "Component",
+      "type": "select",
+      "app": "jira",
+      "value": "Checkout"
+    },
+    {
+      "t_ms": 27001,
+      "node_id": "fill",
+      "target": "Labels",
+      "type": "type",
+      "app": "jira",
+      "value": "safari, regression"
+    },
+    {
+      "t_ms": 31060,
+      "node_id": "fill",
+      "target": "Slack link",
+      "type": "type",
+      "app": "jira",
+      "value": "https://northwind.slack.test/archives/bugs/h1"
+    },
+    {
+      "t_ms": 34110,
+      "node_id": "priority",
+      "target": "Priority",
+      "type": "select",
+      "app": "jira",
+      "value": "P1"
+    },
+    {
+      "t_ms": 37049,
+      "node_id": "create",
+      "target": "Create",
+      "type": "click",
+      "app": "jira",
+      "value": null,
+      "x": 688,
+      "y": 702
+    },
+    {
+      "t_ms": 40096,
+      "node_id": "create",
+      "target": "Created SHOP-84",
+      "type": "observe",
+      "app": "jira",
+      "value": "https://northwind.jira.test/browse/SHOP-84"
+    },
+    {
+      "t_ms": 43042,
+      "node_id": "reply",
+      "target": "Reply",
+      "type": "type",
+      "app": "slack",
+      "value": "Filed SHOP-84: https://northwind.jira.test/browse/SHOP-84"
+    },
+    {
+      "t_ms": 47000,
+      "node_id": "reply",
+      "target": "Send reply",
+      "type": "click",
+      "app": "slack",
+      "value": null,
+      "x": 1002,
+      "y": 668
+    }
+  ],
+  "source": {
+    "msg_id": "H-1",
+    "author": "Mara Okafor",
+    "text": "Since yesterday's release the Place order button does nothing on Safari 17. Worked last week, so this looks like a regression. Customers cannot pay.\nSteps to reproduce:\n1. Add any item to the cart\n2. Open the checkout page\n3. Click Place order\nNothing happens and no error is shown.",
+    "permalink": "https://northwind.slack.test/archives/bugs/h1"
+  },
+  "result": {
+    "ticket": "SHOP-84",
+    "url": "https://northwind.jira.test/browse/SHOP-84",
+    "fields": {
+      "summary": "Checkout button does nothing on Safari",
+      "steps": "1. Add any item to the cart\n2. Open the checkout page\n3. Click Place order",
+      "component": "Checkout",
+      "labels": [
+        "safari",
+        "regression"
+      ],
+      "priority": "P1",
+      "link": "https://northwind.slack.test/archives/bugs/h1"
+    },
+    "reply": "Filed SHOP-84: https://northwind.jira.test/browse/SHOP-84"
+  }
+}

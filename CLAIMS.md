@@ -12,6 +12,7 @@
 2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L4 Lychee wiring: runtime, overlay, executor, `uv run lychee --smoke` | lychee-wiring | DONE merged into lychee (#31), 2026-12-12 06:40 UTC
 2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L5 Lychee macOS menu-bar on/off toggle (SwiftUI) | lychee-menubar | DONE merged into lychee (#30 + #34), 2026-12-12 06:40 UTC
 2026-12-12 02:30 UTC | lychee orchestrator (claude, for Daksh24v) | L6 Lychee 3-min demo runbook + fallback screenshots | lychee-runbook | DONE merged into lychee (#32), 2026-12-12 06:40 UTC
+2026-12-12 03:50 UTC | lychee L4 builder (claude) | L4 Lychee wiring: runtime, overlay, executor, uv run lychee --smoke | lychee-wiring | DONE merged into lychee (#31)
 2026-12-12 09:32 UTC | claude builder L12 labels | L12 (#47): learned tracker label map replaces `_LABELS` (learn/labels.py, gate G-conv-4) | claude/l12-labels | CLAIMED
 2026-12-12 09:36 UTC | claude builder L12 labels | L12 (#47): learned label map in, `_LABELS` deleted, G-conv-4 builder pass | claude/l12-labels | DONE PR #52 (awaiting backtest)
 2026-12-12 09:38 UTC | Codex | #48 L5 first PR: expense holdout, G-user-2 traces and gate entry point under evals/ | codex/l5-holdout | CLAIMED
