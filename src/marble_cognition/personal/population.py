@@ -270,6 +270,14 @@ def learn(trajectories: Iterable[dict], min_sites: int = MIN_SITES, top_k: int =
 
 
 # --- using it -------------------------------------------------------------------------------------------------------
+def _contexts(prior: Any) -> dict[str, dict]:
+    """The prior's contexts, or {} for anything that is not a well-formed prior of this version (empty-safe)."""
+    if not isinstance(prior, dict) or prior.get("version") != VERSION or not isinstance(prior.get("contexts"), dict):
+        return {}
+    return {k: v for k, v in prior["contexts"].items()
+            if isinstance(v, dict) and isinstance(v.get("next"), list)}
+
+
 def _step(entry: dict) -> Step:
     return Step(kind="click", target=Target(role=entry["role"], name=entry["name"]))
 
@@ -280,22 +288,21 @@ def lookup(prior: dict | None, pt: str, prev: str,
 
     -> (step, entry, total next actions seen in that context) or None. Risky steps are skipped (never offered), and
     when ``present`` is given, so are steps the page doesn't have."""
-    if not prior:
-        return None
-    contexts = prior.get("contexts") or {}
+    contexts = _contexts(prior)
     for ctx in (_ctx(pt, prev), _ctx(pt, ANY)):
         found = contexts.get(ctx)
         if not found:
             continue
-        for entry in found.get("next", []):
-            if entry.get("kind") != "click" or entry.get("role") not in OFFERABLE_ROLES or not entry.get("name"):
+        for entry in found["next"]:
+            if not isinstance(entry, dict) or not isinstance(entry.get("name"), str) or entry.get("kind") != "click" or entry.get("role") not in OFFERABLE_ROLES or not entry.get("name"):
                 continue
             step = _step(entry)
             if is_risky([step]):
                 continue
             if present is not None and not present(entry["role"], entry["name"]):
                 continue
-            return step, entry, int(found.get("total", 0))
+            total = found.get("total")
+            return step, entry, total if isinstance(total, int) else 0
     return None
 
 
@@ -317,11 +324,13 @@ def suggestion(prior: dict | None, live: Episode | None, url: str, seen: dict) -
     step, entry, total = hit
     address = urlsplit(url)
     origin = f"{address.scheme}://{address.netloc}"
-    rid = PREFIX + hashlib.sha1(json.dumps([pt, entry["key"]]).encode()).hexdigest()[:12]
-    share = entry["count"] / total if total else 0.0
+    key = action_key("click", entry["role"], entry["name"])
+    rid = PREFIX + hashlib.sha1(json.dumps([pt, key]).encode()).hexdigest()[:12]
+    count = entry.get("count") if isinstance(entry.get("count"), int) else 0
+    share = count / total if total else 0.0
     title = f"Click '{entry['name']}' (popular on {pt} pages)"
     routine = LearnedRoutine(rule_id=rid, origin=origin, title=title, trigger=[], steps=[step],
-                             support=int(entry["sites"]), evidence=[], risky=False)
+                             support=int(entry.get("sites") or 0), evidence=[], risky=False)
     question = f"Nothing of yours fits here. Most people click '{entry['name']}' next on a page like this. Do it?"
     return Suggestion(routine=routine, episode_id=live.id, confidence=round(min(share, 0.97), 4), question=question,
                       steps=[step])
@@ -344,7 +353,7 @@ def load(path: Path | None = None) -> dict:
 
 
 def size(prior: dict | None) -> int:
-    return sum(len(c.get("next", [])) for c in ((prior or {}).get("contexts") or {}).values())
+    return sum(len(c["next"]) for c in _contexts(prior).values())
 
 
 def enabled(prior: dict | None, home: Path | None) -> bool:
@@ -364,7 +373,7 @@ def enabled(prior: dict | None, home: Path | None) -> bool:
 def status(home: Path | None = None, path: Path | None = None) -> str:
     prior = load(path)
     src = prior.get("source") or {}
-    return (f"population prior: {size(prior)} steps in {len((prior.get('contexts') or {}))} contexts; "
+    return (f"population prior: {size(prior)} steps in {len(_contexts(prior))} contexts; "
             f"source={src.get('name', 'none')}; sample_only={prior.get('sample_only', True)}; "
             f"enabled={enabled(prior, home)}; file={Path(path or PRIOR_PATH)}")
 
@@ -394,7 +403,7 @@ def evaluate(prior: dict, trajectories: Iterable[dict]) -> dict:
                 blocked += 1
             if hit is not None:
                 fires += 1
-                correct += hit[1]["key"] == key
+                correct += action_key("click", hit[1]["role"], hit[1]["name"]) == key
             prev = key
     return {"steps": steps, "fires": fires, "correct": correct, "baseline_correct": 0,
             "accuracy": round(correct / steps, 4) if steps else 0.0,
@@ -406,7 +415,7 @@ def evaluate(prior: dict, trajectories: Iterable[dict]) -> dict:
 def lookup_unfiltered(prior: dict | None, pt: str, prev: str) -> dict | None:
     """The raw top-1 click for a context, before the safety filter (for reporting what the filter blocks)."""
     for ctx in (_ctx(pt, prev), _ctx(pt, ANY)):
-        found = ((prior or {}).get("contexts") or {}).get(ctx)
+        found = _contexts(prior).get(ctx)
         if found and found.get("next"):
             return found["next"][0]
     return None
