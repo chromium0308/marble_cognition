@@ -319,10 +319,10 @@ class RecordingLearner:
 
 def _simple(**_: Any) -> Learner:
     try:
-        from .simple import SimpleLearner  # E1 (#55)
+        from .simple import SimpleBackend  # E1 (#55) behind this interface (L3)
     except ImportError as e:
         raise LearnerError("MARBLE_LEARNER=simple needs learn/simple.py (E1, #55), which isn't in this build") from e
-    return SimpleLearner()
+    return SimpleBackend()
 
 
 def _replay(cache_dir: str | Path | None = None, **_: Any) -> Learner:

@@ -136,7 +136,9 @@ def test_demo_steps_1_to_5_on_the_purchase_desk(desk, tmp_path):
     rt.page.keyboard.press("Tab")
     wait(rt, lambda: receipt(rt) == "P-104 → Vendor review", "the verified route")
     rt.run(timeout_s=0.6)
-    assert rt.teach.stage == "idle" and "nothing new to learn" in panel(rt)["notice"]  # the rule was right: no new demo
+    # L3: taking the offer records P-104 as one more demo for the rule, quietly (no card, no question)
+    assert rt.teach.stage == "idle" and "recorded P-104 as another example for preferred inactive (2 demos)" in panel(rt)["notice"]
+    assert [r.source for r in store.ruleset.rules if r.id == "preferred_inactive"] == [["P-102", "P-104"]]
 
     # --- P-105: over budget AND inactive vendor: the rules disagree, so it asks which goes first -------------------------------
     switch_to(rt, "P-105")
@@ -155,12 +157,12 @@ def test_demo_steps_1_to_5_on_the_purchase_desk(desk, tmp_path):
     rt.page.locator("marble-teach button.toggle").click()
     rt.run(timeout_s=0.3)
     texts = panel(rt)["rules"]
-    assert any("if the preferred vendor is inactive → Vendor review" in t and "2 demos (P-102, P-105)" in t for t in texts)
+    assert any("if the preferred vendor is inactive → Vendor review" in t and "3 demos (P-102, P-104, P-105)" in t for t in texts)
     assert any("if the request is over budget → Budget review" in t and "1 demo (P-103)" in t for t in texts)
     on_disk = load(tmp_path / "learned" / "purchase-routing.json")
-    assert on_disk.version == 4 and [r.id for r in on_disk.rules] == [r.id for r in store.ruleset.rules]
+    assert on_disk.version == 5 and [r.id for r in on_disk.rules] == [r.id for r in store.ruleset.rules]
     demos = json.loads((tmp_path / "learned" / "purchase-routing.demos.json").read_text())["demos"]
-    assert [d["id"] for d in demos] == ["P-101", "P-102", "P-103", "P-105"]
+    assert [d["id"] for d in demos] == ["P-101", "P-102", "P-103", "P-104", "P-105"]
 
     # the precedence answer sticks: P-105 again is now an offer, not a question
     switch_to(rt, "P-105")

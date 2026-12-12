@@ -10,6 +10,7 @@ Synthetic data only: the demos are the practice desk's own cases.
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Mapping
@@ -23,14 +24,26 @@ from .features import allowed_actions
 from .rules import Condition
 from .simple import (Demo, LearnResult, SimpleLearner, action_short, ambiguity, cond_phrase, conds_phrase, rule_text,
                      stop_for)
+from .verify import learn_and_verify
 
 DATA_LEARNED = REPO / "data" / "learned"
 
 
+def default_backend() -> Any:
+    """The learner for teach mode: ``MARBLE_LEARNER`` if set, else the offline deterministic one (never the network by
+    default: the demo must run with the wifi off)."""
+    from .learner import make_learner
+
+    return make_learner(os.environ.get("MARBLE_LEARNER") or "simple")
+
+
 class RuleStore:
-    def __init__(self, workflow_id: str, root: Path = DATA_LEARNED, learner: SimpleLearner | None = None):
+    def __init__(self, workflow_id: str, root: Path = DATA_LEARNED, learner: Any = None):
+        """``learner``: any L2 ``Learner`` (``make_learner()``); default is ``MARBLE_LEARNER``, else the offline simple one.
+        ``self.learner`` stays the deterministic ``SimpleLearner`` (its own pinned stops)."""
         self.workflow_id, self.root = workflow_id, Path(root)
-        self.learner = learner or SimpleLearner()
+        self.learner = SimpleLearner()
+        self.backend = learner if learner is not None else default_backend()
         self.demos: list[Demo] = []
         self.ruleset = RuleSet(workflow_id=workflow_id)
         self._version = 0
@@ -70,15 +83,47 @@ class RuleStore:
     # --- learning ------------------------------------------------------------------------------------------------
     def preview(self, demo: Demo) -> LearnResult:
         """What learning would give with ``demo`` added (replacing an earlier demo of the same case). Changes nothing."""
-        demos = [d for d in self.demos if d.id != demo.id] + [demo]
-        return self.learner.learn(demos, version=self._version + 1)
+        return self._learn([d for d in self.demos if d.id != demo.id] + [demo])
+
+    def _learn(self, demos: list[Demo]) -> LearnResult:
+        """Demos -> the backend's candidates -> ``verify.learn_and_verify``. A failed or unsafe learner keeps the last good
+        rules (``current``) and comes back as a result with no rule set and the question to show: never an exception."""
+        rejected = []
+        usable = []
+        for d in demos:  # pinned stops come first, whatever the backend says
+            stop = stop_for(self.workflow_id, d.features, self.learner.stops)
+            if stop is not None:
+                rejected.append((d, f"{d.id} falls under a pinned stop ({stop.id}): {stop.say} I won't learn an action there."))
+            else:
+                usable.append(d)
+        if not usable:
+            return LearnResult(None, (), tuple(rejected))
+        if any(d.facts is None for d in usable):  # demos saved before facts were recorded: the simple learner reads them
+            res = self.learner.learn(usable, version=self._version + 1)
+            return LearnResult(res.ruleset, res.used, tuple(rejected) + res.rejected, res.questions, res.candidates)
+        current = self.ruleset.model_copy(update={"version": self._version}) if self.ruleset.rules and self._version else None
+        outcome = learn_and_verify(self.backend, [d.demonstration() for d in usable], self.workflow_id, current=current)
+        if not outcome.learned or outcome.ruleset is None:
+            own = getattr(self.backend, "last", None)  # the simple backend's own questions read better
+            if outcome.error:
+                questions = (f"I couldn't learn from this just now ({outcome.error.split(':')[0]}). Nothing changed.",)
+            elif own is not None and own.questions:
+                questions = tuple(own.questions)
+            else:
+                questions = (outcome.question or "I couldn't learn from this.",)
+            return LearnResult(None, tuple(usable), tuple(rejected), questions)
+        v = self._version + 1
+        rs = outcome.ruleset.model_copy(update={"version": v})
+        survivors = outcome.verification.survivors if outcome.verification else ()
+        return LearnResult(rs, tuple(usable), tuple(rejected), (outcome.question,) if outcome.question else (),
+                           tuple(c.model_copy(update={"version": v}) for c in survivors) or (rs,))
 
     def commit(self, result: LearnResult, kept: str | None = None) -> None:
         """Activate a previewed result. ``kept`` is the id of the demo whose rule the person just pressed Keep on."""
         if not result.ok or result.ruleset is None:
             raise ValueError("only a clean result can be kept")
         self.demos = [replace(d, kept=True) if d.id == kept else d for d in result.used]
-        self.ruleset, self._version, self._result = result.ruleset, result.ruleset.version, None
+        self.ruleset, self._version, self._result = result.ruleset, result.ruleset.version, result
         self._save()
 
     def forget_rule(self, rule_id: str) -> bool:
@@ -87,7 +132,7 @@ class RuleStore:
         if rule is None:
             return False
         self.demos = [d for d in self.demos if d.id not in set(rule.source)]
-        result = self.learner.learn(self.demos, version=self._version + 1) if self.demos else None
+        result = self._learn(self.demos) if self.demos else None
         self.ruleset = result.ruleset if result and result.ruleset else RuleSet(workflow_id=self.workflow_id)
         self._version = max(self._version + 1, self.ruleset.version)
         self.ruleset = self.ruleset.model_copy(update={"version": self._version})
@@ -140,10 +185,15 @@ class LearnedDecider:
 
     def __init__(self, store: RuleStore, fallback=None):
         self.store, self.fallback = store, fallback
+        self.clean: dict[str, tuple[str, str]] = {}  # case -> (rule id, queue) of its last clean, unquestioned proposal
 
     def propose(self, facts: CaseFacts, state: TrackerState | None = None) -> Proposal:
         try:
-            return self._propose(facts)
+            self.clean.pop(facts.case_id, None)
+            p = self._propose(facts)
+            if p.action is not None and p.rule_id and not p.question and facts.workflow_id == self.store.workflow_id:
+                self.clean[facts.case_id] = (p.rule_id, p.action.params.get("queue", ""))
+            return p
         except Exception as e:  # pragma: no cover - defensive
             return Proposal(None, 0.1, f"Couldn't read the case ({type(e).__name__}).",
                             question=f"I couldn't read {facts.case_id}. What should happen next?")

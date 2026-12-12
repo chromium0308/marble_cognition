@@ -205,7 +205,7 @@ def test_simple_plugs_in_behind_the_same_interface(monkeypatch):
             return [WITH_WHY_BEST]
 
     fake = types.ModuleType("marble_cognition.learn.simple")
-    fake.SimpleLearner = SimpleLearner
+    fake.SimpleBackend = SimpleLearner
     monkeypatch.setitem(sys.modules, "marble_cognition.learn.simple", fake)
     monkeypatch.setenv("MARBLE_LEARNER", "simple")
     out = V.learn_and_verify(L.make_learner(), DEMOS, PURCHASE)

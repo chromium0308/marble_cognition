@@ -28,7 +28,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
-from ..models import INVOICE, PURCHASE
+from ..models import INVOICE, PURCHASE, Action, CaseFacts
+from .demos import Demonstration
 from .evaluate import _holds, evaluate
 from .features import Feature, Scored, Unknown, allowed_actions, feature_spec
 from .rules import Condition, Precedence, Rule, RuleAction, RuleSet, _has_cycle
@@ -47,6 +48,7 @@ class Demo:
     action: RuleAction  # what the person chose
     why: str | None = None  # their one sentence, if they gave one
     kept: bool = False  # the person pressed Keep on the rule this demo produced (an explicit confirmation)
+    facts: Mapping[str, Any] | None = None  # {"fields": ..., "today": ...} as on screen: lets any L2 learner see the case
 
     @property
     def action_key(self) -> tuple:
@@ -54,12 +56,23 @@ class Demo:
 
     def to_json(self) -> dict[str, Any]:
         return {"id": self.id, "workflow_id": self.workflow_id, "features": dict(self.features),
-                "action": self.action.model_dump(mode="json"), "why": self.why, "kept": self.kept}
+                "action": self.action.model_dump(mode="json"), "why": self.why, "kept": self.kept,
+                **({"facts": dict(self.facts)} if self.facts else {})}
 
     @classmethod
     def from_json(cls, d: Mapping[str, Any]) -> "Demo":
         return cls(d["id"], d["workflow_id"], dict(d["features"]), RuleAction.model_validate(d["action"]),
-                   d.get("why") or None, bool(d.get("kept", False)))
+                   d.get("why") or None, bool(d.get("kept", False)), d.get("facts") or None)
+
+    def demonstration(self) -> Demonstration:
+        """The same demo as L2's ``Demonstration`` (facts + chosen action), for any ``Learner`` backend."""
+        if not self.facts:
+            raise ValueError(f"demo {self.id} has no recorded facts")
+        queue = self.action.params.get("queue")
+        label = f"Route {self.id} to {queue}" if self.action.kind == "route" and queue else self.action.kind
+        return Demonstration(self.id, CaseFacts(self.workflow_id, self.id, dict(self.facts["fields"]),
+                                                self.facts.get("today") or "2026-12-07"),
+                             Action(self.action.kind, dict(self.action.params), label), self.why)
 
 
 def _akey(a: RuleAction) -> tuple:
@@ -380,6 +393,32 @@ class SimpleLearner:
         primary = primary.model_copy(update={"version": version})
         return LearnResult(primary, tuple(used), tuple(rejected), tuple(dict.fromkeys(questions)),
                            tuple(r.model_copy(update={"version": version}) for r in fits))
+
+
+class SimpleBackend:
+    """``SimpleLearner`` behind L2's ``Learner`` interface (``learn(demos, workflow_id, current) -> candidates``), so
+    ``MARBLE_LEARNER=simple`` goes through ``verify.learn_and_verify`` like every other backend. ``last`` keeps the
+    learner's own words (questions, rejected demos) for the card."""
+
+    name = "simple"
+
+    def __init__(self, inner: SimpleLearner | None = None):
+        self.inner = inner or SimpleLearner()
+        self.last: LearnResult | None = None
+
+    def learn(self, demos: Sequence[Demonstration], workflow_id: str, current: RuleSet | None = None) -> list[RuleSet]:
+        from .features import features
+
+        mine = []
+        for d in demos:
+            snap = snapshot(workflow_id, features(d.facts))
+            if snap is None:
+                continue  # never learn from a case we couldn't read
+            mine.append(Demo(d.id, workflow_id, snap, RuleAction(kind=d.action.kind, params=dict(d.action.params)), d.why))
+        res = self.last = self.inner.learn(mine, version=(current.version if current else 0) + 1)
+        if res.ruleset is None or res.questions:
+            return []
+        return [res.ruleset, *[c for c in res.candidates if c.rules != res.ruleset.rules or c.precedence != res.ruleset.precedence]]
 
 
 def make_learner(name: str | None = None) -> SimpleLearner:

@@ -182,6 +182,8 @@ class DeskRuntime:
                 self.profile = self.store.load(user_id)
             except (ProfileNotFound, ValueError):
                 self.profile = self.store.create_new_person()
+        if self.teach is not None:
+            self.teach.on_user(self.profile.user_id)  # the learned rules are per person, like everything else here
         self._rhythm = RhythmTracker(self.profile.rhythm)
         self._learning = self.learn_seeded or self.profile.user_id.startswith("person-")
         self._unsaved_samples = 0
@@ -216,6 +218,8 @@ class DeskRuntime:
             self._pending = None
             if self.trust is not None:
                 self.trust.reset(uid)  # forget me includes what the ladder learned about them
+            if self.teach is not None:
+                self.teach.forget_everything(uid)  # ...and the rules they taught
             self.log(f"[profile] forgot {uid}: folder deleted")
             self.set_user("new")
             return
@@ -453,8 +457,11 @@ class DeskRuntime:
             return
         a = proposal.action
         say = None if proposal.rule_id else " ".join(p for p in (_SAY.get(a.kind), a.params.get("queue")) if p) or None
+        demos = None
+        if proposal.rule_id and self.teach is not None:  # a learned rule: its text and its evidence (L3)
+            demos, say = self.teach.describe(proposal.rule_id)
         self.trust.configure(self.user_id, key, never_auto=True if (self.desk == "purchase" and a.kind == "route") else None,
-                             say=say)
+                             say=say, demos=demos)
 
     def _check_undo_path(self, nudge: Nudge) -> Nudge:
         """The Do rung only acts where Ctrl+Z can truly put the case back; otherwise the rule just offers."""
