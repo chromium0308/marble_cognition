@@ -1,0 +1,133 @@
+/* Marble Glass — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --desk: #17110d; /* Stand-in for the user's screen behind the window. Previews and the cover only; the real overlay never paints it. */
+  --desk-ink: #3a2e25; /* Skeleton lines of the fake work app behind a preview. */
+  --desk-shape-1: #4b5a66; /* Cool window light on the fake desk, blurred out of focus. */
+  --desk-shape-2: #b0702f; /* Warm lamp glow on the fake desk, blurred out of focus. */
+  --glass: #6b645e57; /* Window fill. Always paired with backdrop-filter blur(var(--blur-glass)) saturate(160%). */
+  --glass-strong: #2a2522eb; /* Fallback fill when blur is unsupported or the user asks for reduced transparency. Also the welcome-back window, which holds more text. */
+  --glass-raised: #00000029; /* Recessed wells inside a window: inputs, quoted content, icon buttons, secondary buttons. Darker than the glass, like the reference's tiles. */
+  --glass-lift: #ffffff24; /* The selected tile or chip, and the current step: lifts lighter than the glass. */
+  --glass-edge: #ffffff2b; /* 1px hairline around every window and raised row. */
+  --ink: #ffffff; /* Primary text on glass and glass-raised in both themes. */
+  --ink-muted: #ffffffb8; /* Secondary text on glass: case meta, reasons, timestamps. */
+  --ink-faint: #ffffff8c; /* Keycap legends and the hint line. 4.5:1 on glass over the desk in both themes; never smaller than 11px. */
+  --accent: #3ee27a; /* Marble's live colour: the glowing presence orb, done ticks, progress, filled trust rungs. */
+  --accent-soft: #3ee27a33; /* Orb halo, selected chip, the current step's row. */
+  --on-accent: #062611; /* Text on an accent fill. */
+  --solid: #f4f1ed; /* Primary button fill: a solid light pill on dark glass, dark on light glass. */
+  --on-solid: #1d1916; /* Text on a solid primary button. */
+  --caution: #ffcf73; /* A branch the agent can't settle: the Ask window's orb and label. Always next to the word, never colour alone. */
+  --caution-soft: #ffcf7333; /* Halo and tag fill for caution. */
+  --stop: #ff8fa8; /* Guardrail stops only. Rose, like a power icon; always labelled 'Stopped'. */
+  --stop-soft: #ff8fa833; /* Halo and tag fill for stop. */
+  --track: #ffffff26; /* Empty progress bar, unfilled trust steps, the undo ring's track. */
+  --keycap: #00000033; /* Keyboard hint background (Tab, Esc, ⌘Z). */
+  --shadow-window: 0 30px 60px -20px #000000a6, 0 8px 20px -8px #00000059; /* Every window, the pill and the dock. */
+  --shadow-highlight: inset 0 1px 0 #ffffff40, inset 0 0 0 1px #ffffff0f; /* Top-edge light on glass. Combine: box-shadow: var(--shadow-highlight), var(--shadow-window). */
+  --shadow-glow: 0 0 14px #3ee27ab3; /* The live orb's glow. */
+  --focus-ring: 0 0 0 2px #ffffff; /* Keyboard focus on buttons, chips and inputs. */
+}
+[data-theme="light"] {
+  --desk: #e9e2da;
+  --desk-ink: #cfc5ba;
+  --desk-shape-1: #a8bccb;
+  --desk-shape-2: #f0c58c;
+  --glass: #ffffff73;
+  --glass-strong: #fbfaf8f0;
+  --glass-raised: #0000000d;
+  --glass-lift: #ffffffa6;
+  --glass-edge: #ffffffb3;
+  --ink: #1b1815;
+  --ink-muted: #4d4640;
+  --ink-faint: #6a625b;
+  --accent: #12873f;
+  --accent-soft: #12873f24;
+  --on-accent: #ffffff;
+  --solid: #1d1a17;
+  --on-solid: #ffffff;
+  --caution: #8a5a00;
+  --caution-soft: #8a5a0019;
+  --stop: #b4234a;
+  --stop-soft: #b4234a17;
+  --track: #0000001a;
+  --keycap: #0000000f;
+  --shadow-window: 0 30px 60px -24px #3a28184d, 0 6px 16px -8px #3a28181f;
+  --shadow-highlight: inset 0 1px 0 #ffffff, inset 0 0 0 1px #ffffff66;
+  --shadow-glow: 0 0 10px #12873f66;
+  --focus-ring: 0 0 0 2px #1d1a17;
+}
+:root {
+  --space-1: 4px; /* Icon to text, keycap padding. */
+  --space-2: 8px; /* Between buttons, between rows. */
+  --space-3: 12px; /* Raised row padding. */
+  --space-4: 16px; /* Window padding; the window's inset from the screen corner. */
+  --space-6: 24px; /* Between sections of the welcome-back window. */
+  --radius-sm: 8px; /* Keycaps, tags. */
+  --radius-md: 16px; /* Recessed wells, inner tiles, inputs. */
+  --radius-lg: 28px; /* Every window card. Big and soft, like the reference panels. */
+  --radius-pill: 999px; /* Buttons, chips, icon buttons, the presence pill and the dock. */
+  --blur-glass: 30px; /* backdrop-filter: blur(var(--blur-glass)) saturate(180%) on every window. */
+  --size-pill: 320px; /* Presence pill and undo toast. */
+  --size-sm: 360px; /* Offer, Ask, Stop. */
+  --size-md: 392px; /* Run, Teach, Finish-for-you, Why. */
+  --size-lg: 440px; /* Welcome back, the one window that summarises. */
+  --font-sans: "Geist", "Inter", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --text-title: 500 17px/22px var(--font-sans); /* One line that says what Marble will do. */
+  --text-body: 400 14px/20px var(--font-sans); /* Reasons, quoted replies, step names. */
+  --text-label: 500 13px/18px var(--font-sans); /* Buttons, chips, row meta. */
+  --text-caption: 400 13px/18px var(--font-sans); /* Sentence-case eyebrow above a title, in ink-muted. One per window. */
+  --text-stat: 400 34px/38px var(--font-sans); /* Big light numerals: the welcome-back counts. */
+  --text-display: 400 44px/48px var(--font-sans); /* Gallery and onboarding headline only. Never inside the corner overlay. */
+  --text-mono: 500 12px/16px var(--font-mono); /* Case ids, amounts, dates, keycaps. */
+}
+.title {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 500;
+  letter-spacing: -0.2px;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.caption {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.stat {
+  font-family: var(--font-sans);
+  font-size: 34px;
+  line-height: 38px;
+  font-weight: 400;
+  letter-spacing: -0.6px;
+}
+.display {
+  font-family: var(--font-sans);
+  font-size: 44px;
+  line-height: 48px;
+  font-weight: 400;
+  letter-spacing: -1px;
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+}

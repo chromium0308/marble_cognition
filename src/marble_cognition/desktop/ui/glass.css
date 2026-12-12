@@ -1,0 +1,40 @@
+/* What the desktop window adds on top of the kit (tokens.css + bundle.css are vendored unchanged, minus the CDN font). */
+
+/* Geist if it is installed locally, else the system's own; nothing is downloaded. */
+:root, [data-theme] {
+  --font-sans: "Geist", "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Inter", system-ui, sans-serif;
+  --font-mono: "Geist Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: transparent; user-select: none; }
+/* Anchored to the docked corner, so a shape that is bigger than the window for one frame grows out of the corner. */
+#stage { position: fixed; right: 0; bottom: 0; width: max-content; }
+#stage > * { animation: mg-in .16s ease-out; }
+@keyframes mg-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #stage > * { animation: none; } .mg-ring .v { animation: none !important; } }
+
+/* The window is the shape: fixed widths, no outer shadow (the OS window is clipped to the radius). */
+#stage .mg-win, #stage .mg-pill { max-width: none; }
+body.host #stage .mg-glass { box-shadow: var(--shadow-highlight); -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.host.solid #stage .mg-glass { background: var(--glass-strong); }
+/* Acrylic already blurs and tints what is behind: the kit's warm tint goes on top, lightened. */
+body.host.acrylic #stage .mg-glass { background: #6b645e33; }
+body.host.acrylic #stage .mg-glass.solid { background: #2a2522b3; }
+
+#stage .mg-head .caption { cursor: pointer; }
+#stage .mg-btn:disabled { opacity: .45; cursor: default; }
+#stage .mg-pill.dot { width: auto; padding: 10px; cursor: pointer; }
+#stage .mg-pill.dot svg { width: 10px; height: 10px; color: var(--ink-muted); }
+#stage .mg-pill.toast { width: auto; min-width: var(--size-pill); max-width: var(--size-lg); }
+#stage .mg-pill .two { flex: 1; min-width: 0; }
+#stage .mg-pill .label { display: block; }
+#stage .mg-line { max-width: var(--size-lg); }
+#stage .mg-reason { margin: 6px 0 0; font-size: 12px; }
+#stage .mg-small { font-size: 12px; }
+#stage .mg-who { font-size: 11px; }
+.glass-gallery { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; justify-content: center; }
+
+/* Preview (screenshots and the gallery): the kit's stand-in desk behind the window, real backdrop blur. */
+body.preview { height: auto; min-height: 100%; overflow: visible; background: var(--desk); }
+body.preview #shot { display: inline-flex; padding: var(--space-6); }
+body.preview #stage { position: static; }
