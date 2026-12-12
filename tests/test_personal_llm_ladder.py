@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace
+from pathlib import Path
 
 import pytest
 
@@ -761,3 +762,21 @@ def test_option_l_population_prior_comes_before_the_llm(monkeypatch, tmp_path):
     h.marble.activity(h.page, "force")
     h.tick()
     assert client.calls == [] and h.kind == "offer"
+
+
+# --- docs/LLM_LADDER.md must describe Leash as its code behaves (PR #97 backtest findings B and C) --------------------
+DOC = Path(__file__).resolve().parents[1] / "docs" / "LLM_LADDER.md"
+
+
+def _leash_section() -> str:
+    text = DOC.read_text(encoding="utf-8")
+    return text[text.index("## What Leash adds"):text.index("## Status")]
+
+
+def test_doc_says_leash_never_re_asks_structured_output():
+    sec = " ".join(_leash_section().split())
+    assert "Quality fallback: not for Lychee" in sec and "skips that check for structured output" in sec
+
+
+def test_doc_says_long_messages_go_to_the_large_model():
+    assert "messages over 220 chars go to gpt-5.4" in " ".join(_leash_section().split())

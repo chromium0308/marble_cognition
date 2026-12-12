@@ -125,10 +125,20 @@ Every card and the Merged toast get a cost line at the bottom:
 Source: [`/home/user/leash/local/README.md`](/home/user/leash/local/README.md) ("What Leash changes", "How savings are
 counted", "Point an app at Leash"). Lychee adds nothing to these claims.
 
-- **Routing, small vs large, with a quality fallback.** Chat Completions with model `auto` (or `gpt-5.4`) are routed:
-  simple requests go to gpt-5.4-mini, hard ones stay on gpt-5.4. When a mini answer looks weak, Leash asks gpt-5.4
-  again and returns that answer. Every other model and endpoint (Responses API, embeddings, files) passes through to
-  OpenAI unchanged.
+- **Routing, small vs large.** Chat Completions with model `auto` (or `gpt-5.4`) are routed: simple requests go to
+  gpt-5.4-mini, hard ones stay on gpt-5.4. Every other model and endpoint (Responses API, embeddings, files) passes
+  through to OpenAI unchanged.
+- **What decides small vs large, for Lychee's calls.** Leash's `classify()` (`lib/leash.js`) reads only the last user
+  message. A message over 220 characters, more than one `?`, or a "needs reasoning" keyword goes to gpt-5.4. Lychee's
+  user message is compact JSON, so **messages over 220 chars go to gpt-5.4** ("long message"). In the backtest of #97,
+  describe_routine (258 chars) and extract_message (286) went to gpt-5.4, pick_candidate with 3 candidates (163) and
+  next_step (129) to gpt-5.4-mini. The typical sizes above (0.7–3.7k) are mostly over 220, so expect most cost lines
+  to read `gpt-5.4 (long message) · … · saved $0.0000`. Lychee doesn't reshape its prompts to steer this: that is a
+  Leash-side decision (Daksh).
+- **Quality fallback: not for Lychee.** For plain chat, when a mini answer looks weak Leash asks gpt-5.4 again and
+  returns that answer. `route()` skips that check for structured output (`response_format` other than `text`), and
+  every Lychee call is structured. So Lychee's calls are never re-asked by Leash; Lychee validates each answer itself
+  (`Plan.validate`, the grounding checks) and falls back to what the learner knows.
 - **Cache-aware choice.** A conversation already cached on gpt-5.4 stays there when switching would lose OpenAI's prompt
   cache and cost more. (Separately, Lychee caches answers locally by sha256 of helper, model and sanitised input.)
 - **Savings, an estimate.** For each routed request Leash compares what it paid with what the same tokens would have
