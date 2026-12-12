@@ -22,3 +22,4 @@
 2026-12-12 09:40 UTC | builder (claude) for chromium | #42 L7 trust ladder: trust.py ledger, policy rungs + Mode.ACT, overlay trust panel | claude/l7-trust | CLAIMED
 2026-12-12 10:14 UTC | builder (claude) for chromium | #42 L7 trust ladder: trust.py ledger, policy rungs + Mode.ACT, runtime ACT/undo feedback, overlay trust panel | claude/l7-trust | DONE PR (see #42)
 2026-12-12 12:00 UTC | claude integrator | int-browser: E2 + E3 + L7 shared browser integration (runtime/overlay/app); not a PR, head posted for backtest | claude/int-browser | DONE (awaiting backtest)
+2026-12-12 12:30 UTC | claude builder L3 | L3 (#40): teach mode in the browser on the integrated runtime (per-user learned rules, async learner via make_learner + learn_and_verify, never-steal-focus test); stacked on #67, #66, int-browser | claude/l3-teach | CLAIMED
