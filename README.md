@@ -68,6 +68,26 @@ down. Risky steps (send, pay, delete, publish) never go past Offer. The model's 
 on, never off. Lychee waits for your pause, never acts while you type, verifies every step on screen, and stops if a
 routine would leave its site.
 
+## What Leash does (in plain words)
+
+[Leash](https://github.com/Daksh24v/Leash) is a small helper that runs on your own computer and sits between Lychee
+and the AI. Lychee never talks to the AI directly: every question goes through Leash first.
+
+- **It picks the right-sized brain for each question.** Most of what Lychee asks is simple, like "what should this
+  routine be called?" or "what's the title in this message?". Leash sends those to a small, fast, cheap model, and
+  keeps the big model for the questions that really need it.
+- **It double-checks the cheap answer.** If the small model's answer looks unsure, Leash quietly asks the big model
+  instead, so saving money never costs you quality.
+- **It doesn't switch when switching would cost more.** If a conversation is already warmed up on the big model,
+  Leash stays there instead of starting over somewhere cheaper.
+- **It shows you what you saved.** Leash keeps a running tally per app, with Lychee as its own app, of what each
+  answer cost and what it would have cost on the big model. You can see where the money goes.
+- **It keeps your key safe.** Your OpenAI key is either passed straight through and never stored, or saved once
+  inside Leash so apps like Lychee never need to see it.
+
+Together: **Lychee makes sure most of your work never needs the AI at all, and Leash makes sure the rest costs as
+little as possible.**
+
 ## Run it
 
 Needs [`uv`](https://docs.astral.sh/uv/) and Chrome. Clone with the submodule:
