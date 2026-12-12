@@ -6,12 +6,12 @@ Deck steps (PROBLEM.md §1a on `docs/marble-deck`): **Notice** (stay quiet while
 ("Matched to N past runs", fields filled from the message), **Ask** (priority, where past runs disagree), **Finish**
 (preview → file → reply → verify on screen → 5 s undo).
 
-Base branch `lychee`. Each lane: branch `lychee/<topic>`, **draft PR into `lychee`** (never `main`). Fictional data only.
+Base branch `lychee`. Each lane: branch `lychee-<topic>` (not `lychee/<topic>`: git cannot hold both `lychee` and `lychee/x`), **draft PR into `lychee`** (never `main`). Fictional data only.
 Do **not** edit files that PR #20 touches: `tracker.py`, `decider.py`, `policy.py`, `browser/*` (import them, never edit).
 New code lives in `src/marble_cognition/lychee/` (+ `tests/test_lychee_*.py`, `macos/`, `docs/lychee/`, `data/lychee/`).
 
-## 1. Desks (lane `lychee/desks`)
-Static offline HTML, no network, no external fonts/scripts. Path: `src/marble_cognition/lychee/desks/`.
+## 1. Desks (lane `lychee-desks`)
+Static offline HTML, no network, no external fonts/scripts. Path: `src/marble_cognition/lychee-desks/`.
 
 ### `slack.html` (workspace "Northwind", channel `#bugs`)
 - Seed: 3–4 fictional messages already in the channel (one is a bug report, others chatter). A queue of further
@@ -36,7 +36,7 @@ Static offline HTML, no network, no external fonts/scripts. Path: `src/marble_co
   `https://northwind.jira.test/browse/SHOP-<n>`, a new row in `#issues`.
 - JS API: `window.__jira = { issues(), lastCreated() }` (read only).
 
-## 2. Events, workflow and rollouts (lane `lychee/recorder`)
+## 2. Events, workflow and rollouts (lane `lychee-recorder`)
 Workflow id **`slack-bug-to-jira`**, stored at `data/lychee/slack-bug-to-jira/workflow.json` (upstream schema):
 nodes `read` "Read bug report in Slack", `open` "Open Create issue in Jira", `fill` "Fill ticket fields",
 `priority` "Choose priority", `create` "Create issue", `reply` "Reply in Slack with the link"; edges linear, with
@@ -65,7 +65,7 @@ Seed past runs (synthetic, committed): 4 rollouts `seed-01..04` on different fic
 API: `Recipe.from_rollout(dict)`, `Recipe.to_json()`, `RecipeStore(dirs).all()`, `Recorder.feed(event) -> Recipe|None`
 (returns a recipe when a run completes: message opened → issue created → reply sent with the key).
 
-## 3. Matcher / Recall (lane `lychee/matcher`)
+## 3. Matcher / Recall (lane `lychee-matcher`)
 `match(message: dict, recipes: list[Recipe]) -> Match | None` (pure, no I/O). `None` when the message is not this
 task (chatter, no bug signal) or there are no recipes. `Match` has: `recipe_ids`, `n_runs`, `n_steps`,
 `est_manual_s` (median duration), `confidence` (0..1), `fields: dict[str, Fill]` with `Fill(value, how, evidence)`
@@ -76,7 +76,7 @@ With one run, a field seen once that isn't explained by the message is also an A
 (no hard-coded component table); keep it deterministic. `match.headline` = `"Matched to 5 past runs · 6 steps · about
 3 min by hand"`.
 
-## 4. Runtime, overlay, executor, CLI (lane `lychee/wiring`)
+## 4. Runtime, overlay, executor, CLI (lane `lychee-wiring`)
 `uv run lychee` opens both desks (headed, offline Playwright, Chrome), installs a new `lychee/overlay.js` (copy ideas
 from `browser/overlay.js`, don't edit it), records the first manual run as a recipe, then on a new matching message
 offers at a pause using `marble_cognition.policy.QuietPolicy` (imported). Tab accepts, Esc dismisses, `?` shows why.
@@ -90,10 +90,10 @@ Default `out/lychee/status.json`, rewritten on every change:
 `{"running": true, "pid": 123, "mode": "silent|hint|offer|ask", "reason": "Quiet: you typed 0.8 s ago",
 "matched_runs": 5, "updated": "2026-12-12T03:04:05Z"}`; on exit `running: false`.
 
-## 5. Menu bar (lane `lychee/menubar`)
+## 5. Menu bar (lane `lychee-menubar`)
 `macos/LycheeMenuBar/` SwiftUI `MenuBarExtra` (Swift package, `swift build`), title "Lychee". Toggle On starts
 `uv run lychee` in the repo (path from env `LYCHEE_REPO` or the package's location), Off sends SIGTERM. Shows mode
 and last reason from the status file. Launch instructions in `macos/LycheeMenuBar/README.md`.
 
-## 6. Runbook (lane `lychee/runbook`)
+## 6. Runbook (lane `lychee-runbook`)
 `docs/lychee/RUNBOOK.md`: a 3-minute "learn it live" script + fallback screenshots in `docs/lychee/screens/`.

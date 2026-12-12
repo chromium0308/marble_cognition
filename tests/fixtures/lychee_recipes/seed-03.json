@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "recipe_id": "seed-03",
+  "workflow_id": "slack-bug-to-jira",
+  "provenance": "synthetic",
+  "source": {
+    "msg_id": "M-3",
+    "author": "Priya",
+    "text": "Cannot pay with a saved card at checkout, error 500. Steps: 1) sign in 2) pick a saved card 3) press Pay",
+    "permalink": "https://northwind.slack.test/archives/bugs/p3"
+  },
+  "fields": {
+    "summary": "Cannot pay with a saved card at checkout, error 500",
+    "steps": "1. sign in\n2. pick a saved card\n3. press Pay",
+    "component": "Checkout",
+    "labels": [],
+    "priority": "P1",
+    "link": "https://northwind.slack.test/archives/bugs/p3"
+  },
+  "ticket": "SHOP-103",
+  "reply": "Filed SHOP-103: https://northwind.jira.test/browse/SHOP-103",
+  "steps": [
+    {
+      "app": "slack",
+      "type": "click",
+      "target": "Open thread M-3"
+    },
+    {
+      "app": "jira",
+      "type": "click",
+      "target": "Create issue"
+    },
+    {
+      "app": "jira",
+      "type": "type",
+      "target": "Summary"
+    },
+    {
+      "app": "jira",
+      "type": "select",
+      "target": "Priority"
+    },
+    {
+      "app": "jira",
+      "type": "click",
+      "target": "Create"
+    },
+    {
+      "app": "slack",
+      "type": "click",
+      "target": "Send reply"
+    }
+  ],
+  "duration_ms": 47000
+}

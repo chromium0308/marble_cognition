@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "recipe_id": "seed-04",
+  "workflow_id": "slack-bug-to-jira",
+  "provenance": "synthetic",
+  "source": {
+    "msg_id": "M-4",
+    "author": "Priya",
+    "text": "Checkout coupon field rejects valid codes since the 2.2 release. Steps: 1) open cart 2) enter code WELCOME10 3) see the error",
+    "permalink": "https://northwind.slack.test/archives/bugs/p4"
+  },
+  "fields": {
+    "summary": "Checkout coupon field rejects valid codes",
+    "steps": "1. open cart\n2. enter code WELCOME10\n3. see the error",
+    "component": "Checkout",
+    "labels": [
+      "regression"
+    ],
+    "priority": "P2",
+    "link": "https://northwind.slack.test/archives/bugs/p4"
+  },
+  "ticket": "SHOP-104",
+  "reply": "Filed SHOP-104: https://northwind.jira.test/browse/SHOP-104",
+  "steps": [
+    {
+      "app": "slack",
+      "type": "click",
+      "target": "Open thread M-4"
+    },
+    {
+      "app": "jira",
+      "type": "click",
+      "target": "Create issue"
+    },
+    {
+      "app": "jira",
+      "type": "type",
+      "target": "Summary"
+    },
+    {
+      "app": "jira",
+      "type": "select",
+      "target": "Priority"
+    },
+    {
+      "app": "jira",
+      "type": "click",
+      "target": "Create"
+    },
+    {
+      "app": "slack",
+      "type": "click",
+      "target": "Send reply"
+    }
+  ],
+  "duration_ms": 44000
+}

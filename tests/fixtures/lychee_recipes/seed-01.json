@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "recipe_id": "seed-01",
+  "workflow_id": "slack-bug-to-jira",
+  "provenance": "synthetic",
+  "source": {
+    "msg_id": "M-1",
+    "author": "Priya",
+    "text": "Checkout button does nothing on Chrome after the 2.3 release. Steps: 1) add a pair of shoes 2) open cart 3) click Checkout",
+    "permalink": "https://northwind.slack.test/archives/bugs/p1"
+  },
+  "fields": {
+    "summary": "Checkout button does nothing on Chrome",
+    "steps": "1. add a pair of shoes\n2. open cart\n3. click Checkout",
+    "component": "Checkout",
+    "labels": [
+      "chrome",
+      "regression"
+    ],
+    "priority": "P1",
+    "link": "https://northwind.slack.test/archives/bugs/p1"
+  },
+  "ticket": "SHOP-101",
+  "reply": "Filed SHOP-101: https://northwind.jira.test/browse/SHOP-101",
+  "steps": [
+    {
+      "app": "slack",
+      "type": "click",
+      "target": "Open thread M-1"
+    },
+    {
+      "app": "jira",
+      "type": "click",
+      "target": "Create issue"
+    },
+    {
+      "app": "jira",
+      "type": "type",
+      "target": "Summary"
+    },
+    {
+      "app": "jira",
+      "type": "select",
+      "target": "Priority"
+    },
+    {
+      "app": "jira",
+      "type": "click",
+      "target": "Create"
+    },
+    {
+      "app": "slack",
+      "type": "click",
+      "target": "Send reply"
+    }
+  ],
+  "duration_ms": 41000
+}

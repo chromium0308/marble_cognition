@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "recipe_id": "seed-05",
+  "workflow_id": "slack-bug-to-jira",
+  "provenance": "synthetic",
+  "source": {
+    "msg_id": "M-5",
+    "author": "Priya",
+    "text": "Search returns no results for shoes on Firefox. Steps: 1) open the store 2) type shoes in the search box 3) press Enter",
+    "permalink": "https://northwind.slack.test/archives/bugs/p5"
+  },
+  "fields": {
+    "summary": "Search returns no results for shoes on Firefox",
+    "steps": "1. open the store\n2. type shoes in the search box\n3. press Enter",
+    "component": "Search",
+    "labels": [
+      "firefox"
+    ],
+    "priority": "P2",
+    "link": "https://northwind.slack.test/archives/bugs/p5"
+  },
+  "ticket": "SHOP-105",
+  "reply": "Filed SHOP-105: https://northwind.jira.test/browse/SHOP-105",
+  "steps": [
+    {
+      "app": "slack",
+      "type": "click",
+      "target": "Open thread M-5"
+    },
+    {
+      "app": "jira",
+      "type": "click",
+      "target": "Create issue"
+    },
+    {
+      "app": "jira",
+      "type": "type",
+      "target": "Summary"
+    },
+    {
+      "app": "jira",
+      "type": "select",
+      "target": "Priority"
+    },
+    {
+      "app": "jira",
+      "type": "click",
+      "target": "Create"
+    },
+    {
+      "app": "slack",
+      "type": "click",
+      "target": "Send reply"
+    }
+  ],
+  "duration_ms": 38000
+}
