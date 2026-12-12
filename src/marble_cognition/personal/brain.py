@@ -123,6 +123,8 @@ class Marble:
         previous = self._tabs.get(page)
         if previous and (previous[1] != event.origin or event.ts - previous[2] > EPISODE_GAP_S):
             self._relearn_due = True  # that episode is over
+        elif self._page is not None and page is not self._page:
+            self._relearn_due = True  # they moved to another tab: what they did in the last one can be learned now
         self._tabs[page] = (event.tab_id, event.origin, event.ts)
         self._page, self._tab, self._fresh = page, event.tab_id, True
         self._last_input = max(self._last_input, event.ts)
@@ -174,7 +176,10 @@ class Marble:
             self.log(f"[learn] {type(e).__name__}: {e}")
             return
         self._pause_s = pause_after(episodes)
+        before = {r.rule_id for r in self.routines}
         self.routines = [r for r in routines if r.rule_id not in self._forgotten]
+        if {r.rule_id for r in self.routines} != before:
+            self._fresh = True  # the pause may have come before this routine was learned: look again
         for r in self.routines:
             self.ledger.configure(USER, r.rule_id, never_auto=True if r.risky else None, demos=r.support, say=r.title)
         self._render()

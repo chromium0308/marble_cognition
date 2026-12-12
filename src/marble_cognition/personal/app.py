@@ -136,7 +136,13 @@ def run(args: argparse.Namespace, webview: Any, parts: Parts | None = None, os_:
             window.close()
             done.set()
 
-    webview.start(work)
+    try:
+        webview.start(work)
+    except Exception as e:  # no window system here (a Linux box without GTK/Qt, or no display): say so plainly
+        print(f"marble: can't open the Marble window ({type(e).__name__}: {e})", file=sys.stderr)
+        if tray is not None:
+            tray.stop()
+        return 1
     stop.set()  # the window is gone: let the agent finish
     done.wait(20)
     if tray is not None:
