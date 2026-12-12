@@ -43,3 +43,7 @@ Source: user pasted the old Omen/Chromium chat log (15:25–20:42 local).
 
 - FACT (user): Marble may watch "everything on a chrome tab", so there's no allowlist.
 - INFERENCE: keep the existing deny_origins and secret-field redaction as safety floors, since the user didn't ask to remove them.
+
+## Note 4 (≈22:23 UTC): north star
+
+- FACT (from the Chromium orchestrator): the owner's north star is pinned in PR #94 (`docs/NORTH_STAR.md`). Lychee notices; Leash optimises and picks the model; a light GPT model autocompletes; the user merges Lychee's "pull request" into their main flow. An LLM connection is required. Use this as the frame for any further context.
