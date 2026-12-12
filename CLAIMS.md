@@ -13,3 +13,4 @@
 2026-12-12 10:39 UTC | Omen | Independent E1 backtest #67 8a55ccf (7650057744) | omen/learning-backtest | CLAIMED
 2026-12-12 10:40 UTC | Omen | Round two #54 #65 #66 and int-browser 38c59cc | omen/learning-backtest | DONE exact reports and headed rehearsal
 2026-12-12 10:42 UTC | Omen | E1 #67 8a55ccf (7650057744) independent backtest | omen/learning-backtest | DONE 399 tests, 3/3 smoke; integration pending
+2026-12-12 10:50 UTC | Omen | Independent rollout backtests #63 7063446, #66 e105739, #68 314c567, #69 455e6d6 (7650147078), #70 4910821 (7650201345) | omen/learning-backtest | CLAIMED
