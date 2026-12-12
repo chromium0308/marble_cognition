@@ -98,7 +98,7 @@ def test_paused_does_nothing_but_says_so(h):
     h.say("pause")
     h.event()
     force(h)
-    assert h.performed == [] and h.kind == "hint" and h.window.state["text"] == "Marble is paused."
+    assert h.performed == [] and h.kind == "hint" and h.window.state["text"] == "Lychee is paused."
     h.say("resume")
     h.tick(after=7)
     assert h.kind == "presence" and h.performed == []

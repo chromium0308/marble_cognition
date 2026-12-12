@@ -43,10 +43,10 @@ def test_forget_everything_confirm_cannot_be_tabbed_into(ui):
 def test_personal_dock_has_learned_pause_forget_and_quit(ui):
     page, sent = ui
     show(page, view.presence(False))
-    page.get_by_role("button", name="Marble is watching").click()
+    page.get_by_role("button", name="Lychee is watching").click()
     assert page.get_by_role("button", name="Inbox").count() == 0
-    page.get_by_role("button", name="What Marble learned").click()
-    page.get_by_role("button", name="Marble is watching").click()
+    page.get_by_role("button", name="What Lychee learned").click()
+    page.get_by_role("button", name="Lychee is watching").click()
     page.get_by_role("button", name="Forget everything").click()
     assert [m["kind"] for m in actions(sent)] == ["learned", "forget_all"]
 

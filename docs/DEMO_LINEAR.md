@@ -1,12 +1,12 @@
-# Demo runbook: Slack DM → Linear issue (workspace `leash`)
+# Demo runbook (Lychee): Slack DM → Linear issue (workspace `leash`)
 
 Owner-requested live demo. Shaurya sends Daksh a Slack DM describing a Leash issue. The corner window opens **by
 itself**: "Shaurya has sent you an issue regarding Leash, do you want to create one in Linear?" `Tab` (Create in
 Linear) fills Linear's new-issue form from the message and **stops before "Create issue"**. Daksh presses it and
-Marble checks that the issue appeared. `Esc` (Not now) does nothing.
+Lychee checks that the issue appeared. `Esc` (Not now) does nothing.
 
 Nothing is hard-coded to Shaurya, Leash or Linear. The sender comes from the message. "Leash" comes from the Linear
-workspace in the address. Marble learned the routine and the value sources from episodes (seeded below, or real ones).
+workspace in the address. Lychee learned the routine and the value sources from episodes (seeded below, or real ones).
 
 **Verified vs not.** The whole flow passes headless on local fixtures (`scripts/linear_demo_rehearse.py`: 14/14,
 plus 10/10 for the fallback). The fixtures only imitate the real sites. **Real Slack's and Linear's page structure is
@@ -45,15 +45,18 @@ uv run python scripts/linear_demo_rehearse.py --fallback --out rehearsal-out
 ```
 Both must end with `N/N checks passed`. Screenshots are written to `rehearsal-out/`.
 
-## 4. Start Marble and open the two tabs
+## 4. Start Lychee and open the two tabs
 
 ```bash
 uv run --extra desktop marble
 ```
-(The same command works on Windows.) In the **Marble Chrome** window (not your everyday Chrome):
+This starts Lychee. The command is still called `marble`, and it's the same on Windows. Lychee's data folder stays
+`~/.marble/personal` (Windows: `%USERPROFILE%\.marble\personal`), so existing sign-ins are kept.
+
+In the **Lychee Chrome** window (not your everyday Chrome):
 1. Sign into Slack (`https://app.slack.com`) and open the **DM with Shaurya**. Leave it open and in view.
 2. In a second tab, sign into Linear and open the `leash` workspace (`https://linear.app/leash`).
-3. Click the glass dot → **What Marble learned**. It must list **"Slack issue from Shaurya → Linear issue"**. Close it.
+3. Click the glass dot → **What Lychee learned**. It must list **"Slack issue from Shaurya → Linear issue"**. Close it.
 4. Go back to the Slack DM tab and **wait about 5 seconds** before Shaurya sends. Messages already on screen are
    history and are ignored on purpose.
 
@@ -64,16 +67,16 @@ Have Shaurya send one test message (template below). Press `Tab`.
   ready. Discard that draft, or create it and delete it.
 - **The corner says "…I opened the new-issue form with the title and description…"**: a target on real Linear has a
   different name than the seeded guess ("Issue title", "Add description…", "Priority", "Labels", "Create issue").
-  Marble fell back to Linear's issue-creation address (`https://linear.app/leash/new?title=…&description=…`, also an
+  Lychee fell back to Linear's issue-creation address (`https://linear.app/leash/new?title=…&description=…`, also an
   unverified inference). Title and description still arrive, but priority and label don't. To get all four, **file 2
   real issues by hand from 2 real Slack messages**: message arrives, then in the Linear tab you click New issue, type
-  the title and description exactly as in the message, set Priority and Label, and press Create issue. Marble learns
+  the title and description exactly as in the message, set Priority and Label, and press Create issue. Lychee learns
   the real targets from those 2 filings. That is the product working as intended. Optionally delete the seeded
   history first (`events.jsonl`) so only real filings count, then restart `marble`.
 
-**Timing.** The live trigger doesn't depend on episodes or pauses. Marble learns handoffs from the raw event stream
+**Timing.** The live trigger doesn't depend on episodes or pauses. Lychee learns handoffs from the raw event stream
 and reacts to an arriving message within about a second, even while you type. New filings are only picked up when
-Marble relearns, though, so after filing the 2 real issues in step 5, **restart `marble`** (or wait about 3 minutes)
+Lychee relearns, though, so after filing the 2 real issues in step 5, **restart `marble`** (or wait about 3 minutes)
 before the demo message. Seeded history is learned at start-up.
 
 ## 6. The live demo
@@ -82,8 +85,8 @@ before the demo message. Seeded history is learned at start-up.
 2. The corner window opens by itself: **"Shaurya has sent you an issue regarding Leash, do you want to create one in
    Linear?"**, quoting the issue title. `?` shows: "You've turned Shaurya's Slack issues into Linear issues 5 times.
    Values come from Shaurya's message."
-3. `Tab` / **Create in Linear**: Marble switches to the Linear tab and fills Title, Description, Priority and Label.
-4. Corner: **"Filled 4 fields from Shaurya's message. Review and press Create."** Marble never presses it.
+3. `Tab` / **Create in Linear**: Lychee switches to the Linear tab and fills Title, Description, Priority and Label.
+4. Corner: **"Filled 4 fields from Shaurya's message. Review and press Create."** Lychee never presses it.
 5. Daksh presses **Create issue**. Corner: "Created and checked: <title>".
 6. (Control) `Esc` / **Not now** on a message: nothing happens. A message from anyone else asks nothing.
 
@@ -113,10 +116,10 @@ codes in it: a message that looks like it contains one is recorded as secret and
 
 | Symptom | Fix |
 |---|---|
-| No window when the DM arrives | The DM must be the open, visible conversation in **Marble Chrome**. Check that the sender name matches `--sender`. Marble must not be paused. |
+| No window when the DM arrives | The DM must be the open, visible conversation in **Lychee Chrome**. Check that the sender name matches `--sender`. Lychee must not be paused. |
 | Window appears but nothing fills | Look at the corner message. Run step 5 (file 2 real issues by hand). |
 | Wrong workspace opens | Re-seed with `--workspace <slug from linear.app/<slug>>`. |
-| Need to reset | Quit Marble, delete `events.jsonl` and `trust.json` in the home folder, then run step 2 again. |
+| Need to reset | Quit Lychee, delete `events.jsonl` and `trust.json` in the home folder, then run step 2 again. |
 
 ## Optional: Leash LLM (off by default)
 

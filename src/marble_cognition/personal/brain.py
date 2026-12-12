@@ -257,7 +257,7 @@ class Marble:
         threshold and the trust rung. A forced run is the person's own request, so it is an accepted offer
         (never ``automatic``); anything that could send, pay, delete or publish still waits for their Tab."""
         if self.paused:
-            self._shown = _Shown("hint", None, page, self.clock(), view.notice("Marble is paused."))
+            self._shown = _Shown("hint", None, page, self.clock(), view.notice("Lychee is paused."))
             return
         if self._running or self.quit or self._learned is not None or page is None or page.is_closed():
             return
