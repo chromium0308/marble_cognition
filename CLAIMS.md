@@ -34,4 +34,15 @@
 2026-12-12 18:15 UTC | claude builder (glass corners) | Marble Glass lychee palette + clean rounded corners | fix/glass-clean-corners | DONE
 2026-12-12 19:10 UTC | claude builder D4 | D4: personal/llm_assist.py optional LLM helpers via Leash (name, ambiguity, risky) + scripts/assist_live_check.py; live check pending, spend $0 | daksh/d4-llm-assist | CLAIMED
 2026-12-12 19:40 UTC | claude builder D4 | D4: llm_assist helpers + 37 offline tests; spend $0, live check pending (coordinator) | daksh/d4-llm-assist | DONE PR open
+2026-12-12 18:50 UTC | claude builder C (Marble Personal) | personal/act.py + app.py + `marble` command | t3/marble-personal-app-build | CLAIMED
 2026-12-12 18:46 UTC | claude builder A (personal) | Marble Personal A: capture owner's Chrome actions (personal/capture.py, capture.js, EpisodeStore) | marble-personal-a | CLAIMED
+2026-12-12 19:23 UTC | Omen (personal_origin_fix) | #82 prevent Personal routines writing outside learned Chrome origin | t3/marble-personal-app-build | CLAIMED
+2026-12-12 19:27 UTC | Omen (personal_origin_fix) | #82 prevent Personal routines writing outside learned Chrome origin | t3/marble-personal-app-build | DONE pending independent review
+2026-12-12 19:04 UTC | claude builder (Marble Personal B) | Marble Personal B: personal/routines.py (offline deterministic learner: learn/suggest/ambiguous/is_risky) | daksh/marble-personal-b | CLAIMED
+2026-12-12 19:18 UTC | claude builder (Marble Personal B) | Marble Personal B: personal/routines.py; 46 own tests, C+A+B 125 passed (scratch merge), full suite 856 passed 4 skipped | daksh/marble-personal-b | DONE (PR open, awaiting backtest)
+2026-12-12 19:21 UTC | Omen subagent | #83 live secret barrier and submit/send risk review fix | daksh/marble-personal-b | CLAIMED
+2026-12-12 19:22 UTC | Omen subagent | #83 live secret barrier and submit/send risk review fix | daksh/marble-personal-b | DONE pending independent review
+2026-12-12 19:38 UTC | Omen Slack builder | Personal app runtime reversible-only Do (#82); act.py, brain.py, new test_personal_auto_undo.py | t3/marble-personal-app-build | CLAIMED
+2026-12-12 19:42 UTC | Omen Slack builder | Personal app runtime reversible-only Do (#82); act.py, brain.py, test_personal_app.py, test_personal_auto_undo.py | t3/marble-personal-app-build | DONE pending independent review
+2026-12-12 19:39 UTC | Omen (gmail_chrome) | SHA-18 Gmail-style opaque fragment context and composer Enter risk | omen/gmail-route-context | CLAIMED
+2026-12-12 19:41 UTC | Omen (gmail_chrome) | SHA-18 Gmail-style opaque fragment context and composer Enter risk | omen/gmail-route-context | DONE pending independent review

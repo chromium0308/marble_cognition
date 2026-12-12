@@ -190,7 +190,7 @@ class Capture:
         self.settings = settings or load_settings(store.home)
         self._paused = self.settings.paused
         self._tabs: dict[Any, str] = {}
-        self._last_nav: dict[str, str] = {}
+        self._last_nav: dict[str, tuple[str, bool]] = {}
         self._tasks: set[asyncio.Task] = set()
 
     @property
@@ -232,9 +232,13 @@ class Capture:
         if not url:
             return
         tid = self.tab_id(page)
-        if self._last_nav.get(tid) == url:
+        # Fragment-routed views can share one redacted URL. Record a boundary without retaining the fragment.
+        has_fragment = bool(urlsplit(frame.url).fragment)
+        previous = self._last_nav.get(tid)
+        opaque = has_fragment or previous == (url, True)
+        if previous == (url, False) and not opaque:
             return
-        self._last_nav[tid] = url
+        self._last_nav[tid] = (url, has_fragment)
         ts = time.time()
 
         async def emit() -> None:
@@ -244,7 +248,8 @@ class Capture:
                 title = await page.title()
             except Exception:
                 pass
-            self._emit(PageEvent(ts=ts, tab_id=tid, url=url, origin=origin, title=title, kind="navigate"), page)
+            self._emit(PageEvent(ts=ts, tab_id=tid, url=url, origin=origin, title=title, kind="navigate",
+                                 opaque_navigation=opaque), page)
 
         task = asyncio.ensure_future(emit())
         self._tasks.add(task)
