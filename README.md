@@ -27,10 +27,11 @@ flowchart LR
         PR["Lychee opens a PULL REQUEST<br/>diff: field before → after<br/>tokens + model shown"]
         PR --> D{"Merge?"}
     end
-    D -- "Merge (Tab)" --> M[("MAIN<br/>the pull requests you merged")]
-    D -- "Close (Esc)" --> X["Dropped; Lychee learns"]
-    M -- "Revert (Ctrl+Z)" --> X
-    M -. "learns from main" .-> N
+    D -- "Merge (Tab)" --> V["Lychee does it,<br/>verifies on screen"]
+    D -- "Close (Esc)" --> X["Dropped; trust goes down"]
+    V -- "Revert (Ctrl+Z, 5 s)" --> X
+    V -- "kept after 5 s" --> M[("MAIN<br/>the pull requests you merged")]
+    M -. "3 merges in a row: trust goes up" .-> N
 ```
 
 On your end it works like git: **main** is your flow of work, and every autocompletion arrives as a **pull request**.
