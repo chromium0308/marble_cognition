@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "sample_only": true,
+  "note": "EMPTY. No public data was reachable when this was built (huggingface.co is blocked in the build sandbox). Run `uv run --with ijson python scripts/build_population_prior.py` to fetch Mind2Web (CC BY 4.0) and fill this file. While it is empty, the Option+L popular-answer tier is off.",
+  "source": {"name": "none"},
+  "min_sites": 3,
+  "gate": null,
+  "contexts": {}
+}

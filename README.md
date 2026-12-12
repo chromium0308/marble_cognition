@@ -1,27 +1,95 @@
-# marble_cognition
+# Lychee
 
-CSEE x OpenAI hackathon, **Marble's computer-use track** (Munich): a computer-use agent that knows when to help and when to stay quiet.
+**Lychee notices the parts of your work you repeat, autocompletes them, and asks before anything goes out, the way a
+pull request does.** Built for Marble's computer-use track at the CSEE × OpenAI hackathon (Munich, Dec 2026).
+Marble is the challenge company; **Lychee** is our product. The code still uses the names `marble` / `marble_cognition`.
 
-- **The problem:** [`PROBLEM.md`](PROBLEM.md)
-- **Agent / team instructions:** [`AGENTS.md`](AGENTS.md)
-- **Build brief (learn the rule, earn trust, learn the person):** [`docs/LEARN_THE_RULE.md`](docs/LEARN_THE_RULE.md)
-- **Working standard:** [`framework/`](framework/README.md) (12 principles, playbooks, standards)
-- **Coordination:** [`PREFLIGHT.md`](PREFLIGHT.md) · [`STATE.md`](STATE.md) · [`CLAIMS.md`](CLAIMS.md) · [`LEDGER.md`](LEDGER.md) · [`QUEUE.md`](QUEUE.md) · [`gates.tsv`](gates.tsv)
-- **Organisers' rules (quoted):** [`docs/RULES.md`](docs/RULES.md)
+## How it works: Notice → Leash → light GPT → pull request → merge
 
-## Using Leash
-Every OpenAI client is built by [`src/marble_cognition/llm.py`](src/marble_cognition/llm.py). To route calls through a running Leash Local gateway (OpenAI-compatible, `http://127.0.0.1:4141/v1`), export `OPENAI_BASE_URL=http://127.0.0.1:4141/app/marble/v1` (the `/app/marble` part names this app) and, if you want Leash to pick a small or large model per request, `MARBLE_LLM_MODEL=auto`, which overrides `OPENAI_MODEL` and `OPENAI_LEARNER_MODEL`. Both are optional: unset, calls go to OpenAI directly with the usual models. Structured outputs and Responses API calls pass through unchanged; `OPENAI_API_KEY` is still required. `.env` is not loaded automatically, so export the variables in your shell (or use `uv run --env-file .env`).
+| Step | Who | What happens |
+|---|---|---|
+| **1. Notice** | **Lychee** (local, on your machine) | It watches your work in its own Chrome window and learns the routines you repeat (from 2 runs). It notices when what you're doing can be simplified, autocompleted, or done while you've paused, and decides *whether* and *when* to step in. Work it has already learned costs **0 tokens**. |
+| **2. Optimise** | **Leash** (local LLM gateway, `127.0.0.1:4141`) | Every model call goes through Leash, and only through Leash. Lychee sends a small, allow-listed, redacted request (roles and names, never typed values, URLs or secrets) and checks its own cache first. Leash's `auto` picks which model handles the task. |
+| **3. Complete** | **A light GPT model** (OpenAI, through Leash) | It writes only what Lychee couldn't learn: a name and question for a new routine, values from a free-form message, a button that moved, or a next step when nothing learned fits. |
+| **4. Review** | **You** | Lychee shows what it will do as a **pull request**: a title, a diff (`Title: (empty) → value`, `click: Labels`), and **Merge** (Tab) / **Close** (Esc). Merged work joins your **main** (everything you've done or approved). **Revert** (Ctrl+Z, 5 s) undoes it. |
 
-## Setup
+**It works like git.** `main` is your own flow of work. Lychee opens pull requests on top of it, and nothing that
+writes, sends, pays, deletes or publishes happens before you merge. Each card shows what it cost: `0 tokens` for
+learned work, `Leash · model: <the model Leash picked> · N tokens` when a model helped (read from the response, never
+hard-coded), `0 tokens · cached` for a repeat, and **`Not connected to Leash`** when the LLM link is down (then only
+learned work runs).
+
+**Trust per routine:** Ask → Offer → Do. Three merges in a row move a routine up one step; a Close or Revert moves it
+down. Risky steps (send, pay, delete, publish) never go past Offer. The model's risk opinion can only turn "risky"
+on, never off. Lychee waits for your pause, never acts while you type, verifies every step on screen, and stops if a
+routine would leave its site.
+
+## Run it
+
+Needs [`uv`](https://docs.astral.sh/uv/) and Chrome. Clone with the submodule:
 ```sh
-git clone --recurse-submodules https://github.com/chromium0308/marble_cognition
-cd marble_cognition
-cp .env.example .env        # add OPENAI_API_KEY; never commit it
-docker pull ghcr.io/trycua/linux@sha256:a54f40c5d5153d7d93b401081282d0aadc143bfb4352ea4efe65a3b135a0ae01   # 4.7 GB, do it before the event
-
-# Marble's starters (need uv; the first also needs Chrome)
-uv run upstream/make-it-hackathon/starter/first_run.py
-uv run upstream/make-it-hackathon/starter/openai_first_run.py            # keyless replay
-uv run upstream/make-it-hackathon/starter/openai_first_run.py --live     # sends synthetic screenshots to OpenAI
-python upstream/make-it-hackathon/scripts/validate.py
+git clone --recurse-submodules https://github.com/chromium0308/marble_cognition && cd marble_cognition
 ```
+
+Connect to the LLM through Leash (Leash Local running on this machine). These are required for steps 2–3:
+```sh
+export OPENAI_BASE_URL=http://127.0.0.1:4141/app/marble/v1   # Leash only: any non-local host is refused
+export MARBLE_LLM_MODEL=auto                                  # Leash picks the model per task
+export OPENAI_API_KEY=...                                     # from your git-ignored .env; never commit it
+export MARBLE_ASSIST_BUDGET_USD=1                             # hard spend cap (default $1)
+uv run --extra llm --extra desktop marble                     # starts Lychee
+```
+At startup it prints `Lychee: connected to Leash at …` or `Lychee: NOT connected to Leash: <why>`. On Windows
+PowerShell, set the same variables with `$env:NAME="value"`. Optional checks:
+- `uv run --extra llm python scripts/llm_ladder_live_check.py --live` makes at most 3 real calls and prints the
+  tokens and model.
+- `MARBLE_LLM_OFF=1` is the kill switch.
+
+Two windows open: **Lychee Chrome** (a separate profile: sign into your sites there once) and a small glass dot in
+the corner. Work as usual. **Option+L** (Alt+L on Windows) asks Lychee to act now: your own routines first, then
+popular steps from public web data if you've built that table ([`docs/POPULATION_PRIOR.md`](docs/POPULATION_PRIOR.md)),
+then the light model. Click the dot for **What Lychee learned** (your routines and **main**), **Pause**, **Forget
+everything** and **Quit**. More: [`docs/PERSONAL.md`](docs/PERSONAL.md).
+
+## The demo: a Slack message becomes a Linear issue
+
+Shaurya sends Daksh a Slack DM about a bug in Leash. The moment it arrives, Lychee's corner opens: *"Lychee opened a
+pull request to create it in Linear: Merge?"*, with the title, description, priority and label as a diff. Daksh
+presses Tab. Lychee fills the new issue in the `leash` Linear workspace, then Daksh presses **Create** and Lychee checks
+the issue appeared. A tidy message is read locally (0 tokens). A messy one is read by the light model through Leash,
+and the card shows the model and tokens. The routine itself, and where each value comes from, is **learned** from past
+filings (`personal/handoff.py`), not hard-coded. Runbook and message format: [`docs/DEMO_LINEAR.md`](docs/DEMO_LINEAR.md).
+Offline rehearsal on local pages: `uv run python scripts/linear_demo_rehearse.py`.
+
+## Privacy and safety
+
+- Everything Lychee records stays in `~/.marble/personal/` on your machine. Only the small, redacted request in step 2
+  leaves it, and only to Leash.
+- Passwords, card numbers, one-time codes and IBANs are never stored, filled or sent. Emails, phone numbers and URLs
+  are redacted before any model call.
+- Block a site entirely with `~/.marble/personal/settings.json`: `{"deny_origins": ["bank.example"]}`.
+
+## Tests
+
+```sh
+uv run pytest -q     # headless, no key needed: fake LLM clients, and CI never touches the network
+```
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `src/marble_cognition/personal/` | **Lychee**: `capture` (what it sees), `routines` + `handoff` (what it learns), `brain` (when to open a pull request, trust), `act` (fill/click, verify, Revert), `llm_assist` (the Leash calls), `app` (the `marble` command) |
+| `src/marble_cognition/desktop/` | The glass corner window |
+| `src/marble_cognition/llm.py` | The OpenAI client, routed through Leash |
+| `docs/LLM_LADDER.md` | The token ladder through Leash, in detail |
+| `docs/PERSONAL.md` · `docs/DEMO_LINEAR.md` | Using Lychee · the demo runbook |
+| `upstream/make-it-hackathon/` | Marble's challenge repo (read-only submodule) |
+| `AGENTS.md`, `CLAIMS.md`, `LEDGER.md`, `STATE.md`, `gates.tsv`, `framework/` | How our team of AI agents built it: claim → branch → PR → independent backtest → merge, with every result logged in `LEDGER.md` |
+
+## Known limits
+
+- Slack's and Linear's live page structure was checked only on local copies. On a real site, if Lychee can't find a
+  field, you file twice by hand and it learns the real one.
+- The native glass window on Windows is lightly tested. The popular-steps table ships empty until you build it from
+  public data on your own machine.

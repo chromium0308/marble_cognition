@@ -198,7 +198,7 @@ def test_cache_dir_env_and_default(monkeypatch, tmp_path):
     monkeypatch.setenv("MARBLE_ASSIST_CACHE", str(tmp_path / "envdir"))
     assert A.LLMAssist().cache_dir == tmp_path / "envdir"
     monkeypatch.delenv("MARBLE_ASSIST_CACHE")
-    assert str(A.LLMAssist().cache_dir).endswith("/.marble/personal/llm_cache")
+    assert A.LLMAssist().cache_dir.parts[-3:] == (".marble", "personal", "llm_cache")  # not "/": Windows uses "\\"
 
 
 # ------------------------------------------------------------------------------------------------ spend

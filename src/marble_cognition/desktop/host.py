@@ -58,7 +58,7 @@ class WebviewWindow:
 
     def create(self) -> None:
         self.window = self.webview.create_window(
-            "Marble", url=(UI / "index.html").as_uri(), js_api=_Bridge(self), width=34, height=34, min_size=(1, 1),
+            "Lychee", url=(UI / "index.html").as_uri(), js_api=_Bridge(self), width=34, height=34, min_size=(1, 1),
             frameless=True, easy_drag=False, on_top=True, resizable=False, shadow=False, transparent=True)
         self.window.events.loaded += self._loaded
         self.window.events.closed += self._closed

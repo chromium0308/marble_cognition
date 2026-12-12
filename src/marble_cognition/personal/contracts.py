@@ -15,7 +15,9 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 ValueClass = Literal["empty", "text", "number", "date", "email", "url", "choice", "secret"]
-EventKind = Literal["navigate", "click", "input", "select", "submit", "key"]
+EventKind = Literal["navigate", "click", "input", "select", "submit", "key", "message"]
+# "message" (additive): a chat message that ARRIVED in the open conversation after load (never history).
+# target.role == "message", target.name = sender display name, value = the text, clipped; secret rules apply.
 
 
 class Target(BaseModel):
@@ -56,7 +58,7 @@ class Episode(BaseModel):
 class Step(BaseModel):
     """One action Marble could take for the person. `value` may be a template like "{{today}}" or a learned constant."""
 
-    kind: Literal["navigate", "click", "input", "select", "submit", "key"]
+    kind: Literal["navigate", "click", "input", "select", "submit", "key", "message"]
     target: Target | None = None
     value: str | None = None
     url: str | None = None  # navigate
