@@ -29,3 +29,10 @@ Source: user pasted the old Omen/Chromium chat log (15:25–20:42 local).
 - User will do the demo personally with Gmail, Slack and Linear in Chrome; priority is "a working product", not the Alex/Sam desk demo.
 - Recording pin 4325850 (old in-page overlay) predates Marble Glass; moving it was offered, not decided.
 - Open now: #84 Linear editors (Daksh), #85 Option+L act-now, #86 redaction, #87 submission draft, plus #70, #54, #36, #22.
+
+## Note 2 (≈20:27 UTC): attach decisions
+
+- FACT: the user is on Windows, with checkouts at `C:\Users\shaur\marble_cognition` and `C:\Users\shaur\marble_glass_try`.
+- FACT (the user told the Chromium session): attach uses port 9222. The dedicated Marble Chrome profile stays the default, and attach is opt-in with `--attach`.
+- FACT: the Chromium orchestrator is rebuilding attach on `claude/personal-attach-chrome` with connect_over_cdp. The builder stops at 21:30 UTC.
+- OPEN: which sites Marble may watch. Until the user answers, the builder uses the existing deny_origins.
