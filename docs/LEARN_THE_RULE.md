@@ -671,7 +671,7 @@ Backtest report (backtester, as a PR comment):
 ```
 Backtest of PR #<n> @ <commit> merged onto main @ <commit>
 Tests: <passed>/<total>  (new failures: <list or none>)
-Gates: <id: pass/fail, number vs threshold> for every gate in gates.tsv
+Gates: <id: pass/fail, number vs threshold> for every gate in gates.tsv (24 section 7 IDs: 6 learn + 6 trust + 5 conv + 7 user; report <passed>/24)
 Regressions vs main: <list or none>
 Oracle diffs (G-conv): <count, each checked: yes/no>
 Wrong actions: <count>   Asks: <count>   Spend on API: $<x>

@@ -11,6 +11,6 @@
 | L8 #43 | claude | OPEN | LEARN_THE_RULE 5.8 §1–5 (wave B) | G-user-1, G-user-2, G-user-5, G-user-6 | |
 | L3 #40 | claude | OPEN | LEARN_THE_RULE 5.6 (wave B) | browser tests; demo steps 1–5 of §3 | |
 | L9 #44 | claude | OPEN | LEARN_THE_RULE 5.8 §6 (wave C) | G-user-3, G-user-4, G-user-7 | |
-| L5 #48 | codex | OPEN | LEARN_THE_RULE 7, 8a, 9b (wave C) | all G-learn, G-trust, G-user in the backtest | |
+| L5 #48 | codex | OPEN | LEARN_THE_RULE 7, 8a, 9b (wave C) | G-learn-1, G-learn-2, G-learn-3, G-learn-4, G-learn-5, G-learn-6, G-trust-1, G-trust-2, G-trust-3, G-trust-4, G-trust-5, G-trust-6, G-user-1, G-user-2, G-user-3, G-user-4, G-user-5, G-user-6, G-user-7 in the backtest (G-conv-1..5 are checked per lane PR; the 9b backtest runs all 24 section 7 IDs) | |
 | L6 #49 | orchestrator | OPEN | LEARN_THE_RULE 12, 5.9 (20:00–22:00) | G-learn-6, G-trust-6 (pitch numbers) | |
 | S1 #50 | any idle builder | OPEN | LEARN_THE_RULE 8b (stretch, `stretch/support-triage`) | 8b merge gate | |
