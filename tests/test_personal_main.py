@@ -80,9 +80,19 @@ def test_the_episode_still_going_on_is_not_in_main_yet(tmp_path):
 def test_merged_pull_request_is_in_main_labelled(tmp_path):
     h = Harness(tmp_path)
     merged_pr(h)
-    assert [(m["who"], m["text"]) for m in h.marble._main] == [("pr", "Label new issues 'triage'")]
+    assert [(m["who"], m["text"]) for m in h.marble._main] == [("pr", "github.test: Labels → Filter")]
     h.say("learned")
     assert h.window.state["main"][0]["who"] == "Lychee PR, merged"
+
+
+def test_a_merged_pr_never_stores_its_title_or_values(tmp_path):
+    """Regression (#96 re-backtest D): the merged PR's routine title quotes typed values."""
+    h = Harness(tmp_path, routines=[routine(title=f"Type '{TYPED}' in 'Filter'")])
+    h.learner.routines[0].steps[1].value = TYPED
+    merged_pr(h)
+    raw = (tmp_path / "main.json").read_text(encoding="utf-8")
+    assert h.marble._main[-1]["text"] == "github.test: Labels → Filter"
+    assert TYPED not in raw and "Type '" not in raw
 
 
 def test_reverted_pull_request_never_appears(tmp_path):
@@ -233,3 +243,33 @@ def test_an_old_main_json_reads_as_merged_pull_requests(tmp_path):
     h = Harness(tmp_path, routines=[])
     h.say("learned")
     assert h.window.state["main"] == [{"who": "Lychee PR, merged", "text": "Triage new issues", "tokens": "0 tokens"}]
+
+
+def test_a_created_handoff_issue_is_in_main_without_the_message_text(tmp_path):
+    """Regression (#96 re-backtest D): "Created in Linear: <title from the Slack message>" put Slack text in main."""
+    from marble_cognition.personal.contracts import Suggestion
+    from marble_cognition.personal.handoff import Handoff
+
+    title = "Budget alert fires twice when a call is retried"
+
+    class Shown:
+        async def count(self):
+            return 1
+
+    class Page:
+        def get_by_text(self, *_a, **_k):
+            return Shown()
+
+        async def evaluate(self, *_a):
+            return True
+
+    h = Harness(tmp_path, routines=[])
+    ho = Handoff(rule_id="ho_x", sender="Shaurya", source_origin="https://app.slack.test", origin="https://linear.test",
+                 start_url="https://linear.test/leash/team/LEA/active", steps=[], support=2, site_name="Linear",
+                 source_name="Slack")
+    h.marble.handoffs = [ho]
+    s = Suggestion(routine=ho.routine(), episode_id="ep-h", confidence=1.0, question="?", steps=[])
+    h.run(h.marble._verify({"page": Page(), "s": s, "title": title, "site": ho.site, "at": h.clock.t}))
+    assert [(m["who"], m["text"]) for m in h.marble._main] == [("pr", "Created in Linear from a Slack message")]
+    raw = (tmp_path / "main.json").read_text(encoding="utf-8")
+    assert "Budget" not in raw and "Shaurya" not in raw

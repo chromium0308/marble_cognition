@@ -687,7 +687,9 @@ class Marble:
         text = f"Created and checked: {title}" if ok else f"I couldn't see '{title}' on the page. Please check it."
         self._shown = None
         if ok:
-            self._to_main(f"Created in {a.get('site') or 'the tracker'}: {title}", None)
+            h = next((x for x in self.handoffs if x.rule_id == s.routine.rule_id), None)
+            source = f" from a {h.source_site} message" if h else ""
+            self._to_main(f"Created in {a.get('site') or 'the tracker'}{source}", None)  # never the title: Slack text
         self._done = _Done(s, page, [], self.clock() + view.UNDO_S, text, False, earns=False)
 
     # --- acting --------------------------------------------------------------------------------------------------------
@@ -768,7 +770,7 @@ class Marble:
         d, self._done = self._done, None
         await self._arm(d.page, False)
         if d.merged:
-            self._to_main(d.text.removeprefix("Merged: "), d.tokens)
+            self._to_main(self._pr_summary(d.suggestion), d.tokens)
         if d.earns:
             self.ledger.record(USER, d.suggestion.routine.rule_id, "accept", d.suggestion.episode_id)
 
@@ -895,6 +897,7 @@ class Marble:
         # as a button name in another. In memory only, never written anywhere.
         typed = sorted({" ".join(e.value.split()).casefold() for ep in episodes for e in ep.events
                         if e.value and e.value.strip()})
+        self._typed = typed
         new = []
         for ep in episodes:
             if ep.id in seen or (round(ep.ended, 1), ep.id) < oldest or \
@@ -905,6 +908,20 @@ class Marble:
                 new.append({"who": "you", "id": ep.id, "text": text, "tokens": "", "at": round(ep.ended, 1)})
         if new:
             self._main_add(new)
+
+    def _pr_summary(self, s: Suggestion) -> str:
+        """A merged pull request in main: site and the short labels of its steps, like a "you" entry. Never the
+        routine's title (it quotes typed values) and never a step's value."""
+        values = {" ".join(st.value.split()).casefold() for st in s.steps if st.value and st.value.strip()}
+        typed = sorted(values | set(getattr(self, "_typed", [])))
+        labels: list[str] = []
+        for st in s.steps:
+            label = _step_label(st.kind, st.target, None, None, typed)
+            if label and label not in labels:
+                labels.append(label)
+        more = " …" if len(labels) > MAIN_STEPS else ""
+        steps = " → ".join(labels[:MAIN_STEPS]) + more if labels else f"{len(s.steps)} steps"
+        return f"{view._site(s.routine.origin)}: {steps}"
 
     def _main_add(self, entries: list[dict]) -> None:
         merged = sorted(self._main + entries, key=_main_key)[-MAIN_MAX:]
