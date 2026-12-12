@@ -1,61 +1,61 @@
 /* Marble Glass — generated from tokens.json */
 :root, [data-theme="dark"] {
-  --desk: #17110d; /* Stand-in for the user's screen behind the window. Previews and the cover only; the real overlay never paints it. */
-  --desk-ink: #3a2e25; /* Skeleton lines of the fake work app behind a preview. */
-  --desk-shape-1: #4b5a66; /* Cool window light on the fake desk, blurred out of focus. */
-  --desk-shape-2: #b0702f; /* Warm lamp glow on the fake desk, blurred out of focus. */
-  --glass: #6b645e57; /* Window fill. Always paired with backdrop-filter blur(var(--blur-glass)) saturate(160%). */
-  --glass-strong: #2a2522eb; /* Fallback fill when blur is unsupported or the user asks for reduced transparency. Also the welcome-back window, which holds more text. */
-  --glass-raised: #00000029; /* Recessed wells inside a window: inputs, quoted content, icon buttons, secondary buttons. Darker than the glass, like the reference's tiles. */
-  --glass-lift: #ffffff24; /* The selected tile or chip, and the current step: lifts lighter than the glass. */
-  --glass-edge: #ffffff2b; /* 1px hairline around every window and raised row. */
-  --ink: #ffffff; /* Primary text on glass and glass-raised in both themes. */
-  --ink-muted: #ffffffb8; /* Secondary text on glass: case meta, reasons, timestamps. */
-  --ink-faint: #ffffff8c; /* Keycap legends and the hint line. 4.5:1 on glass over the desk in both themes; never smaller than 11px. */
-  --accent: #3ee27a; /* Marble's live colour: the glowing presence orb, done ticks, progress, filled trust rungs. */
-  --accent-soft: #3ee27a33; /* Orb halo, selected chip, the current step's row. */
-  --on-accent: #062611; /* Text on an accent fill. */
-  --solid: #f4f1ed; /* Primary button fill: a solid light pill on dark glass, dark on light glass. */
-  --on-solid: #1d1916; /* Text on a solid primary button. */
+  --desk: #1d1116; /* Stand-in for the user's screen behind the window. Previews and the cover only; the real overlay never paints it. */
+  --desk-ink: #3e2832; /* Skeleton lines of the fake work app behind a preview. */
+  --desk-shape-1: #6b5a6e; /* Pearly window light on the fake desk, blurred out of focus: the lychee's translucent flesh. */
+  --desk-shape-2: #a3405e; /* Lychee-skin glow on the fake desk, blurred out of focus. */
+  --glass: #77606957; /* Window fill, faintly blush-tinted. Always paired with backdrop-filter blur(var(--blur-glass)) saturate(160%). */
+  --glass-strong: #2c1d23eb; /* Fallback fill when blur is unsupported or the user asks for reduced transparency. Also the welcome-back window, which holds more text. */
+  --glass-raised: #1a050d2e; /* Recessed wells inside a window: inputs, quoted content, icon buttons, secondary buttons. Darker than the glass, like the reference's tiles. */
+  --glass-lift: #ffe4ec26; /* The selected tile or chip, and the current step: lifts lighter than the glass. */
+  --glass-edge: #ffe4ec2e; /* 1px hairline around every window and raised row. */
+  --ink: #fff8fa; /* Primary text on glass and glass-raised in both themes: pearly white on dark, deep plum on light. */
+  --ink-muted: #fff0f4b8; /* Secondary text on glass: case meta, reasons, timestamps. */
+  --ink-faint: #fff0f48c; /* Keycap legends and the hint line. 4.5:1 on glass over the desk in both themes; never smaller than 11px. */
+  --accent: #ffb0c6; /* Marble's live colour, lychee pink: the glowing presence orb, done ticks, progress, filled trust rungs. */
+  --accent-soft: #ffb0c633; /* Orb halo, selected chip, the current step's row. */
+  --on-accent: #3a0b1d; /* Text on an accent fill. */
+  --solid: #fff5f8; /* Primary button fill: a pearly white pill on dark glass, deep plum on light glass. */
+  --on-solid: #2a161e; /* Text on a solid primary button. */
   --caution: #ffcf73; /* A branch the agent can't settle: the Ask window's orb and label. Always next to the word, never colour alone. */
   --caution-soft: #ffcf7333; /* Halo and tag fill for caution. */
-  --stop: #ff8fa8; /* Guardrail stops only. Rose, like a power icon; always labelled 'Stopped'. */
-  --stop-soft: #ff8fa833; /* Halo and tag fill for stop. */
-  --track: #ffffff26; /* Empty progress bar, unfilled trust steps, the undo ring's track. */
+  --stop: #ff6f5e; /* Guardrail stops only. A true red, darker than the lychee-pink accent so the two never read as one; always labelled 'Stopped'. */
+  --stop-soft: #ff6f5e33; /* Halo and tag fill for stop. */
+  --track: #ffe8ef29; /* Empty progress bar, unfilled trust steps, the undo ring's track. */
   --keycap: #00000033; /* Keyboard hint background (Tab, Esc, ⌘Z). */
-  --shadow-window: 0 30px 60px -20px #000000a6, 0 8px 20px -8px #00000059; /* Every window, the pill and the dock. */
-  --shadow-highlight: inset 0 1px 0 #ffffff40, inset 0 0 0 1px #ffffff0f; /* Top-edge light on glass. Combine: box-shadow: var(--shadow-highlight), var(--shadow-window). */
-  --shadow-glow: 0 0 14px #3ee27ab3; /* The live orb's glow. */
-  --focus-ring: 0 0 0 2px #ffffff; /* Keyboard focus on buttons, chips and inputs. */
+  --shadow-window: 0 30px 60px -20px #0a0005a6, 0 8px 20px -8px #0a000559; /* Every window, the pill and the dock. */
+  --shadow-highlight: inset 0 1px 0 #ffeef340, inset 0 0 0 1px #ffeef30f; /* Top-edge light on glass. Combine: box-shadow: var(--shadow-highlight), var(--shadow-window). */
+  --shadow-glow: 0 0 14px #ffb0c6b3; /* The live orb's glow. */
+  --focus-ring: 0 0 0 2px #fff8fa; /* Keyboard focus on buttons, chips and inputs. */
 }
 [data-theme="light"] {
-  --desk: #e9e2da;
-  --desk-ink: #cfc5ba;
-  --desk-shape-1: #a8bccb;
-  --desk-shape-2: #f0c58c;
-  --glass: #ffffff73;
-  --glass-strong: #fbfaf8f0;
-  --glass-raised: #0000000d;
+  --desk: #f4e6ea;
+  --desk-ink: #e3cdd4;
+  --desk-shape-1: #ddd5e8;
+  --desk-shape-2: #f4aec2;
+  --glass: #fffbfc73;
+  --glass-strong: #fffafbf0;
+  --glass-raised: #4a10260d;
   --glass-lift: #ffffffa6;
   --glass-edge: #ffffffb3;
-  --ink: #1b1815;
-  --ink-muted: #4d4640;
-  --ink-faint: #6a625b;
-  --accent: #12873f;
-  --accent-soft: #12873f24;
+  --ink: #2a1820;
+  --ink-muted: #5a4250;
+  --ink-faint: #735a67;
+  --accent: #bd3d68;
+  --accent-soft: #bd3d6824;
   --on-accent: #ffffff;
-  --solid: #1d1a17;
+  --solid: #2a1820;
   --on-solid: #ffffff;
   --caution: #8a5a00;
   --caution-soft: #8a5a0019;
-  --stop: #b4234a;
-  --stop-soft: #b4234a17;
-  --track: #0000001a;
-  --keycap: #0000000f;
-  --shadow-window: 0 30px 60px -24px #3a28184d, 0 6px 16px -8px #3a28181f;
+  --stop: #9c1d17;
+  --stop-soft: #9c1d1717;
+  --track: #4a10261a;
+  --keycap: #4a10260f;
+  --shadow-window: 0 30px 60px -24px #4a18304d, 0 6px 16px -8px #4a18301f;
   --shadow-highlight: inset 0 1px 0 #ffffff, inset 0 0 0 1px #ffffff66;
-  --shadow-glow: 0 0 10px #12873f66;
-  --focus-ring: 0 0 0 2px #1d1a17;
+  --shadow-glow: 0 0 10px #bd3d6866;
+  --focus-ring: 0 0 0 2px #2a1820;
 }
 :root {
   --space-1: 4px; /* Icon to text, keycap padding. */

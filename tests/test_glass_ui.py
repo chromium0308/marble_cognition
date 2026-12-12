@@ -234,19 +234,12 @@ def test_the_ui_loads_nothing_from_the_network():
         assert not re.search(r"https?://|@import", text), path.name
 
 
-def test_glass_mode_classes_switch_between_acrylic_and_the_strong_fallback(ui):
+def test_inside_the_os_window_the_card_takes_the_kits_no_blur_fill(ui):
     page, _ = ui
     show(page, "offer")
-    fill = "() => getComputedStyle(document.querySelector('.mg-glass')).backgroundColor"
-    page.evaluate("() => window.marble.setGlass('solid')")
-    solid = page.evaluate(fill)
-    page.evaluate("() => window.marble.setGlass('acrylic')")
-    acrylic = page.evaluate(fill)
-
-    def alpha(c):
-        return float(c.rstrip(")").split(",")[3]) if c.startswith("rgba") else 1.0
-
-    assert alpha(solid) > 0.9 and alpha(acrylic) < 0.34  # acrylic adds its own tint: the kit's glass is lightened
+    page.evaluate("() => window.marble.setGlass()")
+    fill = page.evaluate("() => getComputedStyle(document.querySelector('.mg-glass')).backgroundColor")
+    assert fill == "rgba(44, 29, 35, 0.92)"  # --glass-strong, lychee
     assert page.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgba(0, 0, 0, 0)"
     assert page.evaluate("() => getComputedStyle(document.querySelector('.mg-glass')).backdropFilter") == "none"
 

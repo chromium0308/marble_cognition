@@ -12,7 +12,7 @@ from typing import Any, Callable
 from . import win_glass
 from .gallery import UI
 
-_SOLID, _CLEAR = (0x2A, 0x25, 0x22), (0, 0, 0)  # behind the transparent page: glass-strong's colour, or see-through
+_SOLID = (0x2C, 0x1D, 0x23)  # glass-strong's colour, so anything the page has not painted yet matches the card
 
 
 class _Bridge:
@@ -29,8 +29,9 @@ def _hwnd_of(window) -> int:
     return window.native.Handle.ToInt64() if window.native is not None else 0
 
 
-def _paint_behind(window, rgb: tuple[int, int, int]) -> None:
-    """The WinForms form behind the WebView: black is what lets the blur through. Must run on the UI thread."""
+def _prepare_form(window) -> None:
+    """The WinForms form behind the WebView: its colour, and pywebview's theme hook (which would bring Mica, and with
+    it square corners, back) switched off. Must run on the UI thread."""
     native = window.native
     if native is None or sys.platform != "win32":
         return
@@ -38,20 +39,20 @@ def _paint_behind(window, rgb: tuple[int, int, int]) -> None:
     from System.Drawing import Color
 
     def paint() -> None:
-        native.BackColor = Color.FromArgb(255, *rgb)
+        native.update_title_bar_theme = lambda: None
+        native.BackColor = Color.FromArgb(255, *_SOLID)
 
     native.Invoke(Action(paint))
 
 
 class WebviewWindow:
     def __init__(self, webview, os_=None, hwnd_of: Callable[[Any], int] = _hwnd_of,
-                 transparency: Callable[[], bool] = win_glass.transparency_enabled, log: Callable[[str], None] = print):
-        self.webview, self.os, self.hwnd_of, self.transparency, self.log = webview, os_, hwnd_of, transparency, log
+                 log: Callable[[str], None] = print):
+        self.webview, self.os, self.hwnd_of, self.log = webview, os_, hwnd_of, log
         self.on_action: Callable[[dict], None] = lambda _msg: None
         self.on_closed: Callable[[], None] = lambda: None
         self.window: Any = None
         self.hwnd = 0
-        self.glass = "solid"
         self._ready = False
         self._state: dict | None = None
 
@@ -65,14 +66,12 @@ class WebviewWindow:
     def _loaded(self) -> None:
         try:
             self.hwnd = self.hwnd_of(self.window)
-            self.glass = win_glass.apply_glass(self.os, self.hwnd, self.transparency())
-            _paint_behind(self.window, _CLEAR if self.glass == "acrylic" else _SOLID)
-        except Exception as e:  # the look must never stop the agent: fall back to the solid glass
-            self.log(f"[glass] no blur: {type(e).__name__}: {e}")
-            self.glass = "solid"
-        self.log(f"[glass] {self.glass}")
+            _prepare_form(self.window)
+            win_glass.apply_glass(self.os, self.hwnd)
+        except Exception as e:  # the look must never stop the agent
+            self.log(f"[glass] {type(e).__name__}: {e}")
         self._ready = True
-        self._eval(f"window.marble.setGlass({json.dumps(self.glass)})")
+        self._eval("window.marble.setGlass()")
         if self._state is not None:
             self.render(self._state)
         self._eval("window.marble.resize()")
