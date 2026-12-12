@@ -50,6 +50,7 @@ the corner. Work as usual. **Option+L** (Alt+L on Windows) asks Lychee to act no
 popular steps from public web data if you've built that table ([`docs/POPULATION_PRIOR.md`](docs/POPULATION_PRIOR.md)),
 then the light model. Click the dot for **What Lychee learned** (your routines and **main**), **Pause**, **Forget
 everything** and **Quit**. More: [`docs/PERSONAL.md`](docs/PERSONAL.md).
+Each entry in **main** holds only the site and step counts ("linear.test: 8 steps (6 clicks, 2 fields)"), never screen text or what you typed.
 
 ## The demo: a Slack message becomes a Linear issue
 
