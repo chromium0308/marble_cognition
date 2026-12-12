@@ -50,3 +50,4 @@
 2026-12-12 20:24 UTC | claude builder (Option+L force) | Marble Personal: Option+L makes Marble act now; 170 personal tests, full suite 977 passed 4 skipped | daksh/personal-force-key | DONE (PR open, awaiting backtest)
 2026-12-12 20:00 UTC | claude builder (Marble Personal Linear) | Marble Personal on Linear: contenteditable capture/fill in capture.js, act.py + fixture/tests | daksh/personal-linear | CLAIMED
 2026-12-12 20:25 UTC | claude builder (Marble Personal Linear) | Marble Personal on Linear: contenteditable capture/fill, option/combobox actions, fixture + 9 tests; personal suite 157 passed | daksh/personal-linear | DONE (PR open, awaiting backtest)
+2026-12-12 20:27 UTC | claude builder (SHA-18 attach) | SHA-18: `marble --attach` connects to the user's already-open Chrome over CDP (continues omen/personal-attach-chrome, claim only); app.py, capture.py, new tests, docs/PERSONAL.md | claude/personal-attach-chrome | CLAIMED
