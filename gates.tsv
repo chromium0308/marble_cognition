@@ -1,1 +1,2 @@
 id	date	change	control	metric	delta	interval_or_P	noise_cost	verdict	builder	reader
+G-conv-2	2026-12-12	L11 learned reply classifier (TF-IDF word+char + LR, one head per label) + guardrail tripwire, PR for #46	old regex ISSUES on the same held-out split	per-label P/R; recall on bank_details/already_paid/dispute with tripwire	pass if recall >= 0.95 on each guardrail label	n/a until data exists	~$5 API cap for data	PENDING (data run awaits OPENAI_API_KEY)	claude subagent l11	
