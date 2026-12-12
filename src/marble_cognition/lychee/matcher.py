@@ -2,7 +2,11 @@
 
 Pure and deterministic: no I/O, no LLM, no hard-coded component table. Everything about *how* a ticket field relates
 to its source message is inferred from recorded runs (recipes) and generalised to the new message. Where the runs
-disagree and the message does not explain the field, the result is an ``Ask``, never a guess.
+disagree and the message does not explain the field, the result is an ``Ask``, never a guess. A value seen in a single
+run is never promoted to a fill unless the message itself states it.
+
+Known limitation (by design): when the component has to be asked, priority is inferred over *all* runs, so if every run
+agrees it is filled as ``learned_constant`` before the person has chosen a component.
 
 Recipes may be objects with attributes or plain dicts in the contract's JSON shape (``recipe_id``, ``source``,
 ``fields``, ``steps``, ``duration_ms``); see ``RecipeLike``.
@@ -20,6 +24,9 @@ from ..models import Action, Proposal
 __all__ = ["Ask", "Fill", "LearnedModel", "Match", "RecipeLike", "is_task", "learn", "match"]
 
 Message = dict[str, Any]
+
+# The component options the Jira desk offers; appended to a component Ask after the ones learned from runs.
+DESK_COMPONENTS = ("Checkout", "Search", "Accounts", "Payments", "Notifications")
 
 
 class RecipeLike(Protocol):
@@ -58,14 +65,25 @@ class Match:
     asks: list[Ask]
     headline: str
 
-    def to_proposal(self) -> Proposal:
-        """A ``file_ticket`` proposal. When ``asks`` exist the action is still set, but ``question`` is too: the
-        runtime must ask before offering the write, and merge the answers into the params."""
-        params: dict[str, str] = {}
-        for name, fill in self.fields.items():
-            v = fill.value
-            params[name] = ", ".join(map(str, v)) if isinstance(v, (list, tuple)) else str(v)
-        question = " ".join(a.question for a in self.asks) or None
+    def missing(self, answers: dict[str, Any] | None = None) -> list[str]:
+        """Names of asked fields that still have no answer. The write must not run while this is non-empty."""
+        answers = answers or {}
+        return [a.field for a in self.asks if answers.get(a.field) in (None, "", [], ())]
+
+    def to_proposal(self, answers: dict[str, Any] | None = None) -> Proposal:
+        """A ``file_ticket`` proposal. ``answers`` maps an ask's field to the chosen value (e.g. ``{"priority": "P1"}``)
+        and is merged into the params; answers for fields that were not asked are ignored.
+
+        Asked fields are never in the params until answered, and ``question`` is set while any are open (``None`` once
+        all are answered). A proposal with ``question`` set is therefore *not executable*: the runtime must ask first,
+        then call ``to_proposal(answers)`` for the previewable write. ``missing(answers)`` is the guard to check."""
+        answers = answers or {}
+        params: dict[str, str] = {name: _as_text(fill.value) for name, fill in self.fields.items()}
+        open_fields = self.missing(answers)
+        for a in self.asks:
+            if a.field not in open_fields:
+                params[a.field] = _as_text(answers[a.field])
+        question = " ".join(a.question for a in self.asks if a.field in open_fields) or None
         return Proposal(
             action=Action(kind="file_ticket", params=params, label="File as SHOP bug"),
             confidence=self.confidence,
@@ -75,13 +93,24 @@ class Match:
         )
 
 
+def _as_text(v: Any) -> str:
+    return ", ".join(map(str, v)) if isinstance(v, (list, tuple)) else str(v)
+
+
 # --------------------------------------------------------------------------- is_task
 
-_STRONG = [
-    r"doesn'?t work", r"does not work", r"does nothing", r"not working", r"stopped working",
-    r"broken", r"\berrors?\b", r"crash\w*", r"\bfail(s|ed|ing|ure)?\b", r"greyed out", r"grayed out", r"\bmissing\b",
-    r"\bsteps?\b", r"(?:^|\s)1\s*[.)]\s+\S", r"\bregression\b", r"\bbug\b", r"\bexception\b", r"\b[45]\d\d\b",
-    r"\bblank (page|screen)\b", r"\bfreez\w+", r"\bhangs?\b", r"can'?t (click|log|sign|check|open|see|find)",
+# Specific signals: one is enough on its own.
+_SPECIFIC = [
+    r"doesn'?t work", r"does not work", r"does nothing", r"not working", r"stopped working", r"broken", r"crash\w*",
+    r"greyed out", r"grayed out", r"\bregression\b", r"\bexception\b", r"\bblank (page|screen)\b", r"\bfreez\w+",
+    r"\bhangs?\b", r"can'?t (click|log|sign|check|open|see|find)",
+    # "<thing> missing" ending the clause or followed by a place ("toggle missing in settings"), not "is missing a reviewer"
+    r"\bmissing(?=\s*(?:[.!,;:]|$)|\s+(?:in|from|on|after|since|when)\b)",
+]
+# Generic signals are common in chatter: two distinct ones, or one plus any other signal, or one plus a learned area word.
+_GENERIC = [
+    r"(?<!\bno )(?<!\bnot a )\bbugs?\b", r"\berrors?\b", r"\bfail(s|ed|ing|ure)?\b", r"\b[45]\d\d\b",
+    r"\bsteps?(\s+to\s+reproduce)?\s*:|(?:^|\s)1\s*[.)]\s+\S",
 ]
 _WEAK = [
     r"\b(chrome|firefox|safari|edge|ios|android|windows|macos|linux|mobile|desktop)\b", r"\bsince\b",
@@ -89,22 +118,41 @@ _WEAK = [
     r"\bstuck\b", r"\bcan'?t\b", r"\bcannot\b", r"\bwon'?t\b", r"\bnot (loading|showing|saving)\b",
     r"\bused to\b", r"\bno longer\b", r"\bstays?\b", r"\bnothing happens\b",
 ]
-_STRONG_RE = [re.compile(p, re.I) for p in _STRONG]
+_SPECIFIC_RE = [re.compile(p, re.I) for p in _SPECIFIC]
+_GENERIC_RE = [re.compile(p, re.I) for p in _GENERIC]
 _WEAK_RE = [re.compile(p, re.I) for p in _WEAK]
 
 
-def is_task(message_text: str) -> tuple[bool, str]:
-    """Is this message a bug report (the task Lychee has learned) rather than chatter?"""
-    text = (message_text or "").strip()
+def is_task(message_text: str, model: "LearnedModel | None" = None) -> tuple[bool, str]:
+    """Is this message a bug report (the task Lychee has learned) rather than chatter?
+
+    A specific signal ("doesn't work", "crashes", "greyed out", ...) is enough. A generic word ("bug", "error", "steps",
+    a 3-digit code) needs a second signal of any kind, or, when ``model`` is given, one of the area words learned from
+    the recorded runs. Weak context alone (a browser name, "since", "can't") never is."""
+    if not isinstance(message_text, str):
+        return False, "not a text message"
+    text = message_text.strip()
     if not text:
         return False, "empty message"
-    strong = sorted({m.group(0).strip().lower() for r in _STRONG_RE if (m := r.search(text))})
-    weak = sorted({m.group(0).strip().lower() for r in _WEAK_RE if (m := r.search(text))})
-    if strong or len(weak) >= 2:
-        sig = (strong + weak)[:4]
-        return True, "Bug-report signals: " + ", ".join(f'"{s}"' for s in sig)
-    if weak:
-        return False, f'Only a weak signal ("{weak[0]}"): not enough to call it a bug report'
+
+    def hits(rxs: list[re.Pattern]) -> list[str]:
+        return sorted({m.group(0).strip().lower() for r in rxs if (m := r.search(text))})
+
+    def shown(sigs: list[str]) -> str:
+        return "Bug-report signals: " + ", ".join(f'"{x}"' for x in sigs[:4])
+
+    specific, generic, weak = hits(_SPECIFIC_RE), hits(_GENERIC_RE), hits(_WEAK_RE)
+    if specific:
+        return True, shown(specific + generic + weak)
+    if generic and (len(generic) >= 2 or weak):
+        return True, shown(generic + weak)
+    if generic and model is not None:
+        known = set(model.token_components) | {t for ts in model.component_names.values() for t in ts}
+        words = sorted(set(_tok(_description(text))) & known)
+        if words:
+            return True, shown(generic) + f' + known area "{words[0]}"'
+    if generic or weak:
+        return False, f'Only a weak signal ("{(generic + weak)[0]}"): not enough to call it a bug report'
     return False, "No bug-report signals (reads as chatter)"
 
 
@@ -127,7 +175,23 @@ def _text(r: Any) -> str:
 
 
 def _rfields(r: Any) -> dict[str, Any]:
-    return dict(_get(r, "fields", {}) or {})
+    f = _get(r, "fields", {})
+    return dict(f) if isinstance(f, dict) else {}
+
+
+def _clean(recipes: Iterable[Any] | None) -> list[Any]:
+    """Usable runs only: with recorded ``fields`` and a ``source.text``; duplicates by ``recipe_id`` count once."""
+    out: list[Any] = []
+    seen: set[str] = set()
+    for r in recipes or []:
+        if r is None or not _rfields(r) or not _text(r).strip():
+            continue
+        rid = _rid(r)
+        if rid and rid in seen:
+            continue
+        seen.add(rid)
+        out.append(r)
+    return out
 
 
 _STOP = set(
@@ -241,7 +305,8 @@ class LearnedModel:
     component_names: dict[str, set[str]]  # component -> its own name tokens
     components: Counter
     label_vocab: dict[str, list[str]]  # label -> recipe ids
-    label_cues: dict[str, dict[str, list[str]]]  # cue -> label -> supporting recipe ids
+    label_cues: dict[str, dict[str, list[str]]]  # cue -> label -> supporting recipe ids (>= 2 runs, all runs with the cue)
+    cue_runs: dict[str, list[tuple[str, tuple[str, ...]]]]  # cue -> [(recipe id, its labels not spelled out in its text)]
     priorities: dict[str, list[tuple[str, str]]]  # component -> [(recipe_id, priority)]
     all_priorities: list[tuple[str, str]]
 
@@ -255,7 +320,7 @@ def _labels(f: dict[str, Any]) -> list[str]:
 
 def learn(recipes: Iterable[Any]) -> LearnedModel:
     """Infer, from recorded runs, how each ticket field relates to its source message."""
-    recipes = list(recipes)
+    recipes = _clean(recipes)
     ids = [_rid(r) for r in recipes]
 
     best_t, best_ids = "first_clause_trimmed", []
@@ -293,17 +358,24 @@ def learn(recipes: Iterable[Any]) -> LearnedModel:
         for l in _labels(_rfields(r)):
             vocab[l].append(_rid(r))
 
-    # a label is tied to a cue phrase if every run showing the cue carries the label (and it isn't just in the text)
+    # A label is tied to a cue phrase only if every run showing the cue carries it AND at least two runs show the cue:
+    # one run is an anecdote, not a pattern. Labels spelled out in a run's own text (e.g. "firefox") are not cue labels.
     cues: dict[str, dict[str, list[str]]] = {}
+    cue_runs: dict[str, list[tuple[str, tuple[str, ...]]]] = {}
     for cue, rx in _REGRESSION_CUES:
         with_cue = [r for r in recipes if rx.search(_description(_text(r)))]
         if not with_cue:
             continue
-        for l in vocab:
-            holders = [_rid(r) for r in with_cue if l in _labels(_rfields(r))]
-            literal = all(re.search(rf"\b{re.escape(l)}\b", _description(_text(r)), re.I) for r in with_cue)
-            if holders and len(holders) == len(with_cue) and not literal:
-                cues.setdefault(cue, {})[l] = holders
+        per_run = []
+        for r in with_cue:
+            d = _description(_text(r))
+            per_run.append((_rid(r), tuple(l for l in _labels(_rfields(r)) if not re.search(rf"\b{re.escape(l)}\b", d, re.I))))
+        cue_runs[cue] = per_run
+        if len(with_cue) >= 2:
+            for l in vocab:
+                holders = [rid for rid, ls in per_run if l in ls]
+                if holders and len(holders) == len(with_cue):
+                    cues.setdefault(cue, {})[l] = holders
 
     prios: dict[str, list[tuple[str, str]]] = defaultdict(list)
     allp: list[tuple[str, str]] = []
@@ -317,7 +389,7 @@ def learn(recipes: Iterable[Any]) -> LearnedModel:
     return LearnedModel(
         recipe_ids=ids, summary_template=best_t, summary_evidence=best_ids, steps_format=best_f,
         steps_evidence=best_fids, token_components={t: dict(c) for t, c in tc.items()}, component_names=names,
-        components=comps, label_vocab=dict(vocab), label_cues=cues, priorities=dict(prios), all_priorities=allp,
+        components=comps, label_vocab=dict(vocab), label_cues=cues, cue_runs=cue_runs, priorities=dict(prios), all_priorities=allp,
     )
 
 
@@ -343,10 +415,10 @@ def _infer_component(model: LearnedModel, desc: str) -> tuple[Fill | None, Ask |
     if ranked and ranked[0][1] >= 1.0 and (len(ranked) == 1 or ranked[0][1] > ranked[1][1]):
         comp = ranked[0][0]
         return Fill(comp, "learned_keyword", [rid for rid in model.recipe_ids if rid in hits[comp]]), None
-    options = sorted(model.components)
-    if not options:
-        return None, None
-    counts = {c: model.components[c] for c in options}
+    learned = sorted(model.components)
+    # the Jira desk offers more components than the runs have used; a new area needs an option that fits
+    options = learned + [c for c in DESK_COMPONENTS if c not in model.components]
+    counts = {c: model.components[c] for c in learned}
     return None, Ask("component", options, "Which component? " + ", ".join(options) + "?", counts)
 
 
@@ -355,42 +427,73 @@ def _pos(desc: str, label: str) -> int:
     return m.start() if m else 10**6
 
 
-def _infer_labels(model: LearnedModel, text: str) -> Fill | None:
+def _infer_labels(model: LearnedModel, text: str) -> tuple[Fill | None, Ask | None]:
+    """Labels spelled out in the message are filled from it. A label tied to a cue phrase ("since the 2.4 release") is
+    filled only when >= 2 runs show the cue and all of them carry the label. When the runs with the cue carry labels
+    that are not settled that way (seen in one run, or the runs disagree), the whole field is an Ask: nothing is guessed,
+    and the options are complete label strings (message labels + settled ones + one run's extras)."""
     desc = _description(text)
-    out: list[str] = []
+    base: list[str] = []
     ev: list[str] = []
-    learned = False
     for l, ids in sorted(model.label_vocab.items(), key=lambda kv: (_pos(desc, kv[0]), kv[0])):
         if _pos(desc, l) < 10**6:
-            out.append(l)
+            base.append(l)
             ev += ids
+    learned = False
+    open_runs: list[tuple[str, ...]] = []  # per run with a triggered cue: its labels that are not settled
     for cue, rx in _REGRESSION_CUES:
-        if rx.search(desc):
-            for l, ids in model.label_cues.get(cue, {}).items():
-                if l not in out:
-                    out.append(l)
-                    ev += ids
-                    learned = True
-    if not out:
-        return None
+        if not rx.search(desc):
+            continue
+        tied = model.label_cues.get(cue, {})
+        for l, ids in tied.items():
+            if l not in base:
+                base.append(l)
+                ev += ids
+                learned = True
+        for _, ls in model.cue_runs.get(cue, []):
+            open_runs.append(tuple(l for l in ls if l not in tied and l not in base))
+    if any(open_runs):
+        # `base` may have grown from a later cue; strip anything it now covers
+        sets = [tuple(l for l in ls if l not in base) for ls in open_runs]
+        counts = Counter(", ".join(s) or "none" for s in sets)
+        options: list[str] = []
+        for s in sorted(set(sets), key=lambda s: (-sets.count(s), s)):
+            full = ", ".join(base + list(s))
+            if full and full not in options:
+                options.append(full)
+        if base and ", ".join(base) not in options:
+            options.append(", ".join(base))
+        n = len(sets)
+        why = ("Only one past run carries this wording" if n == 1 else f"Your {n} past runs with this wording disagree")
+        question = f"Which labels? {' / '.join(options)}? {why}."
+        return None, Ask("labels", options, question, dict(sorted(counts.items())))
+    if not base:
+        return None, None
     seen: list[str] = []
     for e in ev:
         if e not in seen:
             seen.append(e)
-    return Fill(out, "learned_keyword" if learned else "from_message", seen)
+    return Fill(base, "learned_keyword" if learned else "from_message", seen), None
 
 
 def _join_opts(opts: list[str]) -> str:
     return opts[0] if len(opts) == 1 else ", ".join(opts[:-1]) + " or " + opts[-1]
 
 
-def _infer_priority(model: LearnedModel, component: str | None) -> tuple[Fill | None, Ask | None]:
+_PRIORITY_IN_TEXT = re.compile(r"(?<![\w-])P([1-4])(?![\w-])")
+
+
+def _infer_priority(model: LearnedModel, component: str | None, text: str = "") -> tuple[Fill | None, Ask | None]:
+    stated = sorted({m.group(0) for m in _PRIORITY_IN_TEXT.finditer(text)})
+    if len(stated) == 1:
+        return Fill(stated[0], "from_message", []), None
     pool = model.priorities.get(component) if component else None
     scope = component.lower() if pool and component else None
     if not pool:
         pool, scope = model.all_priorities, None
     if not pool:
-        return None, None
+        opts = ["P1", "P2", "P3", "P4"]
+        return None, Ask("priority", opts, "P1, P2, P3 or P4? No past run recorded a priority.", {})
     counts = Counter(p for _, p in pool)
     n = len(pool)
     if len(counts) == 1 and n >= 2:
@@ -415,12 +518,15 @@ def _headline(n: int, steps: int, manual_s: float) -> str:
 
 def match(message: Message, recipes: Iterable[Any], model: LearnedModel | None = None) -> Match | None:
     """Recall: fill a ticket for ``message`` from past runs, or ``None`` if it isn't this task / nothing recorded."""
-    recipes = list(recipes or [])
-    message = message or {}
-    text = str(message.get("text", "") or "")
-    if not recipes or not is_task(text)[0]:
+    if not isinstance(message, dict):
+        return None
+    text = message.get("text")
+    recipes = _clean(recipes)
+    if not recipes or not isinstance(text, str):
         return None
     model = model or learn(recipes)
+    if not is_task(text, model)[0]:
+        return None
     fields: dict[str, Fill] = {}
     asks: list[Ask] = []
 
@@ -436,13 +542,15 @@ def match(message: Message, recipes: Iterable[Any], model: LearnedModel | None =
         fields["component"] = comp_fill
     if comp_ask:
         asks.append(comp_ask)
-    lab = _infer_labels(model, text)
+    lab, lab_ask = _infer_labels(model, text)
     if lab:
         fields["labels"] = lab
+    if lab_ask:
+        asks.append(lab_ask)
     link = message.get("permalink") or message.get("link")
     if link:
         fields["link"] = Fill(str(link), "link", [])
-    pf, pa = _infer_priority(model, str(comp_fill.value) if comp_fill else None)
+    pf, pa = _infer_priority(model, str(comp_fill.value) if comp_fill else None, _description(text))
     if pf:
         fields["priority"] = pf
     if pa:
