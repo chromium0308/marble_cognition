@@ -2,6 +2,8 @@
 
 > **Lychee** is the product (the code is still named `marble` / `marble_cognition`, and `personal/` is Lychee).
 > **Leash** is the local LLM gateway that every model call from Lychee goes through.
+> 📌 **North star:** [`NORTH_STAR.md`](NORTH_STAR.md) wins on any conflict. An **LLM connection through Leash is required**, and every
+> autocompletion is a **pull request** the user **merges** into their **main** flow of work (git-style).
 > Status as of 12 Dec 2026, ~21:50 UTC (main @ `799aff2`). **Live** means it runs in code today.
 > **Building** means it's requested and in progress for the jury demo. Don't present Building items as working.
 
@@ -19,7 +21,9 @@ smallest model that can do the job.**
 |---|---|---|---|
 | **1. Notice** | **Lychee** (built) | Watches your work locally, recognises a task you've done before, waits for your pause, and decides whether to stay quiet, ask, offer or do. Repeated work is completed here for **0 tokens**. | **Live** |
 | **2. Optimise** | **Leash** | Takes whatever Lychee can't handle locally. The request is stripped down and checked against the cache, then Leash picks the smallest model that can do the job. | Routing live in `llm.py`; wiring to Lychee **building** |
-| **3. Complete** | **LLM API** (through Leash) | Produces the autocompletion: field values read from a message, a moved button found, or Option+L suggestions. The result goes back to Lychee as an **Offer**: verified, undoable, and it stops before any send/create. | **Building** (`claude/lychee-llm-ladder`) |
+| **3. Complete** | **Light GPT model** (hackathon OpenAI key, through Leash) | Produces the autocompletion: field values read from a message, a moved button found, or Option+L suggestions. | **Building** (`claude/lychee-llm-ladder`) |
+
+| **4. Review** | **The user** | Lychee shows the result as a **pull request** (what it filled, clicked or would send). The user **merges** it into their main flow (Tab), **closes** it (Esc), or **reverts** it (Undo). Nothing that writes, sends, pays, deletes or publishes happens before Merge. | **Building** |
 
 The team process doesn't change: every change still goes issue → claim → branch → PR → backtest → merge by the
 main agent, with the owner's OK.
@@ -101,7 +105,9 @@ main agent, with the owner's OK.
 - **Sending, paying, deleting or publishing always waits for your click** (`is_risky`, capped at Offer).
 - **Every step is verified on screen and can be undone**, and Lychee won't follow a routine onto another site.
 - **Passwords, card numbers, one-time codes and IBANs are never stored, filled or sent.**
-- **LLM off = today's Lychee, unchanged.** No key, no Leash, budget hit or network down → Tier 0 keeps working.
+- **The LLM connection is required.** When Leash and the key are present the ladder is on by default. If Leash is down, the
+  key is missing or the budget is hit, Lychee says **"Not connected to Leash"** visibly and keeps only its local tier running.
+  It never quietly pretends.
 
 ---
 
@@ -158,4 +164,6 @@ Build: `claude/lychee-llm-ladder`. Leash-only: any non-Leash URL is refused. Pro
 | (c) Locate repair | 🔨 Building (stretch) |
 | (d) Option+L LLM fallback | 🔨 Building (stretch) |
 | Token counter in the window | 🔨 Building |
+| Pull-request UX (diff, Merge / Close / Revert, "main" list) | 🔨 Building |
+| LLM on by default when connected; visible "Not connected to Leash" | 🔨 Building |
 | Leash's own features beyond `auto` routing (caching, budgets, stats) | ❓ TODO: confirm with Daksh |
