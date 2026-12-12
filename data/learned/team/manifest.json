@@ -1,0 +1,31 @@
+{
+  "purchase-routing": {
+    "file": "purchase-routing.json",
+    "version": 1,
+    "rules": [
+      "preferred_inactive",
+      "over_budget",
+      "clear"
+    ],
+    "demos": [
+      "P-101",
+      "P-102",
+      "P-103",
+      "P-104"
+    ],
+    "replay": {
+      "P-101": true,
+      "P-102": true,
+      "P-103": true,
+      "P-104": true
+    },
+    "leave_one_out": {
+      "P-101": null,
+      "P-102": "preferred_inactive",
+      "P-103": null,
+      "P-104": "preferred_inactive"
+    },
+    "sha256": "6ea5bcdf8e6be68fbfa2c9d578835327e8c7e1b9a5e70cf7501a1b97364aed20",
+    "origin": "seed rules written by hand from the sample demos, verified by learn/verify.py; no model call"
+  }
+}

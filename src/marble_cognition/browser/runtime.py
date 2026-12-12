@@ -60,7 +60,7 @@ def _rules_for(decider: Decider) -> Decider:
     if rules is not None and callable(getattr(rules, "propose", None)):
         return rules
     from ..decider import RuleDecider
-    return RuleDecider()
+    return decider if isinstance(decider, RuleDecider) else RuleDecider()
 
 
 def default_parts(desk: Desk) -> tuple[Tracker, Decider, Policy]:

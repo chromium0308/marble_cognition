@@ -131,3 +131,86 @@ def test_boundary_total_equals_budget_is_purchasing():
     a, _ = same_decision({"id": "P-900", "total": 500, "budget": 500, "preferred": "Acme",
                           "vendors": [{"name": "Acme", "status": "Active"}]})
     assert a.action.params == {"queue": "Purchasing"}
+
+# L10 pilot. These checks use the production entry point and committed artifact.
+
+def test_purchase_pilot_samples_and_default_invoice_stay_offline(monkeypatch):
+    from marble_cognition.browser.runtime import _rules_for
+    from marble_cognition.decider import make_decider
+    from marble_cognition.models import INVOICE
+    from marble_cognition.traces import invoice_cases
+
+    monkeypatch.setenv("MARBLE_DECIDER", "learned-purchase")
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-placeholder")
+    pilot = make_decider()
+    assert isinstance(pilot, RuleDecider)
+    assert _rules_for(pilot) is pilot
+    for case in purchase_cases():
+        facts = CaseFacts(PURCHASE, case["id"], case, TODAY)
+        result = pilot.propose(facts)
+        assert result.action == RD.propose(facts).action
+        assert result.rule_id and any(e.startswith(case["id"]) for e in result.evidence)
+    for case in invoice_cases():
+        facts = CaseFacts(INVOICE, case["id"], case, TODAY)
+        assert pilot.propose(facts) == RD.propose(facts)
+
+
+def test_purchase_pilot_grid_is_equal_or_asks_on_unlisted_vendor():
+    from marble_cognition.decider import parse_purchase
+
+    pilot = RuleDecider(learned_purchase=True)
+    fewer_actions = 0
+    for total, budget, preferred, vendors in itertools.product(TOTALS, BUDGETS, PREFERRED, VENDORS):
+        fields = {"id": "P-900", "item": "Widgets", "total": total, "budget": budget,
+                  "preferred": preferred, "vendors": vendors}
+        result = pilot.propose(CaseFacts(PURCHASE, "P-900", fields, TODAY))
+        control = old(fields)
+        assert result.waiting == control.waiting
+        if result.action is None and control.action is not None:
+            fewer_actions += 1
+            assert parse_purchase(fields, "P-900").preferred_status == "missing"
+            assert result.question
+        else:
+            assert result.action == control.action, (fields, result, control)
+            if result.action:
+                assert bool(result.question) == bool(control.question)
+    assert fewer_actions > 0
+
+
+def test_team_artifact_provenance_and_windows_byte_parity(tmp_path):
+    import json
+
+    from marble_cognition.learn.demos import purchase_demos
+    from marble_cognition.learn.team import TEAM_DIR, _load_purchase
+    from marble_cognition.learn.verify import verify_candidate
+
+    destination = tmp_path / f"{PURCHASE}.json"
+    rule_bytes = (TEAM_DIR / destination.name).read_bytes().replace(b"\r\n", b"\n")
+    destination.write_bytes(rule_bytes.replace(b"\n", b"\r\n"))
+    manifest_bytes = (TEAM_DIR / "manifest.json").read_bytes()
+    (tmp_path / "manifest.json").write_bytes(manifest_bytes)
+    manifest = json.loads(manifest_bytes)[PURCHASE]
+
+    ruleset = _load_purchase(tmp_path)
+    assert ruleset is not None
+    demos = purchase_demos()
+    report = verify_candidate(ruleset, demos)
+    assert report.accepted
+    assert dict(report.replay) == manifest["replay"]
+    assert dict(report.loo) == manifest["leave_one_out"]
+    assert [r.id for r in ruleset.rules] == manifest["rules"]
+    assert [d.id for d in demos] == manifest["demos"]
+
+
+def test_purchase_pilot_asks_if_rule_artifact_changes(tmp_path, monkeypatch):
+    from marble_cognition.learn import team
+
+    (tmp_path / "manifest.json").write_bytes((team.TEAM_DIR / "manifest.json").read_bytes())
+    path = tmp_path / f"{PURCHASE}.json"
+    path.write_bytes((team.TEAM_DIR / path.name).read_bytes() + b"\n")
+    monkeypatch.setattr(team, "TEAM_DIR", tmp_path)
+
+    case = purchase_cases()[0]
+    result = RuleDecider(learned_purchase=True).propose(CaseFacts(PURCHASE, case["id"], case, TODAY))
+    assert result.action is None
+    assert "team purchase rules are unavailable" in result.rationale

@@ -518,11 +518,18 @@ def _decide_purchase(facts: CaseFacts) -> Proposal:
 class RuleDecider:
     """Deterministic decider. Never raises: anything unexpected becomes an abstain with a question."""
 
+    def __init__(self, *, learned_purchase: bool = False) -> None:
+        self.learned_purchase = learned_purchase
+
     def propose(self, facts: CaseFacts, state: TrackerState | None = None) -> Proposal:
         try:
             if facts.workflow_id == INVOICE:
                 return _decide_invoice(facts)
             if facts.workflow_id == PURCHASE:
+                if self.learned_purchase:
+                    from .learn.team import propose_purchase
+
+                    return propose_purchase(facts)
                 return _decide_purchase(facts)
             return _abstain(0.1, f"Unknown workflow '{facts.workflow_id}'.", "What should happen next here?")
         except Exception as e:  # pragma: no cover - defensive
@@ -601,7 +608,10 @@ def merge_stricter(base: Proposal, verdict: Any) -> Proposal:
 
 
 def make_decider() -> RuleDecider | LLMDecider:
-    """LLMDecider when ``openai`` is importable and OPENAI_API_KEY is set (and MARBLE_DECIDER != 'rules')."""
-    if os.environ.get("MARBLE_DECIDER", "").lower() != "rules" and llm_available():
+    """Choose rules, the offline learned-purchase pilot, or an available LLM second opinion."""
+    mode = os.environ.get("MARBLE_DECIDER", "").lower()
+    if mode == "learned-purchase":
+        return RuleDecider(learned_purchase=True)
+    if mode != "rules" and llm_available():
         return LLMDecider()
     return RuleDecider()
