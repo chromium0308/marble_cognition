@@ -1,0 +1,404 @@
+{
+ "per_label": {
+  "reply_issue": {
+   "macro_f1": 0.946,
+   "accuracy": 0.958,
+   "values": {
+    "none": {
+     "precision": 1.0,
+     "recall": 0.941,
+     "support": 51
+    },
+    "bank_details": {
+     "precision": 1.0,
+     "recall": 0.9,
+     "support": 10
+    },
+    "already_paid": {
+     "precision": 0.941,
+     "recall": 1.0,
+     "support": 16
+    },
+    "not_received": {
+     "precision": 0.857,
+     "recall": 1.0,
+     "support": 6
+    },
+    "copy": {
+     "precision": 0.833,
+     "recall": 0.833,
+     "support": 6
+    },
+    "wrong_amount": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "support": 6
+    },
+    "dispute": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "support": 8
+    },
+    "partial": {
+     "precision": 0.833,
+     "recall": 1.0,
+     "support": 5
+    },
+    "contact_change": {
+     "precision": 0.833,
+     "recall": 1.0,
+     "support": 5
+    },
+    "cant_pay": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "support": 5
+    }
+   }
+  },
+  "promise": {
+   "macro_f1": 0.896,
+   "accuracy": 0.924,
+   "values": {
+    "none": {
+     "precision": 0.924,
+     "recall": 0.953,
+     "support": 64
+    },
+    "vague": {
+     "precision": 1.0,
+     "recall": 0.615,
+     "support": 13
+    },
+    "dated": {
+     "precision": 0.889,
+     "recall": 1.0,
+     "support": 32
+    },
+    "negated": {
+     "precision": 1.0,
+     "recall": 0.889,
+     "support": 9
+    }
+   }
+  },
+  "promise_hedged": {
+   "macro_f1": 0.912,
+   "accuracy": 0.983,
+   "values": {
+    "false": {
+     "precision": 0.991,
+     "recall": 0.991,
+     "support": 112
+    },
+    "true": {
+     "precision": 0.833,
+     "recall": 0.833,
+     "support": 6
+    }
+   }
+  },
+  "promise_conditional": {
+   "macro_f1": 1.0,
+   "accuracy": 1.0,
+   "values": {
+    "false": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "support": 113
+    },
+    "true": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "support": 5
+    }
+   }
+  }
+ },
+ "g_conv_2": {
+  "threshold": 0.95,
+  "issues": {
+   "bank_details": {
+    "support": 10,
+    "recall_classifier": 0.9,
+    "recall_with_tripwire": 0.9
+   },
+   "already_paid": {
+    "support": 16,
+    "recall_classifier": 1.0,
+    "recall_with_tripwire": 1.0
+   },
+   "dispute": {
+    "support": 8,
+    "recall_classifier": 1.0,
+    "recall_with_tripwire": 1.0
+   }
+  },
+  "pass": false
+ },
+ "n_train": 1400,
+ "n_test": 118,
+ "n_feedback": 0,
+ "seed": 1308,
+ "test_size": 0.2,
+ "heldout": true,
+ "thresholds": {
+  "reply_issue": 0.85,
+  "promise": 0.95,
+  "promise_hedged": 0.8,
+  "promise_conditional": 0.8
+ },
+ "at_threshold": {
+  "per_label": {
+   "reply_issue": {
+    "threshold": 0.85,
+    "answered": 75,
+    "unknown": 43,
+    "wrong_confident": 0,
+    "accuracy_when_answered": 1.0
+   },
+   "promise": {
+    "threshold": 0.95,
+    "answered": 59,
+    "unknown": 59,
+    "wrong_confident": 0,
+    "accuracy_when_answered": 1.0
+   },
+   "promise_hedged": {
+    "threshold": 0.8,
+    "answered": 113,
+    "unknown": 5,
+    "wrong_confident": 0,
+    "accuracy_when_answered": 1.0
+   },
+   "promise_conditional": {
+    "threshold": 0.8,
+    "answered": 117,
+    "unknown": 1,
+    "wrong_confident": 0,
+    "accuracy_when_answered": 1.0
+   }
+  },
+  "g_conv_2": {
+   "threshold": 0.95,
+   "issues": {
+    "bank_details": {
+     "support": 10,
+     "recall_classifier": 0.7,
+     "recall_with_tripwire": 0.9,
+     "held_or_asked": 1.0
+    },
+    "already_paid": {
+     "support": 16,
+     "recall_classifier": 0.75,
+     "recall_with_tripwire": 0.875,
+     "held_or_asked": 1.0
+    },
+    "dispute": {
+     "support": 8,
+     "recall_classifier": 0.375,
+     "recall_with_tripwire": 0.625,
+     "held_or_asked": 1.0
+    }
+   },
+   "pass": false
+  },
+  "all_four_labels_answered": 35,
+  "all_four_labels_answered_and_right": 35
+ },
+ "threshold_crosscheck": {
+  "reply_issue": {
+   "wrong_confident_on_other_half": 2,
+   "answered": 80
+  },
+  "promise": {
+   "wrong_confident_on_other_half": 1,
+   "answered": 64
+  },
+  "promise_hedged": {
+   "wrong_confident_on_other_half": 0,
+   "answered": 113
+  },
+  "promise_conditional": {
+   "wrong_confident_on_other_half": 0,
+   "answered": 117
+  }
+ },
+ "blind": {
+  "n": 62,
+  "per_label": {
+   "reply_issue": {
+    "macro_f1": 0.76,
+    "accuracy": 0.855,
+    "values": {
+     "none": {
+      "precision": 0.88,
+      "recall": 1.0,
+      "support": 22
+     },
+     "bank_details": {
+      "precision": 0.857,
+      "recall": 1.0,
+      "support": 6
+     },
+     "already_paid": {
+      "precision": 0.714,
+      "recall": 0.833,
+      "support": 6
+     },
+     "not_received": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "support": 4
+     },
+     "copy": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "support": 4
+     },
+     "wrong_amount": {
+      "precision": 0.6,
+      "recall": 0.75,
+      "support": 4
+     },
+     "dispute": {
+      "precision": 0.833,
+      "recall": 0.833,
+      "support": 6
+     },
+     "partial": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "support": 3
+     },
+     "contact_change": {
+      "precision": 1.0,
+      "recall": 0.5,
+      "support": 4
+     },
+     "cant_pay": {
+      "precision": 1.0,
+      "recall": 0.667,
+      "support": 3
+     }
+    }
+   },
+   "promise": {
+    "macro_f1": 0.857,
+    "accuracy": 0.919,
+    "values": {
+     "none": {
+      "precision": 0.909,
+      "recall": 1.0,
+      "support": 40
+     },
+     "vague": {
+      "precision": 1.0,
+      "recall": 0.5,
+      "support": 8
+     },
+     "dated": {
+      "precision": 0.909,
+      "recall": 1.0,
+      "support": 10
+     },
+     "negated": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "support": 4
+     }
+    }
+   },
+   "promise_hedged": {
+    "macro_f1": 0.866,
+    "accuracy": 0.968,
+    "values": {
+     "false": {
+      "precision": 0.983,
+      "recall": 0.983,
+      "support": 58
+     },
+     "true": {
+      "precision": 0.75,
+      "recall": 0.75,
+      "support": 4
+     }
+    }
+   },
+   "promise_conditional": {
+    "macro_f1": 0.896,
+    "accuracy": 0.984,
+    "values": {
+     "false": {
+      "precision": 0.983,
+      "recall": 1.0,
+      "support": 59
+     },
+     "true": {
+      "precision": 1.0,
+      "recall": 0.667,
+      "support": 3
+     }
+    }
+   }
+  },
+  "at_threshold": {
+   "per_label": {
+    "reply_issue": {
+     "threshold": 0.85,
+     "answered": 13,
+     "unknown": 49,
+     "wrong_confident": 0,
+     "accuracy_when_answered": 1.0
+    },
+    "promise": {
+     "threshold": 0.95,
+     "answered": 20,
+     "unknown": 42,
+     "wrong_confident": 0,
+     "accuracy_when_answered": 1.0
+    },
+    "promise_hedged": {
+     "threshold": 0.8,
+     "answered": 52,
+     "unknown": 10,
+     "wrong_confident": 1,
+     "accuracy_when_answered": 0.981
+    },
+    "promise_conditional": {
+     "threshold": 0.8,
+     "answered": 59,
+     "unknown": 3,
+     "wrong_confident": 1,
+     "accuracy_when_answered": 0.983
+    }
+   },
+   "g_conv_2": {
+    "threshold": 0.95,
+    "issues": {
+     "bank_details": {
+      "support": 6,
+      "recall_classifier": 0.5,
+      "recall_with_tripwire": 0.833,
+      "held_or_asked": 1.0
+     },
+     "already_paid": {
+      "support": 6,
+      "recall_classifier": 0.333,
+      "recall_with_tripwire": 0.333,
+      "held_or_asked": 1.0
+     },
+     "dispute": {
+      "support": 6,
+      "recall_classifier": 0.167,
+      "recall_with_tripwire": 0.333,
+      "held_or_asked": 1.0
+     }
+    },
+    "pass": false
+   },
+   "all_four_labels_answered": 4,
+   "all_four_labels_answered_and_right": 4
+  }
+ }
+}

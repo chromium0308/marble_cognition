@@ -2,7 +2,8 @@
 
 Order, for every label:
 1. The trained classifier (TF-IDF + logistic regression, ``models/reply_classifier.joblib``). If its top probability is
-   at least ``THRESHOLD`` (0.7), that value is the answer.
+   at least the label's threshold (the bundle's ``thresholds``, set on held-out data; ``THRESHOLD`` = 0.7 if the
+   bundle has none), that value is the answer.
 2. Otherwise the LLM extractor (structured output, cached on disk by reply hash, injectable client). If it gives the
    same value as the classifier's top choice, that value is the answer.
 3. If the two disagree, or the extractor is unsure, or it's offline with no cache hit, or there is no trained model:
@@ -228,10 +229,15 @@ def load_bundle(path: str | Path = DEFAULT_MODEL_PATH) -> dict | None:
 
 class ReplyClassifier:
     def __init__(self, bundle: dict | None = None, extractor: LLMExtractor | None = None,
-                 threshold: float = THRESHOLD):
+                 threshold: float | None = None):
         self.bundle = bundle
         self.extractor = extractor
-        self.threshold = threshold
+        self.threshold = threshold  # None: the bundle's per-label thresholds, else THRESHOLD
+
+    def threshold_for(self, label: str) -> float:
+        if self.threshold is not None:
+            return self.threshold
+        return float((self.bundle or {}).get("thresholds", {}).get(label, THRESHOLD))
 
     @classmethod
     def load(cls, path: str | Path = DEFAULT_MODEL_PATH, extractor: LLMExtractor | None = None) -> "ReplyClassifier":
@@ -259,7 +265,7 @@ class ReplyClassifier:
                 results[label] = LabelResult(UNKNOWN, "unknown", 0.0, why="no trained classifier")
                 continue
             top, p = max(dist.items(), key=lambda kv: kv[1])
-            if p >= self.threshold:
+            if p >= self.threshold_for(label):
                 results[label] = LabelResult(top, "classifier", round(p, 3), top)
                 continue
             if not llm_tried:  # one extractor call per reply, shared by every unsure label

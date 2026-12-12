@@ -10,3 +10,4 @@
 2026-12-12 09:36 UTC | claude builder L12 labels | L12 (#47): learned label map in, `_LABELS` deleted, G-conv-4 builder pass | claude/l12-labels | DONE PR #52 (awaiting backtest)
 2026-12-12 09:35 UTC | builder (claude) for chromium | #37 land the learning brief: docs + models.py contract changes | orchestrator/land-learning-brief | CLAIMED
 2026-12-12 UTC | claude builder L11 sync | #46 L11: merged main (#52) and #53 contracts; G-conv-2 still pending data (no key) | claude/l11-classifier | SYNCED PR #54 (awaiting backtest)
+2026-12-12 UTC | claude builder L11 offline | #46 L11: template data + hand-written eval sets + committed model (no API) | claude/l11-classifier | PUSHED PR #54 (round 3, awaiting backtest)
