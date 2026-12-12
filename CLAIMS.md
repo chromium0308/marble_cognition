@@ -32,6 +32,8 @@
 2026-12-12 15:33 UTC | Omen | #76 Pause/Quit ordering patch | sha-16-marble-glass | DONE pending independent review
 2026-12-12 18:02 UTC | claude builder (glass corners) | Marble Glass: clean rounded corners (clip WebView2 children, drop acrylic) | fix/glass-clean-corners | CLAIMED
 2026-12-12 18:15 UTC | claude builder (glass corners) | Marble Glass lychee palette + clean rounded corners | fix/glass-clean-corners | DONE
+2026-12-12 19:10 UTC | claude builder D4 | D4: personal/llm_assist.py optional LLM helpers via Leash (name, ambiguity, risky) + scripts/assist_live_check.py; live check pending, spend $0 | daksh/d4-llm-assist | CLAIMED
+2026-12-12 19:40 UTC | claude builder D4 | D4: llm_assist helpers + 37 offline tests; spend $0, live check pending (coordinator) | daksh/d4-llm-assist | DONE PR open
 2026-12-12 18:50 UTC | claude builder C (Marble Personal) | personal/act.py + app.py + `marble` command | t3/marble-personal-app-build | CLAIMED
 2026-12-12 18:46 UTC | claude builder A (personal) | Marble Personal A: capture owner's Chrome actions (personal/capture.py, capture.js, EpisodeStore) | marble-personal-a | CLAIMED
 2026-12-12 19:23 UTC | Omen (personal_origin_fix) | #82 prevent Personal routines writing outside learned Chrome origin | t3/marble-personal-app-build | CLAIMED
@@ -46,3 +48,7 @@
 2026-12-12 19:41 UTC | Omen (gmail_chrome) | SHA-18 Gmail-style opaque fragment context and composer Enter risk | omen/gmail-route-context | DONE pending independent review
 2026-12-12 20:24 UTC | claude builder (personal rehearsal) | rehearse Marble Personal demo headless from origin/main; fix demo-breaking bugs only | claude/personal-rehearsal-fixes | CLAIMED
 2026-12-12 20:48 UTC | claude builder (personal rehearsal) | rehearse Marble Personal demo headless from origin/main; fix demo-breaking bugs only | claude/personal-rehearsal-fixes | DONE PR #89: 4 fixes (brain.py relearn on tab switch + re-check after relearn, app.py no-GUI message, act.py secret-labelled editor refused); 955→960 passed, 4 skipped; awaiting backtest
+2026-12-12 20:11 UTC | claude builder (Option+L force) | Marble Personal: Option+L makes Marble act now; personal/brain.py, activity.js, routines.py (min_support), view.py, app.py, docs/PERSONAL.md, tests/test_personal_force.py | daksh/personal-force-key | CLAIMED
+2026-12-12 20:24 UTC | claude builder (Option+L force) | Marble Personal: Option+L makes Marble act now; 170 personal tests, full suite 977 passed 4 skipped | daksh/personal-force-key | DONE (PR open, awaiting backtest)
+2026-12-12 20:00 UTC | claude builder (Marble Personal Linear) | Marble Personal on Linear: contenteditable capture/fill in capture.js, act.py + fixture/tests | daksh/personal-linear | CLAIMED
+2026-12-12 20:25 UTC | claude builder (Marble Personal Linear) | Marble Personal on Linear: contenteditable capture/fill, option/combobox actions, fixture + 9 tests; personal suite 157 passed | daksh/personal-linear | DONE (PR open, awaiting backtest)

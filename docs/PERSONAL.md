@@ -40,6 +40,19 @@ moves it down. Press `?` in the window to see why: the routine, how often you've
 
 In the window, `Tab` accepts and `Esc` dismisses (when the window has focus).
 
+## Do it now: Option+L
+
+Press **Option+L** (Alt+L on Windows) in Marble Chrome to make Marble do what it learned right now, without waiting for
+a pause, for its confidence, or for you to have approved it enough times. It looks at what you just did on this page
+and does the rest of the best matching routine. If nothing it has learned fits, it tries a routine it has seen you do
+only once, from your earlier work (never from what you are doing now). If still nothing fits, it says "Nothing I've
+learned fits here yet." and does nothing.
+
+It is still your call for anything that can send, pay, delete or publish: Marble does the steps before that one, then
+shows an Offer for the rest and waits for you to press Tab. Everything else you know still holds: the Undo button or
+Ctrl+Z for 5 seconds, any click or keystroke in the page stops it, and a run you don't undo counts like an approval.
+Option+L does nothing while Marble is already acting, and while paused it only says "Marble is paused."
+
 ## Controls
 
 Click the dot (or use the tray icon):

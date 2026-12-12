@@ -8,7 +8,7 @@
   const SECRET_WORDS = /pass ?(word|code)|\botp\b|\bcvv\b|\bcvc\b|\bcard\b|\biban\b|\bssn\b|\bpin\b/i;
   const ACTION_ROLES = new Set([
     "button", "link", "menuitem", "menuitemcheckbox", "menuitemradio", "tab", "checkbox", "radio",
-    "switch", "option",
+    "switch", "option", "combobox",
   ]);
   const TEXT_TYPES = new Set(["text", "search", "email", "url", "tel", "number", "date", "datetime-local",
     "month", "week", "time", "password", ""]);
@@ -193,6 +193,7 @@
     for (let el = start; el && el.nodeType === 1; el = el.parentElement || (el.getRootNode() && el.getRootNode().host)) {
       const tag = el.tagName.toLowerCase();
       const role = (el.getAttribute("role") || "").trim();
+      if (el.isContentEditable) return null; // a rich-text editor: its text is reported when editing ends
       if (tag === "a" && el.hasAttribute("href")) return el;
       if (tag === "button" || tag === "summary") return el;
       if (tag === "input") {
@@ -209,6 +210,102 @@
   }
 
   const realTarget = (e) => (e.composedPath && e.composedPath()[0]) || e.target;
+
+  // --- rich-text editors (contenteditable, e.g. Linear's ProseMirror title and description) ---------------------
+  // Reported once, when editing ends (focus leaves, a click elsewhere, or Cmd/Ctrl+Enter), never per keystroke.
+  const editing = new Map(); // editor root -> { text, target, secret, acted }
+
+  function editorRoot(el) {
+    if (!el || el.nodeType !== 1 || !el.isContentEditable) return null;
+    if (el.tagName.toLowerCase() === "input" || el.tagName.toLowerCase() === "textarea") return null;
+    let root = el;
+    while (root.parentElement && root.parentElement.isContentEditable) root = root.parentElement;
+    return root;
+  }
+
+  function placeholderOf(el) {
+    for (const a of ["aria-placeholder", "data-placeholder", "placeholder"]) {
+      const v = el.getAttribute(a);
+      if (v && v.trim()) return clip(v);
+    }
+    const inner = el.querySelector("[data-placeholder],[aria-placeholder]");
+    if (inner) return clip(inner.getAttribute("data-placeholder") || inner.getAttribute("aria-placeholder"));
+    return "";
+  }
+
+  function editorName(el) {
+    const aria = el.getAttribute("aria-label");
+    if (aria && aria.trim()) return clip(aria);
+    const by = el.getAttribute("aria-labelledby");
+    if (by) {
+      const t = by.split(/\s+/).map((id) => document.getElementById(id)).filter(Boolean)
+        .map((n) => n.textContent).join(" ");
+      if (t.trim()) return clip(t);
+    }
+    const ph = placeholderOf(el);
+    if (ph) return ph;
+    const title = el.getAttribute("title");
+    return title && title.trim() ? clip(title) : "";
+  }
+
+  function editorTarget(el) {
+    const name = editorName(el);
+    const tag = el.tagName.toLowerCase();
+    let selector = "";
+    for (const attr of ["data-testid", "data-test-id", "aria-label", "aria-placeholder", "data-placeholder"]) {
+      const v = el.getAttribute(attr);
+      if (v) {
+        const s = `${tag}[${attr}="${q(v)}"]`;
+        if (unique(s)) { selector = s; break; }
+      }
+    }
+    if (!selector) selector = stableSelector(el, "textbox", name);
+    return { role: "textbox", name, tag, selector, href: "" };
+  }
+
+  function editorText(el) { return (el.innerText || "").trim().slice(0, 500); }
+
+  function isSecretEditor(el, name) {
+    const hints = [el.getAttribute("aria-label"), el.getAttribute("title"), el.getAttribute("data-placeholder"),
+      el.getAttribute("aria-placeholder"), name].map(words).join(" ");
+    return SECRET_WORDS.test(hints);
+  }
+
+  function flush(root, final) {
+    const st = editing.get(root);
+    if (!st) return;
+    const text = editorText(root);
+    // an editor the page removed or hid (a dialog closing after submit) was not edited by the person
+    const shown = root.isConnected && root.getClientRects().length > 0;
+    if (shown && !st.acted && text !== st.text) {
+      send({ kind: "input", target: st.target, value_class: st.secret ? "secret" : valueClass(root, text),
+        value: st.secret ? null : text });
+    }
+    st.text = text;
+    if (final) editing.delete(root);
+  }
+
+  const flushAll = () => { for (const root of Array.from(editing.keys())) flush(root, false); };
+
+  document.addEventListener("focusin", (e) => {
+    const root = editorRoot(realTarget(e));
+    if (!root || editing.has(root)) return;
+    const target = editorTarget(root);
+    editing.set(root, { text: editorText(root), target, secret: isSecretEditor(root, target.name), acted: false });
+  }, true);
+
+  document.addEventListener("input", (e) => {
+    const root = editorRoot(realTarget(e));
+    const st = root && editing.get(root);
+    if (st) st.acted = !!root.closest("[data-marble-acting]"); // Marble's own fill is not the person's
+  }, true);
+
+  document.addEventListener("focusout", (e) => {
+    const root = editorRoot(realTarget(e));
+    if (root && editing.has(root)) flush(root, true);
+  }, true);
+
+  document.addEventListener("mousedown", flushAll, true); // before a click on another element is reported
 
   document.addEventListener("click", (e) => {
     const el = actionable(realTarget(e));
@@ -248,6 +345,7 @@
     else if (e.key === "Escape") key = "Escape";
     else if (mod && !e.altKey && (e.key === "s" || e.key === "S")) key = e.metaKey ? "Cmd+S" : "Ctrl+S";
     if (!key) return;
+    flushAll(); // text typed in a rich-text editor goes before the Cmd/Ctrl+Enter that submits it
     const el = realTarget(e);
     const target = el && el.nodeType === 1 && el !== document.body && el !== document.documentElement
       ? describe(el) : null;

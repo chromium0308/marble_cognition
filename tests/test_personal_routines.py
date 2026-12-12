@@ -426,3 +426,27 @@ def test_dominant_habit_is_not_a_branch_when_context_decides():
                                          ev(GH, 2, "click", btn("Labels"), ts=ts),
                                          ev(GH, 3, "click", btn(label, role="menuitem"), ts=ts)], ts))
     assert [b for b in routines.ambiguous(eps) if b.trigger[0].target and b.trigger[0].target.name == "Labels"] == []
+
+
+# --- min_support (Option+L "do it now" learns from routines seen only once) -----------------------------------------
+def test_learn_default_still_needs_two_episodes():
+    assert routines.learn(issues(1)) == []
+    assert routines.learn(issues(1), min_support=2) == []
+    assert routines.learn(issues(2)) == routines.learn(issues(2), min_support=2)
+
+
+def test_min_support_one_learns_what_was_seen_once():
+    (r,) = [r for r in routines.learn(issues(1), min_support=1) if r.steps]
+    assert r.support == 1 and r.evidence == ["g0"] and names(r.steps)[-1] == ("click", "triage")
+
+
+def test_min_support_one_leaves_repeated_routines_alone():
+    twice = routines.learn(issues(2))
+    assert [(r.rule_id, r.support) for r in twice] == [(r.rule_id, r.support) for r in routines.learn(issues(2), min_support=1)
+                                                       if r.support == 2]
+
+
+def test_a_routine_seen_once_is_worded_without_a_count():
+    rs = routines.learn(issues(1), min_support=1)
+    s = routines.suggest(rs, live_open(), LIVE)
+    assert s is not None and s.routine.support == 1 and "like last time" in s.question

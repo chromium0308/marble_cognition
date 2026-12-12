@@ -25,6 +25,7 @@ DEFAULT_PAUSE_S = 4.0
 RELEARN_EVERY_S = 180.0
 RELEARN_MIN_GAP_S = 10.0
 HINT_S = 6.0
+NOTHING_FITS = "Nothing I've learned fits here yet."
 EPISODE_GAP_S = 90.0
 MUTE_GRACE_S = 1.5  # late reports of Marble's own clicks and navigations
 _ARM = "window.__marbleUndoArmed = {}"
@@ -51,7 +52,7 @@ class _TookOver(Exception):
 @dataclass
 class _Shown:
     kind: str  # hint | ask | offer | choose | stop | failed
-    suggestion: Suggestion
+    suggestion: Suggestion | None  # None for a plain notice (a hint that is not about a routine)
     page: Any
     at: float
     state: dict
@@ -107,6 +108,7 @@ class Marble:
         self._relearn_due = False
         self._rendered = ""
         self._branches: list[Any] = []  # places where the person picks different things: ask which
+        self._running = False  # Marble is acting (or working out a forced run): Option+L does nothing
 
     # --- from capture and the page -----------------------------------------------------------------------------------
     def muted(self, tab_id: str, ts: float | None = None) -> bool:
@@ -133,6 +135,10 @@ class Marble:
         """A key, click, scroll or edit by the person, or their Ctrl+Z during the undo window."""
         if kind == "undo":
             self._inbox.append({"kind": "undo"})
+            return
+        if kind == "force":  # Option+L: not the person's work, so it never counts as activity
+            if not self._running:
+                self._inbox.append({"kind": "force", "page": page})
             return
         self._last_input = self.clock()
         if page in self._tabs:
@@ -228,6 +234,74 @@ class Marble:
             self.ledger.configure(USER, s.routine.rule_id, never_auto=True)
         self._shown = _Shown(kind, s, self._page, now, view.suggestion_window(kind, s, standing))
 
+    # --- Option+L: "do it now" ---------------------------------------------------------------------------------------
+    async def _force(self, page: Any) -> None:
+        """The person pressed Option+L: act now on the best match for this page, ignoring the pause, the hint
+        threshold and the trust rung. A forced run is the person's own request, so it is an accepted offer
+        (never ``automatic``); anything that could send, pay, delete or publish still waits for their Tab."""
+        if self.paused:
+            self._shown = _Shown("hint", None, page, self.clock(), view.notice("Marble is paused."))
+            return
+        if self._running or self.quit or self._learned is not None or page is None or page.is_closed():
+            return
+        self._running = True  # presses while Marble works this out are dropped
+        try:
+            self._shown = None
+            if self._done:
+                await self._finish()
+            if page in self._tabs:
+                self._page, self._tab = page, self._tabs[page][0]
+            await self.relearn()  # right away: RELEARN gaps do not apply
+            found = await self._forced_suggestion(page)
+        finally:
+            self._running = False
+        if found is None:
+            self._shown = _Shown("hint", None, page, self.clock(), view.notice(NOTHING_FITS))
+            return
+        s, options = found
+        now = self.clock()
+        if options:  # the person picks different things here: they choose, Marble doesn't guess
+            self._shown = _Shown("choose", s, page, now, view.choose_window(s.question, options),
+                                 options=[o for _label, o in options])
+            return
+        cut = next((i for i, st in enumerate(s.steps) if self.learner.is_risky([st])), None)
+        safe, rest = (s.steps, []) if cut is None else (s.steps[:cut], s.steps[cut:])
+        if safe:
+            ran = await self._run(s.model_copy(update={"steps": safe}), page, earns=not rest)
+            if not ran or not rest:
+                return
+        if rest:
+            offer = s.model_copy(update={"steps": rest})
+            standing = self.ledger.standing(USER, s.routine.rule_id)
+            self._shown = _Shown("offer", offer, page, self.clock(), view.suggestion_window("offer", offer, standing))
+
+    async def _forced_suggestion(self, page: Any):
+        """-> (suggestion, choices or []) or None. Learned routines first, then ones seen only once, learned from
+        the episodes before this one so a routine is never learned from the run it is suggesting into."""
+        try:
+            live = self.store.live_episode(self._tabs[page][0] if page in self._tabs else self._tab)
+            if live is None:
+                return None
+            now = self.clock()
+            s = self.learner.suggest(self.routines, live, now)
+            branch = self._branch(live, s, now)
+            if branch is not None:
+                return branch
+            if s is None:
+                past = [e for e in self.store.episodes() if e.id != live.id]
+                once = await asyncio.to_thread(self.learner.learn, past, min_support=1)
+                once = [r for r in once if r.rule_id not in self._forgotten]
+                s = self.learner.suggest(once, live, now)
+                if s is not None:
+                    self.ledger.configure(USER, s.routine.rule_id, never_auto=True if s.routine.risky else None,
+                                          demos=s.routine.support, say=s.routine.title)
+            if s is None or s.routine.rule_id in self._forgotten or not self._on_origin(page.url, s):
+                return None
+            return s, []
+        except Exception as e:
+            self.log(f"[force] {type(e).__name__}: {e}")
+            return None
+
     def _branch(self, live, found: Suggestion | None, now: float):
         """A spot where the person picks different things, matching the live episode at least as closely as the
         routine found. -> (suggestion to show, [(label, suggestion per choice)]) or None.
@@ -267,10 +341,18 @@ class Marble:
         return address.scheme in ("http", "https") and bool(address.netloc) and origin == s.routine.origin
 
     # --- acting --------------------------------------------------------------------------------------------------------
-    async def _run(self, s: Suggestion, page: Any, *, earns: bool = True, automatic: bool = False) -> None:
+    async def _run(self, s: Suggestion, page: Any, *, earns: bool = True, automatic: bool = False) -> bool:
+        """Do the steps. -> True when every step was done (the Done window is up), else False."""
+        self._running = True
+        try:
+            return await self._run_steps(s, page, earns=earns, automatic=automatic)
+        finally:
+            self._running = False
+
+    async def _run_steps(self, s: Suggestion, page: Any, *, earns: bool, automatic: bool) -> bool:
         self._handled.add((s.routine.rule_id, s.episode_id))
         if page.is_closed() or not self._on_origin(page.url, s):
-            return
+            return False
         started, tab = self.clock(), self._tabs.get(page, (self._tab,))[0]
 
         def guard() -> None:
@@ -308,9 +390,9 @@ class Marble:
                 self.ledger.record(USER, s.routine.rule_id, "accept", s.episode_id, verified=False)
             if not any(undos):
                 self._shown = _Shown("failed", s, page, self.clock(), view.stopped(error, n, total))
-                return
+                return False
         if error and not n:
-            return  # nothing was touched
+            return False  # nothing was touched
         text = f"Stopped after {n} of {total}: {error}" if error else f"Done: {s.routine.title}"
         can_undo = self._on_origin(page.url, s) and (all(u is not None for u in undos) if not error else any(undos))
         if not error and not can_undo:
@@ -319,6 +401,7 @@ class Marble:
                            earns=earns and not error)
         if can_undo:
             await self._arm(page, True)
+        return not error
 
     async def _arm(self, page: Any, on: bool) -> None:
         """Ctrl+Z in the page is Marble's only while there is something of Marble's to undo."""
@@ -382,11 +465,15 @@ class Marble:
             await self._run(shown.suggestion, shown.page)
         elif kind == "dismiss" and shown:
             self._shown = None
+            if shown.suggestion is None:
+                return
             self._handled.add((shown.suggestion.routine.rule_id, shown.suggestion.episode_id))
             if shown.kind in ("ask", "offer"):
                 self.ledger.record(USER, shown.suggestion.routine.rule_id, "dismiss", shown.suggestion.episode_id)
         elif kind == "undo":
             await self._undo()
+        elif kind == "force":
+            await self._force(msg.get("page"))
         elif kind == "open_case" and shown:
             await shown.page.bring_to_front()
         elif kind == "learned":
@@ -412,7 +499,7 @@ class Marble:
         self._write_forgotten()
         self.ledger.forget(USER, rule_id)
         self.routines = [r for r in self.routines if r.rule_id != rule_id]
-        if self._shown and self._shown.suggestion.routine.rule_id == rule_id:
+        if self._shown and self._shown.suggestion and self._shown.suggestion.routine.rule_id == rule_id:
             self._shown = None
 
     async def _forget_everything(self) -> None:
@@ -447,7 +534,8 @@ class Marble:
             routine = d.suggestion.routine
             state = view.done(d.text, max(0, int((d.deadline - self.clock()) * 1000)), d.can_undo)
         elif self._shown is not None:
-            routine, state = self._shown.suggestion.routine, self._shown.state
+            sug = self._shown.suggestion
+            routine, state = (sug.routine if sug else None), self._shown.state
         else:
             state = view.presence(self.paused)
         if routine is not None and routine.rule_id.startswith("amb_"):
