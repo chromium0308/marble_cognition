@@ -130,18 +130,21 @@ def test_features_does_not_touch_the_facts():
 
 # --- answers ---------------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("text,queue", [
-    ("approve it", "Approve"),
-    ("return to employee", "Return to employee"),
-    ("send it back to the employee", "Return to employee"),
-    ("don't approve, manager review", "Manager review"),
+    ("Approve", "Approve"), ("approve", "Approve"), ("  APPROVE. ", "Approve"),
+    ("Return to employee", "Return to employee"), ("return to EMPLOYEE", "Return to employee"),
+    ("Manager review", "Manager review"), ("manager review.", "Manager review"),
 ])
-def test_an_answer_names_one_expense_queue(text, queue):
+def test_an_exact_expense_queue_name_is_an_action(text, queue):
     action = answer_to_action(text, claim())
     assert action.kind == "route" and action.params == {"queue": queue}
 
 
-@pytest.mark.parametrize("text", ["no idea", "remind them on 14 Dec", "approve or manager review", "don't approve"])
-def test_an_unclear_expense_answer_is_no_action(text):
+@pytest.mark.parametrize("text", [
+    "Do we approve it?", "approve?", "should we reject", "should we approve", "can I approve this", "approve it",
+    "send it back", "return", "to the manager", "don't approve", "no idea", "remind them on 14 Dec",
+    "approve or manager review", "Manager review or Return to employee", "approve, manager review", "",
+])
+def test_anything_but_an_exact_expense_queue_name_is_no_action(text):
     assert answer_to_action(text, claim()) is None
 
 
