@@ -58,6 +58,9 @@ def user_message(text: str) -> str:
     return f"Slack message:\n{text.strip()}"
 
 
+REPLAY_MODELS: tuple[str, ...] = ("auto", "gpt-4.1-mini", "gpt-4.1")
+
+
 def cache_key(model: str, text: str) -> str:
     """Hash of the model plus the whole prompt (system + user message)."""
     return hashlib.sha256(f"{model}\n{SYSTEM}\n{user_message(text)}".encode()).hexdigest()[:32]
@@ -248,7 +251,13 @@ class Drafter:
             return None
         key = cache_key(self.model, text)
         if self.mode == "replay":
-            d = self._read(key)
+            # the recorded run may have used another model than this drafter's (e.g. auto was refused by Leash and
+            # the recording fell back to gpt-4.1-mini): try this model first, then the models we record with
+            d = None
+            for m in dict.fromkeys((self.model, *REPLAY_MODELS)):
+                d = self._read(cache_key(m, text))
+                if d is not None:
+                    break
             if d is None:
                 self.log("[llm] replay: no recorded draft for this message; using the deterministic fields")
                 return None

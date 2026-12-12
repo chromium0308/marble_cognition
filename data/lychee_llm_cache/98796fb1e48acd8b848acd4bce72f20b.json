@@ -1,0 +1,16 @@
+{
+  "description": "Steps to reproduce:\n1) Add any item to the cart\n2) Click Checkout button\n3) Nothing happens\n\nExpected behavior: Clicking Checkout proceeds to the checkout process.\nActual behavior: Clicking Checkout results in no action.",
+  "key": "98796fb1e48acd8b848acd4bce72f20b",
+  "leash": {
+    "leash_entry": "147"
+  },
+  "model": "gpt-4.1-mini",
+  "recorded_at": "2026-12-12T18:40:12Z",
+  "source": "live",
+  "summary": "Checkout button unresponsive on Safari since this morning",
+  "usage": {
+    "input_tokens": 197,
+    "output_tokens": 65,
+    "total_tokens": 262
+  }
+}

@@ -227,3 +227,21 @@ def test_record_script_dry_run_makes_no_call_and_never_prints_a_key(capsys, monk
     assert "dry run" in out and "sk-SECRET" not in out and "3 call(s) planned" in out and not (tmp_path / "c").exists()
     monkeypatch.delenv("OPENAI_API_KEY")
     assert mod.main(["--cache-dir", str(tmp_path / "c")]) == 2
+
+
+def test_replay_finds_the_committed_live_recordings_with_the_default_model(monkeypatch):
+    """The committed live drafts were recorded with gpt-4.1-mini (Leash refused auto routing); replay with the
+    default model and no key or network still serves them."""
+    monkeypatch.delenv("LYCHEE_LLM_MODEL", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    recorded = [p for p in D.CACHE_DIR.glob("*.json")]
+    assert len(recorded) >= 3
+    texts = {json.loads(p.read_text())["model"] for p in recorded}
+    assert texts == {"gpt-4.1-mini"}
+    from marble_cognition.lychee.desks import DESKS_DIR
+    from marble_cognition.lychee.matcher import is_task
+    data = json.loads((DESKS_DIR / "messages.json").read_text(encoding="utf-8"))
+    msgs = [m["text"] for m in data["seed"] + data["queue"] if is_task(m["text"])[0]]
+    d = D.Drafter("replay")
+    got = [d.draft(t) for t in msgs]
+    assert all(g is not None and g["source"] == "replay" for g in got), got

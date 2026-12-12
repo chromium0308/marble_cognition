@@ -1,0 +1,16 @@
+{
+  "description": "Steps to reproduce:\n1) Open the Android app\n2) Type 'K\u00fcche' in the search bar\n3) Observe that the results list is empty\n\nWhat happens: No results are returned for search queries containing umlauts.\nWhat was expected: Search should return relevant results for terms containing umlauts as it did before today's release.",
+  "key": "a75b2d6be7c47f7f6817a90ef743de04",
+  "leash": {
+    "leash_entry": "149"
+  },
+  "model": "gpt-4.1-mini",
+  "recorded_at": "2026-12-12T18:40:17Z",
+  "source": "live",
+  "summary": "Search returns no results for queries with umlauts on Android after today's release",
+  "usage": {
+    "input_tokens": 208,
+    "output_tokens": 93,
+    "total_tokens": 301
+  }
+}

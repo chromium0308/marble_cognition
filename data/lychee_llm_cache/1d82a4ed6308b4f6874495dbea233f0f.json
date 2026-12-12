@@ -1,0 +1,16 @@
+{
+  "description": "Steps to reproduce:\n1) Open the cart with 2 or more items\n2) Click Place order\n3) Spinner never stops\n\nWhat happens: The checkout page freezes with an endless spinner on Firefox.\nWhat was expected: The order should be placed successfully without freezing.",
+  "key": "1d82a4ed6308b4f6874495dbea233f0f",
+  "leash": {
+    "leash_entry": "148"
+  },
+  "model": "gpt-4.1-mini",
+  "recorded_at": "2026-12-12T18:40:14Z",
+  "source": "live",
+  "summary": "Checkout page freezes on Firefox after clicking Place order",
+  "usage": {
+    "input_tokens": 207,
+    "output_tokens": 75,
+    "total_tokens": 282
+  }
+}

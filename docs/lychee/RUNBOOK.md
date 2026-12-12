@@ -392,4 +392,7 @@ uv run python scripts/lychee_llm_record.py --dry-run
 OPENAI_API_KEY=... uv run python scripts/lychee_llm_record.py --max-calls 5 --budget-usd 0.50
 ```
 
-Measured: (filled after the recorded live run)
+Measured (one recorded live run, 12 Dec 2026 18:40 UTC, Leash Local 0.4.0, 3 synthetic bug messages M-2/M-4/M-6):
+- `model auto`: Leash refused all 3 calls with HTTP 400 "Auto routing is not available for this account". Nothing was charged; Lychee fell back to its deterministic title and steps, as designed.
+- `LYCHEE_LLM_MODEL=gpt-4.1-mini`: 3 of 3 drafts recorded. Leash's log attributes all 3 to app `lychee` (status 200, `routed: false`, latency 2.3-3.5 s). The API's own usage for the 3 calls was 612 input and 233 output tokens.
+- Leash reported **no** tokens, cost, baseline or savings for these calls (they were passed through, not routed), so the card shows "Drafted via Leash" with no numbers. We make no savings claim; that needs auto routing enabled on the Leash account.
