@@ -8,7 +8,9 @@
   - **open**: fetch failed on 2026-12-11 (connection refused). Paste the page text below once it's open in a logged-in browser.
 - Challenge repo: `upstream/make-it-hackathon/README.md` @ `1958e83` (quoted below).
 - Marble's track deck: `Marble x Make it Exist.pdf` (11 slides, 1.49 MB), posted by FelixMarble in the event Discord,
-  `#challenge-marble-cogition`, 2026-12-11 16:47 Europe/Berlin. Not committed (Marble's file); quoted below.
+  `#challenge-marble-cogition`, 2026-12-11 16:47 Europe/Berlin. A copy for reviewers is at
+  [`docs/sources/marble-x-make-it-exist.pdf`](sources/marble-x-make-it-exist.pdf) (handed to all participants; this
+  repo is private; md5 `f4f662e4fc7aae9504fe8be6e3e293d3`). Quoted below.
 
 ## Challenge statement (from the repo README, verbatim)
 > **Your challenge:** Build your own computer-use agent and explore what it feels like to work alongside it. It should live where people already work: on the desktop or in the browser. Use the sample traces as inspiration and design an experience that fits into someone's day. The same nudge can be helpful before a task and distracting halfway through it. Show us how your agent knows when to help and when to stay quiet.
