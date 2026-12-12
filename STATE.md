@@ -1,11 +1,14 @@
 # State: marble_cognition
-updated: 2026-12-12 09:34 UTC   by: chromium (orchestrator, claude) via builder on #37
+updated: 2026-12-12 14:39 UTC   by: Codex (#59)
 
 ## Done
 - Foundation on main: `models.py` contracts, `traces.py`, DESIGN/TEAM/CODEX_BRIEF docs, issues #1–#12.
 - Wave 1 merged: #13 tracker, #14 policy, #15 decider, #16 browser, follow-ups #20; CI #17. 207 tests pass, smoke 2/2.
 - Learning brief adopted ([`docs/LEARN_THE_RULE.md`](docs/LEARN_THE_RULE.md)); lane issues #38–#50 opened.
 - L5 #48 first delivery on `codex/l5-holdout`. Local self-check (fact): 209 tests passed initially and 233 passed after syncing main at `38b0e8d`. Upstream schema validation passed for all eight new rollouts.
+- Fact: PR #59 includes main through `f83e673`, the sealed manifest, and offline scoring for the 14 original gates.
+- Fact: The expense gate handled 33% with zero wrong actions. Its pass threshold is 60%.
+- Fact: 701 tests passed headless and three headed variants were deselected.
 ## Running (what, where, started, expected end)
 - #37 landing the brief (docs + contract changes), branch `orchestrator/land-learning-brief`, 2026-12-12 ~10:30 Berlin, PR open.
 ## Next
@@ -17,6 +20,7 @@ Lanes (one branch + PR each, `Closes #n`, 9b loop; ranked in `QUEUE.md`):
 - **22:00–23:00:** edit the video, write the submission text, submit (deadline 23:59 Berlin = 22:59 UTC).
 - After qualifying: finals prep (live teaching run-through, replay cache, fallback video). S1 support triage #50 only for idle builders.
 - L5 next check-in: independent sealed re-check after PR #59 is updated.
+- Wave 1 follow-ups from the builders: undo hint, asynchronous decider, model timing and reset semantics, and proposal hashability.
 ## Open questions / decisions waiting
 - Which model ids the $75 API credit can call (chromium0308 checking; result goes in `PREFLIGHT.md`).
 - #12 judging criteria (owner).
@@ -33,6 +37,19 @@ Lanes (one branch + PR each, `Closes #n`, 9b loop; ranked in `QUEUE.md`):
 | `tests/test_contracts.py` | 5883a5c64c0696d7475a310285b0c720 | #37 (md5 of the committed LF text) |
 | .\docs\DEMO_V2.md | 27fe3c6e686fd5b26eb7c97fe612ecf2 | E4 #58 |
 | .\scripts\demo_v2.py | a07e0b8f01ec76bd8f7d7b3e629de609 | E4 #58 |
+| `evals/learning_backtest.py` | bd1e83a636447ae01110be2fa0fe0f35 | PR #59 |
+| `src/marble_cognition/evals.py` | eab89d186d268ad0a45c4c826b832397 | PR #59 |
+| `src/marble_cognition/learning_gates.py` | d201c8758cb394cae3201a7bbe13f992 | PR #59 |
+| `src/marble_cognition/learning_gap_gates.py` | 41f94dac4337faed916a4122c02a0b28 | PR #59 |
+| `src/marble_cognition/learn/features.py` | 9a3094c8519d36b6abb5db788046ca86 | PR #59 |
+| `src/marble_cognition/learn/features_expense.py` | 44ba20d023d3deae7a10a43059223914 | PR #59 |
+| `src/marble_cognition/browser/answers.py` | 00efbc26382e8f785f69cfd3693b9a74 | PR #59 |
+| `tests/test_evals.py` | 85ac4e4acca36f98b954b823df4ad537 | PR #59 |
+| `tests/test_recording_candidate_away.py` | 1d8faf194c9b1b088b40ff743812f98c | PR #59 headless selection |
+| `CLAIMS.md` | 361bd89c4ffbaa30de693de5327dab9d | PR #59 |
+| `LEDGER.md` | 542f0002a1e6bd2777fddc250cd1f50e | PR #59 |
+
+Sealed fixture manifest SHA-256 (LF-normalized): `79e5a99cb74e6fc05962e30cc1bb31e6aca35693183313437bf8e452793bce92`.
 
 ## E4 demo runner
 - Fact: The current-build runner verifies two accepted actions and a bank-details question that leaves the invoice open. It prints nine skips for the learning arc and creates five captures.

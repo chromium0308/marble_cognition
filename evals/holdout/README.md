@@ -1,9 +1,11 @@
 # Learning backtest fixtures
 
-Run `uv run python evals/learning_backtest.py` from the repository root. The CLI
-loads both fixture sets and reports the status of each registered gate. A gate
-reports `n/a (lane not merged)` until its replay check is wired in. The runner
-accepts checks by gate ID through `run_gates(inputs, checks)`.
+Run `uv run marble-eval` from the repository root. The CLI replays the
+available gates offline, uses headless Chrome for the resume checks, and
+reports aggregate results. A failed gate is reported in the scorecard.
+
+`manifest.json` records MD5s of the LF-normalized JSON fixtures. Its nonce
+keeps the combined SHA-256 in `STATE.md` from serving as a label oracle.
 
 ## Expense claims
 
@@ -20,7 +22,7 @@ An attached receipt with `receipt_amount: null` represents an unreadable amount.
 ## User rhythm
 
 `users/alex.json` and `users/sam.json` are synthetic invoice sessions on the
-same three fictional cases. Each file uses the version 1 rollout envelope and
+same eight fictional cases. Each file uses the version 1 rollout envelope and
 adds `user_id` and `display_name`. Events use elapsed, monotonic integer
 milliseconds in `t_ms`, starting from the first case opening.
 

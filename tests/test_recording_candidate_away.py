@@ -91,7 +91,7 @@ def test_away_review_without_the_os_writes_nothing_before_merge_and_close_change
 
 @pytest.mark.skipif(not _headed_possible(), reason="no display: a headed window can't open here")
 @pytest.mark.parametrize("outcome", ["close", "merge"])
-def test_away_review_after_a_real_switch_away_writes_nothing_before_merge_and_close_changes_nothing(browser, tmp_path, outcome):
+def test_headed_away_review_after_a_real_switch_away(browser, tmp_path, outcome):
     from marble_cognition.gaps import Timing
 
     if True:  # a fresh headed Chrome per variant (same Playwright as the module's headless one): no state shared

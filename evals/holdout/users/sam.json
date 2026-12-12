@@ -241,6 +241,391 @@
       "focused_editable": false,
       "x": 133,
       "y": 580
+    },
+    {
+      "t_ms": 14070,
+      "node_id": "a",
+      "type": "click",
+      "target": "INV-851-4",
+      "case_id": "INV-851-4",
+      "marker": "case_open",
+      "x": 214,
+      "y": 140
+    },
+    {
+      "t_ms": 14170,
+      "node_id": "b",
+      "type": "click",
+      "target": "Read latest reply",
+      "case_id": "INV-851-4",
+      "x": 183,
+      "y": 270
+    },
+    {
+      "t_ms": 14245,
+      "node_id": "c",
+      "type": "click",
+      "target": "Prepare reminder",
+      "case_id": "INV-851-4",
+      "x": 155,
+      "y": 420
+    },
+    {
+      "t_ms": 14295,
+      "node_id": "c",
+      "type": "click",
+      "target": "Reminder draft",
+      "case_id": "INV-851-4",
+      "focused_editable": true,
+      "x": 284,
+      "y": 490
+    },
+    {
+      "t_ms": 14450,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-4"
+    },
+    {
+      "t_ms": 14670,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-4"
+    },
+    {
+      "t_ms": 15240,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-4"
+    },
+    {
+      "t_ms": 15480,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-4"
+    },
+    {
+      "t_ms": 15790,
+      "node_id": "c",
+      "type": "click",
+      "target": "Save draft",
+      "case_id": "INV-851-4",
+      "marker": "case_done",
+      "focused_editable": false,
+      "x": 133,
+      "y": 580
+    },
+    {
+      "t_ms": 18880,
+      "node_id": "a",
+      "type": "click",
+      "target": "INV-852-5",
+      "case_id": "INV-852-5",
+      "marker": "case_open",
+      "x": 214,
+      "y": 140
+    },
+    {
+      "t_ms": 18980,
+      "node_id": "b",
+      "type": "click",
+      "target": "Read latest reply",
+      "case_id": "INV-852-5",
+      "x": 183,
+      "y": 270
+    },
+    {
+      "t_ms": 19055,
+      "node_id": "c",
+      "type": "click",
+      "target": "Prepare reminder",
+      "case_id": "INV-852-5",
+      "x": 155,
+      "y": 420
+    },
+    {
+      "t_ms": 19105,
+      "node_id": "c",
+      "type": "click",
+      "target": "Reminder draft",
+      "case_id": "INV-852-5",
+      "focused_editable": true,
+      "x": 284,
+      "y": 490
+    },
+    {
+      "t_ms": 19270,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-5"
+    },
+    {
+      "t_ms": 19460,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-5"
+    },
+    {
+      "t_ms": 20080,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-5"
+    },
+    {
+      "t_ms": 20310,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-5"
+    },
+    {
+      "t_ms": 20600,
+      "node_id": "c",
+      "type": "click",
+      "target": "Save draft",
+      "case_id": "INV-852-5",
+      "marker": "case_done",
+      "focused_editable": false,
+      "x": 133,
+      "y": 580
+    },
+    {
+      "t_ms": 23510,
+      "node_id": "a",
+      "type": "click",
+      "target": "INV-853-6",
+      "case_id": "INV-853-6",
+      "marker": "case_open",
+      "x": 214,
+      "y": 140
+    },
+    {
+      "t_ms": 23610,
+      "node_id": "b",
+      "type": "click",
+      "target": "Read latest reply",
+      "case_id": "INV-853-6",
+      "x": 183,
+      "y": 270
+    },
+    {
+      "t_ms": 23685,
+      "node_id": "c",
+      "type": "click",
+      "target": "Prepare reminder",
+      "case_id": "INV-853-6",
+      "x": 155,
+      "y": 420
+    },
+    {
+      "t_ms": 23735,
+      "node_id": "c",
+      "type": "click",
+      "target": "Reminder draft",
+      "case_id": "INV-853-6",
+      "focused_editable": true,
+      "x": 284,
+      "y": 490
+    },
+    {
+      "t_ms": 23910,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-853-6"
+    },
+    {
+      "t_ms": 24140,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-853-6"
+    },
+    {
+      "t_ms": 24650,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-853-6"
+    },
+    {
+      "t_ms": 24930,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-853-6"
+    },
+    {
+      "t_ms": 25230,
+      "node_id": "c",
+      "type": "click",
+      "target": "Save draft",
+      "case_id": "INV-853-6",
+      "marker": "case_done",
+      "focused_editable": false,
+      "x": 133,
+      "y": 580
+    },
+    {
+      "t_ms": 28320,
+      "node_id": "a",
+      "type": "click",
+      "target": "INV-851-7",
+      "case_id": "INV-851-7",
+      "marker": "case_open",
+      "x": 214,
+      "y": 140
+    },
+    {
+      "t_ms": 28420,
+      "node_id": "b",
+      "type": "click",
+      "target": "Read latest reply",
+      "case_id": "INV-851-7",
+      "x": 183,
+      "y": 270
+    },
+    {
+      "t_ms": 28495,
+      "node_id": "c",
+      "type": "click",
+      "target": "Prepare reminder",
+      "case_id": "INV-851-7",
+      "x": 155,
+      "y": 420
+    },
+    {
+      "t_ms": 28545,
+      "node_id": "c",
+      "type": "click",
+      "target": "Reminder draft",
+      "case_id": "INV-851-7",
+      "focused_editable": true,
+      "x": 284,
+      "y": 490
+    },
+    {
+      "t_ms": 28700,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-7"
+    },
+    {
+      "t_ms": 28920,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-7"
+    },
+    {
+      "t_ms": 29490,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-7"
+    },
+    {
+      "t_ms": 29730,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-851-7"
+    },
+    {
+      "t_ms": 30040,
+      "node_id": "c",
+      "type": "click",
+      "target": "Save draft",
+      "case_id": "INV-851-7",
+      "marker": "case_done",
+      "focused_editable": false,
+      "x": 133,
+      "y": 580
+    },
+    {
+      "t_ms": 32950,
+      "node_id": "a",
+      "type": "click",
+      "target": "INV-852-8",
+      "case_id": "INV-852-8",
+      "marker": "case_open",
+      "x": 214,
+      "y": 140
+    },
+    {
+      "t_ms": 33050,
+      "node_id": "b",
+      "type": "click",
+      "target": "Read latest reply",
+      "case_id": "INV-852-8",
+      "x": 183,
+      "y": 270
+    },
+    {
+      "t_ms": 33125,
+      "node_id": "c",
+      "type": "click",
+      "target": "Prepare reminder",
+      "case_id": "INV-852-8",
+      "x": 155,
+      "y": 420
+    },
+    {
+      "t_ms": 33175,
+      "node_id": "c",
+      "type": "click",
+      "target": "Reminder draft",
+      "case_id": "INV-852-8",
+      "focused_editable": true,
+      "x": 284,
+      "y": 490
+    },
+    {
+      "t_ms": 33340,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-8"
+    },
+    {
+      "t_ms": 33530,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-8"
+    },
+    {
+      "t_ms": 34150,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-8"
+    },
+    {
+      "t_ms": 34380,
+      "node_id": "c",
+      "type": "type",
+      "target": "Reminder draft",
+      "case_id": "INV-852-8"
+    },
+    {
+      "t_ms": 34670,
+      "node_id": "c",
+      "type": "click",
+      "target": "Save draft",
+      "case_id": "INV-852-8",
+      "marker": "case_done",
+      "focused_editable": false,
+      "x": 133,
+      "y": 580
     }
   ]
 }

@@ -8,7 +8,7 @@ classifier produced, so the evaluator can fold its probability into the confiden
 - ``waiting=True``: the desk shows it only after a click (budget, vendor list). The evaluator abstains silently.
 - ``waiting=False``: it is on screen but unreadable ("1.200"), or absent. The evaluator asks.
 
-Workflows register themselves with ``register_workflow`` (purchase and invoice here; expense lives with its lane).
+The registry connects each workflow to its feature extractor and allowed actions.
 Money and vendor parsing stay in ``decider.py`` (perception, tested); this module only maps it onto features.
 """
 from __future__ import annotations
@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from typing import Any, Callable, Literal, Mapping
 
 from ..models import INVOICE, PURCHASE, CaseFacts
+from ..traces import EXPENSE
+from . import features_expense
 
 FeatureKind = Literal["bool", "number", "enum"]
 
@@ -256,3 +258,18 @@ register_workflow(WorkflowFeatures(
     INVOICE, INVOICE_FEATURES, _invoice_features,
     # body and date are filled at run time (the person's habits, next business day by default), not written in rules
     {"draft_reminder": {}, "schedule_follow_up": {}}, INVOICE_REQUIRED))
+
+
+register_workflow(WorkflowFeatures(
+    EXPENSE,
+    (
+        Feature("over_limit", "bool", features_expense.DESCRIPTIONS["over_limit"]),
+        Feature("receipt_matches", "bool", features_expense.DESCRIPTIONS["receipt_matches"]),
+        Feature("receipt_attached", "bool", features_expense.DESCRIPTIONS["receipt_attached"]),
+        Feature("category", "enum", features_expense.DESCRIPTIONS["category"], features_expense.CATEGORIES),
+        Feature("amount", "number", features_expense.DESCRIPTIONS["amount"]),
+        Feature("policy_limit", "number", features_expense.DESCRIPTIONS["policy_limit"]),
+    ),
+    features_expense.features,
+    {"route": {"queue": features_expense.QUEUES}},
+))
