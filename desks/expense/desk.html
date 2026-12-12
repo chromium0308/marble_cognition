@@ -1,0 +1,124 @@
+<!doctype html><meta charset="utf-8" /><title>Marble expense desk</title>
+<meta
+  http-equiv="Content-Security-Policy"
+  content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+/>
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: #f6f5ee;
+    color: #192637;
+    font: 23px system-ui;
+  }
+  header,
+  h1,
+  p,
+  button,
+  output {
+    position: absolute;
+    margin: 0;
+  }
+  header {
+    top: 26px;
+    left: 40px;
+    color: #2457a0;
+    font-size: 18px;
+  }
+  h1 {
+    top: 74px;
+    left: 40px;
+    font-size: 39px;
+  }
+  p {
+    left: 40px;
+    white-space: nowrap;
+  }
+  button {
+    width: 205px;
+    height: 58px;
+    font: 21px system-ui;
+    background: white;
+    border: 1px solid #6b8190;
+    border-radius: 8px;
+  }
+  button:enabled:hover {
+    background: #dcecff;
+  }
+  output {
+    top: 560px;
+    left: 40px;
+    font-weight: bold;
+  }
+</style>
+<header>MARBLE · SYNTHETIC EXPENSE DESK</header>
+<h1 id="item"></h1>
+<button style="top: 155px; left: 40px" id="open">Open claim</button
+><button style="top: 155px; left: 270px" id="check">Check receipt</button
+><button style="top: 155px; left: 500px" id="policy">Check policy limit</button>
+<p style="top: 235px" id="employee"></p>
+<p style="top: 270px" id="category"></p>
+<p style="top: 305px" id="amount"></p>
+<p style="top: 340px" id="age"></p>
+<p style="top: 375px" id="note"></p>
+<p style="top: 235px; left: 760px" id="proof"></p>
+<p style="top: 270px; left: 760px" id="limit"></p>
+<p style="top: 423px">Route this claim to:</p>
+<div id="routes"></div>
+<output id="receipt">Not routed</output>
+<script>
+  const r = /*CASE*/ null;
+  if (r) {
+    const el = (id) => document.getElementById(id);
+    const money = (v) =>
+      typeof v === "number" ? r.currency + " " + v.toFixed(2) : null;
+    const seen = { open: false, check: false, policy: false };
+    el("item").textContent = r.id + " · Expense claim";
+    const refresh = () => {
+      for (const b of el("routes").children)
+        b.disabled = !(seen.open && seen.check && seen.policy);
+    };
+    const show = {
+      open: () => {
+        el("employee").textContent = "Employee: " + r.employee;
+        el("category").textContent = "Category: " + r.category;
+        el("amount").textContent =
+          "Amount: " + (money(r.amount) || "not stated");
+        el("age").textContent =
+          "Days since expense: " + r.days_since_expense;
+        el("note").textContent = "Note: " + r.note;
+      },
+      check: () => {
+        el("proof").textContent = r.receipt_attached
+          ? "Receipt: attached, " +
+            (money(r.receipt_amount) || "amount unreadable")
+          : "Receipt: none attached";
+      },
+      policy: () => {
+        el("limit").textContent =
+          "Policy limit: " + (money(r.policy_limit) || "not stated");
+      },
+    };
+    for (const id of Object.keys(seen))
+      el(id).onclick = () => {
+        seen[id] = true;
+        show[id]();
+        refresh();
+      };
+    ["Approve", "Return to employee", "Manager review"].forEach((q, i) => {
+      const b = document.createElement("button");
+      b.style.cssText = "top:465px;left:" + (40 + i * 230) + "px";
+      b.textContent = q;
+      b.disabled = true;
+      b.onclick = () => {
+        el("receipt").textContent = r.id + " → " + q;
+        document.title = "Marble expense desk | " + el("receipt").textContent;
+        for (const btn of document.querySelectorAll("button"))
+          btn.disabled = true;
+      };
+      el("routes").appendChild(b);
+    });
+  }
+</script>
