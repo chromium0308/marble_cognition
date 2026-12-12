@@ -113,6 +113,9 @@
       r.case ? el("span", "mono", r.case) : null,
       r.button ? button(r.button, { cls: r.icon === "halt" ? "sm" : "sm ghost", act: () => send({ kind: r.act }) }) : null);
   const simple = (kind) => () => send({ kind });
+  // Lychee's LLM ladder (opt-in): what this step cost, e.g. "0 tokens" or "~312 tokens · gpt-4.1-mini via Leash".
+  // Absent when the ladder is off, so the window is exactly as before.
+  const meter = (s, cls = "") => s.tokens ? el("span", ("mg-tokens mono " + cls).trim(), s.tokens) : null;
 
   // --- one function per window kind ----------------------------------------------------------------------------------
   const kinds = {
@@ -133,7 +136,7 @@
 
     hint(s) {
       if (local === "faded") return kinds.presence({ variant: "dot" });
-      return { node: el("div", "mg-line mg-glass", orb("quiet"), rich(el("span"), s.text)), dismiss: () => setLocal("faded") };
+      return { node: el("div", "mg-line mg-glass", orb("quiet"), rich(el("span"), s.text), meter(s)), dismiss: () => setLocal("faded") };
     },
 
     offer(s) {
@@ -144,7 +147,7 @@
         dismiss,
         node: win("", head("", s.caption, s.case, dismiss), p("title", s.title), quote,
           actions(button(s.accept, { primary: true, key: "Tab", act: simple("accept") }),
-            button("Not now", { cls: "ghost", key: "Esc", act: dismiss }), grow(), tag(s.tag, "plain"))),
+            button("Not now", { cls: "ghost", key: "Esc", act: dismiss }), grow(), tag(s.tag, "plain")), meter(s, "foot")),
       };
     },
 
@@ -176,7 +179,7 @@
       return {
         dismiss,
         node: win("", head("caution", s.caption, s.case, dismiss), p("title", s.title), p("body", s.body), chips, input,
-          actions(go, button("Skip", { cls: "ghost", key: "Esc", act: dismiss }), grow(), tag(s.tag, "caution"))),
+          actions(go, button("Skip", { cls: "ghost", key: "Esc", act: dismiss }), grow(), tag(s.tag, "caution")), meter(s, "foot")),
       };
     },
 
@@ -208,7 +211,7 @@
       }
       return {
         node: el("div", "mg-pill mg-glass toast", mark,
-          el("span", "two", rich(el("span", "label"), s.text), s.case ? el("span", "mg-muted mono", s.case) : null),
+          el("span", "two", rich(el("span", "label"), s.text), s.case ? el("span", "mg-muted mono", s.case) : null, meter(s)),
           s.can_undo ? button("Undo", { cls: "sm", key: "Ctrl+Z", act: simple("undo") }) : null),
       };
     },
@@ -221,7 +224,7 @@
           s.quote ? el("div", "mg-raised", el("p", "mg-quote", s.quote)) : null, p("body", s.body),
           actions(button(s.open_label || "Open case", { act: simple("open_case") }),
             button("Later", { cls: "ghost", act: later }), grow(),
-            tag(s.tag, "stop"))),
+            tag(s.tag, "stop")), meter(s, "foot")),
       };
     },
 

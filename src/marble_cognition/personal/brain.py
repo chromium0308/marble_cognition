@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 from ..trust import TrustLedger
 from . import act, handoff, view
+from . import ladder as llm_ladder
 from .contracts import LearnedRoutine, PageEvent, Step, Suggestion
 
 USER = "me"
@@ -28,6 +29,7 @@ HINT_S = 6.0
 NOTHING_FITS = "Nothing I've learned fits here yet."
 EPISODE_GAP_S = 90.0
 MUTE_GRACE_S = 1.5  # late reports of Marble's own clicks and navigations
+NAME_PER_RELEARN = 8  # LLM ladder: at most this many new routines or branches named per relearn (one call each)
 _ARM = "window.__marbleUndoArmed = {}"
 
 
@@ -58,6 +60,7 @@ class _Shown:
     state: dict
     options: list = field(default_factory=list)  # "choose": one Suggestion per choice
     sticky: bool = False  # a handoff question: the person working in the page does not withdraw it
+    tokens: str | None = None  # LLM ladder on: what this window cost ("0 tokens", "~312 tokens · <model> via Leash")
 
 
 @dataclass
@@ -69,6 +72,7 @@ class _Done:
     text: str
     can_undo: bool
     earns: bool  # not undone by the deadline = one clean outcome
+    tokens: str | None = None
 
 
 @dataclass
@@ -83,6 +87,7 @@ class Marble:
     can_replay_with_undo: Callable[..., Awaitable[bool]] = act.can_replay_with_undo
     on_pause: Callable[[bool], None] = lambda _on: None  # capture stops too
     log: Callable[[str], None] = print
+    ladder: Any = field(default_factory=lambda: llm_ladder.from_env())  # off unless LYCHEE_LLM* says so
 
     routines: list[LearnedRoutine] = field(default_factory=list)
     paused: bool = False
@@ -113,6 +118,14 @@ class Marble:
         self._handoff_pending: tuple | None = None  # (Handoff, Suggestion, page, fields) waiting to be shown
         self._awaiting: dict | None = None  # filled in, paused before the person's own commit click
         self._running = False  # Marble is acting (or working out a forced run): Option+L does nothing
+        # LLM ladder (tier 1, opt-in). The learner decides; the model only names, phrases and can pin risky ON.
+        if self.ladder.active and self.ladder.log is print:
+            self.ladder.log = self.log
+        self._llm: dict[str, tuple] = {}  # rule_id -> ((title, question, risky) | None, Usage | None)
+        self._branch_llm: dict[str, tuple] = {}  # amb_ id -> (question | None, Usage | None)
+        self._metered: set[str] = set()  # rule_ids whose LLM cost has been shown once
+        self._naming: asyncio.Future | None = None
+        self._run_usage: Any = None
 
     # --- from capture and the page -----------------------------------------------------------------------------------
     def muted(self, tab_id: str, ts: float | None = None) -> bool:
@@ -180,7 +193,7 @@ class Marble:
         try:
             episodes = self.store.episodes()
             routines = await asyncio.to_thread(self.learner.learn, episodes)
-            self._branches = await asyncio.to_thread(self.learner.ambiguous, episodes)
+            self._branches = [self._llm_branch(b) for b in await asyncio.to_thread(self.learner.ambiguous, episodes)]
         except Exception as e:  # a learner bug must not take the app down
             self.log(f"[learn] {type(e).__name__}: {e}")
             return
@@ -193,13 +206,78 @@ class Marble:
             self.handoffs = []
         self._pause_s = pause_after(episodes)
         before = {r.rule_id for r in self.routines}
-        self.routines = [r for r in routines if r.rule_id not in self._forgotten
+        self.routines = [self._llm_named(r) for r in routines if r.rule_id not in self._forgotten
                          and not any(handoff.covers(h, r) for h in self.handoffs)]
         if {r.rule_id for r in self.routines} != before:
             self._fresh = True  # the pause may have come before this routine was learned: look again
         for r in self.routines:
             self.ledger.configure(USER, r.rule_id, never_auto=True if r.risky else None, demos=r.support, say=r.title)
+        if self.ladder.active:
+            self._start_naming()
         self._render()
+
+    # --- LLM ladder, tier 1a: name new routines and branches (opt-in; one cached call each) ---------------------------
+    def _llm_named(self, r: LearnedRoutine) -> LearnedRoutine:
+        out = (self._llm.get(r.rule_id) or (None, None))[0]
+        if not out:
+            return r
+        from .llm_assist import merge_risky  # the ONLY way a model's risky opinion is used: it can turn risky on
+
+        return r.model_copy(update={"title": out[0], "risky": merge_risky(r.risky, out[2])})
+
+    @staticmethod
+    def _branch_id(b: Any) -> str:
+        return "amb_" + hashlib.sha1(json.dumps([b.origin, [st.model_dump() for st in b.trigger]]).encode()).hexdigest()[:12]
+
+    def _llm_branch(self, b: Any) -> Any:
+        q = (self._branch_llm.get(self._branch_id(b)) or (None, None))[0]
+        return b.model_copy(update={"question": q}) if q else b
+
+    def _llm_question(self, s: Suggestion) -> Suggestion:
+        """The model's question fits the whole routine, so it is used only when all of it is still to do."""
+        out = (self._llm.get(s.routine.rule_id) or (None, None))[0]
+        if out and len(s.steps) == len(s.routine.steps):
+            return s.model_copy(update={"question": out[1]})
+        return s
+
+    def _start_naming(self) -> None:
+        if self._naming is not None and not self._naming.done():
+            return
+        todo = [r for r in self.routines if r.rule_id not in self._llm][:NAME_PER_RELEARN]
+        branches = [(self._branch_id(b), b) for b in self._branches
+                    if self._branch_id(b) not in self._branch_llm][:NAME_PER_RELEARN]
+        if todo or branches:
+            self._naming = asyncio.ensure_future(self._name_new(todo, branches))
+
+    async def _name_new(self, todo: list[LearnedRoutine], branches: list[tuple[str, Any]]) -> None:
+        """In the background, so a slow or absent gateway never holds up the learner. Tried once per session."""
+        try:
+            for r in todo:
+                self._llm[r.rule_id] = await asyncio.to_thread(self.ladder.describe, r)
+            for ident, b in branches:
+                self._branch_llm[ident] = await asyncio.to_thread(self.ladder.explain, b)
+        except Exception as e:  # noqa: BLE001
+            self.log(f"[llm] {type(e).__name__}: {e}")
+        self.routines = [self._llm_named(r) for r in self.routines]
+        self._branches = [self._llm_branch(b) for b in self._branches]
+        for r in self.routines:
+            if r.rule_id in self._llm:
+                self.ledger.configure(USER, r.rule_id, never_auto=True if r.risky else None, demos=r.support,
+                                      say=r.title)
+        self._fresh = True
+        self._render()
+
+    def _meter(self, rule_id: str | None, consume: bool = True) -> str | None:
+        """What the window says this step cost. None when the ladder is off (the window then looks as before).
+        A routine's LLM cost is shown once, on its first window; after that it is learned: 0 tokens."""
+        if not self.ladder.active:
+            return None
+        usage = None
+        if rule_id and rule_id not in self._metered:
+            usage = (self._llm.get(rule_id) or self._branch_llm.get(rule_id) or (None, None))[1]
+            if usage is not None and consume:
+                self._metered.add(rule_id)
+        return llm_ladder.label(usage)
 
     async def _consider(self) -> None:
         """The person has paused: is there something worth saying?"""
@@ -219,6 +297,8 @@ class Marble:
             elif s is None:
                 return
             risky = s.routine.risky or bool(self.learner.is_risky(s.steps))
+            if branch is None and self.ladder.active:
+                s = self._llm_question(s)
         except Exception as e:
             self.log(f"[suggest] {type(e).__name__}: {e}")
             return
@@ -229,7 +309,7 @@ class Marble:
         kind = view.decide(s.confidence, standing.rung, risky, ambiguous=branch is not None)
         if branch is not None and kind == "ask":
             self._shown = _Shown("choose", s, self._page, now, view.choose_window(s.question, options),
-                                 options=[o for _label, o in options])
+                                 options=[o for _label, o in options], tokens=self._meter(s.routine.rule_id))
             return
         if kind == "hint":
             if key in self._hinted:
@@ -249,7 +329,8 @@ class Marble:
         if kind == "stop":
             self._handled.add(key)
             self.ledger.configure(USER, s.routine.rule_id, never_auto=True)
-        self._shown = _Shown(kind, s, self._page, now, view.suggestion_window(kind, s, standing))
+        self._shown = _Shown(kind, s, self._page, now, view.suggestion_window(kind, s, standing),
+                             tokens=self._meter(s.routine.rule_id, consume=kind != "hint"))
 
     # --- Option+L: "do it now" ---------------------------------------------------------------------------------------
     async def _force(self, page: Any) -> None:
@@ -279,7 +360,7 @@ class Marble:
         now = self.clock()
         if options:  # the person picks different things here: they choose, Marble doesn't guess
             self._shown = _Shown("choose", s, page, now, view.choose_window(s.question, options),
-                                 options=[o for _label, o in options])
+                                 options=[o for _label, o in options], tokens=self._meter(s.routine.rule_id))
             return
         cut = next((i for i, st in enumerate(s.steps) if self.learner.is_risky([st])), None)
         safe, rest = (s.steps, []) if cut is None else (s.steps[:cut], s.steps[cut:])
@@ -290,7 +371,8 @@ class Marble:
         if rest:
             offer = s.model_copy(update={"steps": rest})
             standing = self.ledger.standing(USER, s.routine.rule_id)
-            self._shown = _Shown("offer", offer, page, self.clock(), view.suggestion_window("offer", offer, standing))
+            self._shown = _Shown("offer", offer, page, self.clock(), view.suggestion_window("offer", offer, standing),
+                                 tokens=self._meter(s.routine.rule_id))
 
     async def _forced_suggestion(self, page: Any):
         """-> (suggestion, choices or []) or None. Learned routines first, then ones seen only once, learned from
@@ -381,7 +463,7 @@ class Marble:
         # Always an Offer, never Do: creating the issue publishes it, so the person presses the final write.
         self._shown = _Shown("offer", s, page, self.clock(),
                              view.handoff_window(s, h.site, fields.get("title", ""), handoff.explain_text(h)),
-                             sticky=True, options=[h, fields])
+                             sticky=True, options=[h, fields], tokens=self._meter(None))
 
     def _dest_page(self, h: handoff.Handoff, near: Any) -> Any:
         for p in reversed(list(near.context.pages)):
@@ -491,6 +573,7 @@ class Marble:
                 raise act.ActError("The page left the site where I learned this routine")
 
         undos, n, error = [], 0, ""
+        self._run_usage = None  # LLM ladder: tokens spent during this run (locate repair), else a learned run
         self._muted[tab] = (started, float("inf"))
         self._render(view.doing(s.routine.title))
         try:
@@ -512,6 +595,7 @@ class Marble:
         finally:
             self._muted[tab] = (started, self.clock() + MUTE_GRACE_S)
         total, took_over = len(s.steps), error == "you took over"
+        run_usage = self._run_usage
         if error and not took_over:
             if earns:
                 self.ledger.record(USER, s.routine.rule_id, "accept", s.episode_id, verified=False)
@@ -525,7 +609,8 @@ class Marble:
         if not error and not can_undo:
             self.ledger.configure(USER, s.routine.rule_id, never_auto=True)
         self._done = _Done(s, page, [u for u in undos if u], self.clock() + view.UNDO_S, text, bool(can_undo),
-                           earns=earns and not error)
+                           earns=earns and not error,
+                           tokens=llm_ladder.label(run_usage) if self.ladder.active else None)
         if can_undo:
             await self._arm(page, True)
         return not error
@@ -657,6 +742,12 @@ class Marble:
 
     # --- the window ----------------------------------------------------------------------------------------------------
     def _state(self) -> dict:
+        state = self._state_base()
+        tokens = self._done.tokens if self._done is not None and self._learned is None else \
+            self._shown.tokens if self._shown is not None and self._learned is None and self._done is None else None
+        return {**state, "tokens": tokens} if tokens else state
+
+    def _state_base(self) -> dict:
         routine = None
         if self._learned is not None:
             state = view.learned(self.routines + [h.routine() for h in self.handoffs],
