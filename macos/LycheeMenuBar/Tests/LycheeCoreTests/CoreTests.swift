@@ -68,7 +68,8 @@ final class CoreTests: XCTestCase {
 
     // MARK: external-runtime matcher (ForeignProcess)
     func testMatcherAcceptsRealRuntimes() {
-        XCTAssertTrue(ForeignProcess.isLycheeRuntime(argv: ["uv", "run", "lychee", "--status-file", "x"]))
+        XCTAssertTrue(ForeignProcess.isLycheeRuntime(argv: ["/r/.venv/bin/lychee", "--headless", "--status-file", "x"]))
+        XCTAssertTrue(ForeignProcess.isLycheeRuntime(argv: ["python", "-u", "-m", "marble_cognition.lychee.app", "--status-file", "x"]))
         XCTAssertTrue(ForeignProcess.isLycheeRuntime(argv: ["python", "-m", "marble_cognition.lychee.app", "--status-file", "x"]))
         XCTAssertTrue(ForeignProcess.isLycheeRuntime(argv: ["python", "-m", "marble_cognition.lychee", "--status-file=/o/status.json"]))
         XCTAssertTrue(ForeignProcess.isLycheeRuntime(argv: ["/r/.venv/bin/python3", "/r/.venv/bin/lychee", "--headless", "--status-file", "/o/s.json"]))
@@ -79,13 +80,31 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["pytest", "tests/test_lychee_x.py"]))
         XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["/x/macos/LycheeMenuBar/.build/release/LycheeMenuBar"]))
         XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["/Applications/LycheeMenuBar.app/Contents/MacOS/LycheeMenuBar"]))
-        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["uv", "run", "lychee"]))                       // no --status-file
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["/r/.venv/bin/lychee"]))                       // no --status-file
         XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["tail", "-f", "out/lychee/lychee.log"]))
         XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["cat", "--status-file", "x"]))                  // no lychee token
         XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["python", "-m", "marble_cognition.other", "--status-file", "x"]))
         XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["python", "-c", "marble_cognition.lychee.app", "--status-file", "x"])) // not -m
         XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["cat", "--status-file", "/r/lychee"]))           // lychee only as a value
         XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: []))
+    }
+    func testMatcherIsAnchoredToInvocationPosition() {
+        let sf = ["--status-file", "/o/s.json"]
+        // a lychee basename as a later operand is not the runtime
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["vim", "lychee"] + sf))
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["cat", "/r/.venv/bin/lychee"] + sf))
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["uv", "run", "lychee"] + sf))
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["vim", "fake_lychee.sh"] + sf))
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["python", "other.py", "lychee"] + sf))      // script is not argv[1]
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["python", "-c", "x", "-m", "marble_cognition.lychee"] + sf))
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["python", "other.py", "-m", "marble_cognition.lychee"] + sf))
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["cat", "-m", "marble_cognition.lychee"] + sf)) // not an interpreter
+        XCTAssertFalse(ForeignProcess.isLycheeRuntime(argv: ["python", "-m", "marble_cognition.lycheex"] + sf))
+        // anchored positions that are accepted
+        XCTAssertTrue(ForeignProcess.isLycheeInvocation(argv: ["lychee"]))
+        XCTAssertTrue(ForeignProcess.isLycheeInvocation(argv: ["/usr/bin/python3", "/r/.venv/bin/lychee"]))
+        XCTAssertTrue(ForeignProcess.isLycheeInvocation(argv: ["zsh", "/r/scripts/fake_lychee.sh"]))
+        XCTAssertTrue(ForeignProcess.isLycheeInvocation(argv: ["python3.12", "-m", "marble_cognition.lychee"]))
     }
     func testProcArgs2ParsingAndLiveArgv() throws {
         var b: [UInt8] = [3, 0, 0, 0]
@@ -125,7 +144,7 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(ForeignProcess.pathsMatch(arg: "/nonexistent/x/status.json", expected: exp))
     }
     func testMatchesRuntimeBindsPathAndPid() {
-        let ok = ["uv", "run", "lychee", "--status-file", "/r/out/lychee/status.json"]
+        let ok = ["/r/.venv/bin/python", "/r/.venv/bin/lychee", "--status-file", "/r/out/lychee/status.json"]
         let exp = "/r/out/lychee/status.json"
         XCTAssertTrue(ForeignProcess.matchesRuntime(argv: ok, expectedStatusPath: exp, statusPid: 42, pid: 42))
         // another checkout's runtime: same program, different status path
@@ -172,10 +191,12 @@ final class CoreTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let sf = dir.appendingPathComponent("status.json")
+        let script = dir.appendingPathComponent("fake_lychee.sh")
+        try "#!/bin/sh\nsleep 20\n".write(to: script, atomically: true, encoding: .utf8)
         let good = Process(); good.executableURL = URL(fileURLWithPath: "/bin/sh")
-        good.arguments = ["-c", "sleep 20; true", "lychee", "--status-file", sf.path]
+        good.arguments = [script.path, "--status-file", sf.path]
         let wrongPath = Process(); wrongPath.executableURL = URL(fileURLWithPath: "/bin/sh")
-        wrongPath.arguments = ["-c", "sleep 20; true", "lychee", "--status-file", "/elsewhere/status.json"]
+        wrongPath.arguments = [script.path, "--status-file", "/elsewhere/status.json"]
         let bad = Process(); bad.executableURL = URL(fileURLWithPath: "/bin/sleep"); bad.arguments = ["20"]
         try good.run(); try wrongPath.run(); try bad.run()
         defer { good.terminate(); wrongPath.terminate(); bad.terminate() }
@@ -214,6 +235,58 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(ForeignProcess.terminate(id, statusFile: sf))
         good.waitUntilExit()
         XCTAssertFalse(good.isRunning)
+    }
+
+    // MARK: SIGKILL escalation re-verifies ownership
+    private func stubbornRuntime(_ dir: URL, statusPath: String) throws -> Process {
+        let script = dir.appendingPathComponent("fake_lychee.sh")
+        try "#!/bin/sh\ntrap '' TERM\nwhile :; do sleep 0.1; done\n".write(to: script, atomically: true, encoding: .utf8)
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = [script.path, "--status-file", statusPath]
+        try p.run()
+        usleep(300_000)  // let the shell install its trap
+        return p
+    }
+    func testEscalationSkippedWhenOwnershipChangesAndTakenWhenItHolds() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("lychee-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let sf = dir.appendingPathComponent("status.json")
+
+        // status file is re-pointed at another pid while we wait: SIGTERM was sent (ignored), SIGKILL must be skipped
+        let p1 = try stubbornRuntime(dir, statusPath: sf.path)
+        defer { p1.terminate(); kill(p1.processIdentifier, SIGKILL) }
+        try writeStatus(sf, pid: Int(p1.processIdentifier), updated: Date())
+        let id1 = try XCTUnwrap(ForeignProcess.identity(of: Int(p1.processIdentifier)))
+        XCTAssertTrue(ForeignProcess.terminate(id1, statusFile: sf, timeout: 0.3) { [self] in
+            try? writeStatus(sf, pid: Int(p1.processIdentifier) + 1, updated: Date())
+        })
+        XCTAssertTrue(p1.isRunning, "SIGKILL must be skipped when the status file no longer names this pid")
+
+        // status file removed while we wait: skipped too
+        try writeStatus(sf, pid: Int(p1.processIdentifier), updated: Date())
+        XCTAssertTrue(ForeignProcess.terminate(id1, statusFile: sf, timeout: 0.3) { try? FileManager.default.removeItem(at: sf) })
+        XCTAssertTrue(p1.isRunning)
+
+        // identity changed (recorded start time no longer matches): ownership does not hold
+        try writeStatus(sf, pid: Int(p1.processIdentifier), updated: Date())
+        let forged = ProcessIdentity(pid: id1.pid, startSec: id1.startSec - 5, startUsec: id1.startUsec)
+        XCTAssertFalse(ForeignProcess.ownershipHolds(forged, statusFile: sf))
+        XCTAssertTrue(ForeignProcess.ownershipHolds(id1, statusFile: sf))
+
+        // nothing changed: SIGKILL is taken
+        XCTAssertTrue(ForeignProcess.terminate(id1, statusFile: sf, timeout: 0.3))
+        p1.waitUntilExit()
+        XCTAssertFalse(p1.isRunning)
+
+        // status path changed (different file than the one the process was started with): ownership fails
+        let p2 = try stubbornRuntime(dir, statusPath: "/elsewhere/status.json")
+        defer { kill(p2.processIdentifier, SIGKILL) }
+        try writeStatus(sf, pid: Int(p2.processIdentifier), updated: Date())
+        let id2 = try XCTUnwrap(ForeignProcess.identity(of: Int(p2.processIdentifier)))
+        XCTAssertFalse(ForeignProcess.ownershipHolds(id2, statusFile: sf))
+        XCTAssertFalse(ForeignProcess.terminate(id2, statusFile: sf, timeout: 0.3))
+        XCTAssertTrue(p2.isRunning)
     }
 
     func testFireOnce() {
