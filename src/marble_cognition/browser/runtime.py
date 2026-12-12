@@ -10,9 +10,10 @@ from typing import Any, Callable
 
 from ..models import (Action, Activity, CaseFacts, Decider, Mode, Nudge, Phase, Policy, Proposal, Tracker,
                       TrackerState, UIEvent)
+from .. import gaps
 from .answers import answer_to_action
 from .desks import OUT, WORKFLOW, Desk, extract_facts, facts_from_dom, read_page, saved_result
-from .executor import KEEPS_SAVED, PURCHASE_NO_UNDO, WRITES, Result, execute, restorable, snapshot, undo
+from .executor import KEEPS_SAVED, PURCHASE_NO_UNDO, WRITES, Result, execute, fill, restorable, snapshot, undo
 from .overlay import install, normalise_event, render
 
 TICK_MS = 250
@@ -92,11 +93,18 @@ def _now_ms() -> int:
 
 class DeskRuntime:
     def __init__(self, page, desk: Desk, tracker: Tracker | None = None, decider: Decider | None = None,
-                 policy: Policy | None = None, out_dir: Path = OUT, log: Callable[[str], None] = print):
+                 policy: Policy | None = None, out_dir: Path = OUT, log: Callable[[str], None] = print,
+                 user_id: str = "default", timing: gaps.Timing | None = None, guardrail: gaps.Guardrail | None = None):
         if tracker is None or decider is None or policy is None:
             t, d, p = default_parts(desk)
             tracker, decider, policy = tracker or t, decider or d, policy or p
         self.page, self.desk, self.tracker, self.decider, self.policy = page, desk, tracker, decider, policy
+        self.user_id = user_id
+        self.timing = timing or gaps.timing_for(user_id)  # fill in the gaps: how long "away" is for this person
+        self.guardrail = guardrail  # may only turn a planned action into a question (gaps.plan_gap)
+        self._hidden = False  # the tab is hidden (visibilitychange)
+        self._gap: dict | None = None  # the person is away / has a review card pending: see _gap_step
+        self._active_since: int | None = None  # when they last came back, so idle time counts from then
         self.out_dir, self.log = out_dir, log
         self.typing_quiet_ms, self.max_dismissals = quiet_limits(policy)
         self.inbox: list[dict] = []
@@ -182,8 +190,13 @@ class DeskRuntime:
             self.answer(str(msg.get("text", "")))
         elif kind == "undo":
             self.undo()
+        elif kind == "visibility":
+            self._hidden = bool(msg.get("hidden"))
+        elif kind == "review":
+            self.review(str(msg.get("choice", "")))
         elif kind == "hello":
             self._view = None  # fresh page (reload): repaint
+            self._gap, self._hidden = None, False
             self._forget_desk()  # a reload starts the desk over
         elif kind == "why":
             self.log(f"[why] {'shown' if msg.get('open') else 'hidden'}: {self.nudge.reason if self.nudge else ''}")
@@ -213,6 +226,8 @@ class DeskRuntime:
         case = self.tracker.state.case_id
         if case != self._case:
             self._case = case
+            if self._gap is not None and self._gap["case"] != case:
+                self._gap = None  # one branch per case: a different case on screen drops it
             self.counts["dismissals_case"] = 0
             self._override, self._dismissed, self._done, self._reasked = None, set(), set(), False
             self._revealed = set()
@@ -234,8 +249,21 @@ class DeskRuntime:
         state = self.tracker.state
         if facts is not None and saved:
             self.completed[facts.case_id] = saved
+        activity = Activity(
+            now_ms=now,
+            ms_since_keystroke=None if self.last_key_ms is None else now - self.last_key_ms,
+            ms_since_pointer=None if self.last_pointer_ms is None else now - self.last_pointer_ms,
+            focused_editable=self.editable,
+            dismissals_this_case=self.counts["dismissals_case"],
+            dismissals_total=self.counts["dismissals"],
+            accepts_total=self.counts["accepts"],
+            user_id=self.user_id,
+        )
+        state, review = self._gap_step(state, activity, facts, raw)
         case_done = state.phase is Phase.DONE or saved is not None
-        if case_done and unsaved:
+        if state.phase is Phase.PAUSED:
+            proposal = None  # away: the plan lives on the review card, the real desk hears nothing
+        elif case_done and unsaved:
             # Opening the next case would throw their typing away: never offer it (Tab can't discard edits).
             self._override = None
             proposal = None
@@ -245,27 +273,20 @@ class DeskRuntime:
             proposal = self._next_case(raw, facts)
         else:
             proposal = self._propose(facts, state)
-        activity = Activity(
-            now_ms=now,
-            ms_since_keystroke=None if self.last_key_ms is None else now - self.last_key_ms,
-            ms_since_pointer=None if self.last_pointer_ms is None else now - self.last_pointer_ms,
-            focused_editable=self.editable,
-            dismissals_this_case=self.counts["dismissals_case"],
-            dismissals_total=self.counts["dismissals"],
-            accepts_total=self.counts["accepts"],
-        )
         nudge = self.policy.decide(state, activity, proposal)
         if case_done and unsaved:
             nudge = Nudge(Mode.SILENT, f"Quiet: unsaved edit in {facts.case_id}", None)
         if case_done and nudge.proposal is not None and nudge.proposal is not proposal:
             nudge = Nudge(Mode.SILENT, f"Quiet: {facts.case_id if facts else 'this case'} is done", None)
-        if self._override is not None:
+        if self._override is not None and self._gap is None:
             nudge = self._answer_nudge(state, activity)
-        label = nudge.proposal.action.label if nudge.proposal and nudge.proposal.action else None
+        label =nudge.proposal.action.label if nudge.proposal and nudge.proposal.action else None
         if label and label in self._done:
             nudge = Nudge(Mode.SILENT, f"Already done on this case: {label}", nudge.proposal)
         elif label and label in self._dismissed and nudge.mode in (Mode.OFFER, Mode.HINT):
             nudge = Nudge(Mode.SILENT, f"You dismissed '{label}', so I'll wait for your next step", nudge.proposal)
+        if review is not None:
+            nudge = review
         self.nudge = nudge
         if self._status and now > self._status[2]:
             self._status = None
@@ -285,6 +306,60 @@ class DeskRuntime:
             self._saved_fields[facts.case_id] = (saved, values)
             return False
         return values != seen[1]
+
+    # --- fill in the gaps (docs/LEARN_THE_RULE.md 5.8 section 6, simple form) -----------------------------------------------
+    def _gap_step(self, state: TrackerState, a: Activity, facts: CaseFacts | None,
+                  raw: dict) -> tuple[TrackerState, Nudge | None]:
+        """Detect a walk-off, plan the rest of the case with the current decider (reads and writes nothing on the
+        desk), and on return show the REVIEW card. Returns the state the policy should see (PAUSED while a plan is
+        pending: the real desk hears nothing) and the REVIEW nudge, if one is due. Writes happen only in review()."""
+        g = self._gap
+        if g is None:
+            reason = gaps.walked_off(state, a, self._hidden, self.timing, self._active_since)
+            if reason is None or facts is None:
+                return state, None
+            g = self._gap = {"reason": reason, "case": facts.case_id, "since": a.now_ms, "pre": state,
+                             "by_tab": self._hidden, "card": None, "returned": False}
+            self.log(f"[gaps] {facts.case_id}: {reason}; planning the rest of the case without touching the desk")
+        paused = replace(state, phase=Phase.PAUSED)
+        if g["card"] is None and facts is not None:
+            proposal = self._propose(facts, g["pre"])
+            if proposal is not None or self._job is None:  # else the decider is still thinking: plan next tick
+                before = dict(raw.get("fields") or {}) if self.desk == "invoice" else {
+                    "receipt": facts.fields.get("receipt", "")}
+                g["card"] = gaps.plan_gap(facts, proposal, before, guardrail=self.guardrail, away=g["reason"])
+        if not g["returned"]:
+            newest = max(self.last_key_ms or 0, self.last_pointer_ms or 0)
+            if (not self._hidden) and (g["by_tab"] or newest > g["since"]):
+                g["returned"], self._active_since = True, a.now_ms
+        card = g["card"]
+        if not g["returned"] or card is None:
+            return paused, None
+        if a.focused_editable or (a.ms_since_keystroke is not None and a.ms_since_keystroke < self.timing.typing_quiet_ms):
+            return paused, Nudge(Mode.SILENT, "Quiet: you're typing; the review card will wait", card.proposal)
+        return paused, Nudge(Mode.REVIEW, f"Reviewing: {g['reason']}, so I planned {card.case_id} on the side "
+                                          "and changed nothing on the desk", card.proposal)
+
+    def review(self, choice: str) -> Result | None:
+        """The person's answer to the review card: merge (the normal accept path), check out, or close."""
+        g = self._gap
+        card = g["card"] if g else None
+        if g is None or card is None or not g["returned"] or choice not in card.buttons:
+            return None
+        self._gap, self._active_since = None, _now_ms()
+        case, result = card.case_id, None
+        if choice == "merge":
+            self.counts["accepts"] += 1
+            result = self.execute(card.action, case)  # executes, verifies on screen, arms the 5 s undo
+        elif choice == "checkout":
+            result = fill(self.page, self.desk, card.action, case)
+            self.log(f"[gaps] {case}: check out -> {'OK' if result.ok else 'FAILED'}: {result.message}")
+            self._flash(result.message if result.ok else f"Not done: {result.message}", ok=result.ok)
+        else:
+            self.log(f"[gaps] {case}: closed; desk unchanged")
+            self._flash("Closed: the desk is exactly as you left it")
+        self.tick()
+        return result
 
     def _answer_nudge(self, state: TrackerState, a: Activity) -> Nudge:
         """The person's answer, held to the same quiet rules the policy applies."""
@@ -369,6 +444,7 @@ class DeskRuntime:
             "status": self._status[0] if self._status else "",
             "ok": self._status[1] if self._status else True,
             "undo": self._undo is not None,
+            "card": self._gap["card"].view() if nudge.mode is Mode.REVIEW and self._gap and self._gap["card"] else None,
         }
         if view != self._view:
             self._view = view
@@ -450,6 +526,9 @@ class DeskRuntime:
         return result
 
     def dismiss(self) -> None:
+        if self.nudge is not None and self.nudge.mode is Mode.REVIEW:
+            self.review("close")  # Esc on the review card is Close
+            return
         self.counts["dismissals_case"] += 1
         self.counts["dismissals"] += 1
         n = self.nudge

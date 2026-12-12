@@ -9,9 +9,12 @@
 > Claude builders still must not read `evals/holdout/`.
 
 > **Kickoff prompt (paste into Codex):**
-> You are the Codex agent on github.com/chromium0308/marble_cognition. Read docs/CODEX_BRIEF.md and follow it. Order:
-> (1) review PRs #13, #14, #15, #16 per §3; (2) build the holdout cases (#7, §2); (3) build the backtest harness (#6, §1)
-> and run it on main once the PRs are merged. Claim each item in CLAIMS.md first; report in issue #1.
+> You are the Codex agent on github.com/chromium0308/marble_cognition, in the 9b backtester role. Read
+> docs/CODEX_BRIEF.md and docs/LEARN_THE_RULE.md (section 9b and section 7) and follow them. For every non-draft PR:
+> check out the PR merged onto current `main` in a fresh checkout, run the full suite (`uv run pytest -q`,
+> `uv run marble-demo --smoke`) and every gate in `gates.tsv`, then post the 9b backtest report as a PR comment, facts
+> only. Never edit the PR; if you find a bug, report it and the builder fixes it. Holdout access is as the banner above
+> says: you build and read `evals/holdout/` (L5, #48); Claude builders never do. Claim L5 in CLAIMS.md first; report in issue #1.
 
 
 Start by reading `AGENTS.md`, `PROBLEM.md`, `docs/DESIGN.md`, `docs/TEAM.md` and `src/marble_cognition/models.py`. Claim each
@@ -47,9 +50,13 @@ item in `CLAIMS.md` (append a line, then push) before you start it.
   and why); a preferred vendor missing from the list.
 - The harness scores these as `holdout_acc`. Don't tune them to pass. Claude builders never see this folder.
 
-## §3. PR review, reader role (#8)
-- For every PR labelled `agent:claude`: check it out, run `uv run pytest`, `uv run marble-eval` and the browser smoke
-  (`uv run marble-demo --smoke`, once #5 lands) yourself.
-- Review for correctness, for the safety invariants (no write without accept, nothing but SILENT while typing, instructions
-  scoped to the case, verify after write), and for tests that actually test.
-- Leave `gh pr review --approve` or `--request-changes` with the numbers. Add a `gates.tsv` row. Don't merge: the orchestrator merges.
+## §3. PR backtest, 9b backtester role (replaces the old reader/review role, #8)
+- For every non-draft PR: fresh checkout of the PR merged onto current `main`. Never push to the PR branch.
+- Run the full suite (`uv run pytest -q`), `uv run marble-demo --smoke`, `uv sync --locked`, upstream `validate.py` for any
+  new data, and every gate in `gates.tsv` (24 section 7 IDs: 6 learn + 6 trust + 5 conv + 7 user). Run the same on
+  `main` so new failures are paired against the baseline.
+- Post the backtest report from `docs/LEARN_THE_RULE.md` section 9b as a PR comment: tests, per-gate pass/fail with
+  number vs threshold, regressions vs main, oracle diffs, wrong actions, asks, API spend, and a verdict of CLEAN /
+  REGRESSION / BROKEN. Facts only: no approve or request-changes reviews, no merge advice. The main agent decides, the
+  orchestrator merges.
+- Add a `gates.tsv` row for each gate you run. Holdout files stay under `evals/holdout/`; never paste them into a PR comment.

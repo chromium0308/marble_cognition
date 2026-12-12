@@ -43,7 +43,7 @@
   let exec = 0; // > 0 while the executor acts: its clicks are not the person's
   let host = null, root = null;
   const ui = {};
-  let view = { mode: "silent", label: "", verb: "accept", question: "", reason: "", status: "", ok: true, undo: false };
+  let view = { mode: "silent", label: "", verb: "accept", question: "", reason: "", status: "", ok: true, undo: false, card: null };
   let why = false, pending = null;
   const act = { last_key_ms: null, last_pointer_ms: null, editable: false };
 
@@ -58,6 +58,9 @@
     const target = accName(el);
     if (target) send({ kind: "event", event: { t_ms: Date.now(), type, target, value: value == null ? null : String(value) } });
   }
+
+  // Tab hidden / shown: the runtime uses it to notice that the person walked off mid-case (fill in the gaps).
+  document.addEventListener("visibilitychange", () => send({ kind: "visibility", hidden: document.hidden }));
 
   // --- capture the person's actions ---------------------------------------------------------------------------------
   const on = (type, fn) => document.addEventListener(type, (e) => { if (!exec && !inOverlay(e)) fn(e); }, true);
@@ -124,6 +127,13 @@
     button{font:inherit;font-size:13px;border:1px solid #486057;border-radius:6px;padding:4px 10px;background:#eef5e5;color:#14251e;cursor:pointer}
     button:hover{background:#233e34;color:#fff}
     .why{margin-top:6px;font-size:13px;color:#486057;font-style:italic}
+    .card[data-mode=review]{max-width:460px;border-left-color:#486057}
+    .review{margin-top:6px;font-size:13px}
+    .review h4{margin:0 0 4px;font-size:14px}
+    .review ol,.review ul{margin:2px 0 6px;padding-left:18px}
+    .review .meta{color:#486057}.review .del{background:#f6dcd3;text-decoration:line-through}.review .add{background:#dcebc8}
+    .review .bad{color:#a3361b;font-weight:650}
+    .review .buttons{display:flex;gap:6px;margin-top:8px}
     .status{margin-top:6px;font-size:13px;font-weight:650}
     .status.ok{color:#3b5f3b}.status.err{color:#a3361b}`;
 
@@ -137,10 +147,11 @@
         <div class="main"><span class="brand">MARBLE</span><span class="text"></span></div>
         <div class="ask" hidden><input type="text" aria-label="Your answer" placeholder="Your answer (this case only)">
           <button class="answer" type="button">Answer</button><button class="skip" type="button">Not now</button></div>
+        <div class="review" hidden></div>
         <div class="why" hidden></div>
         <div class="status" role="status" hidden></div>
       </div>`;
-    for (const k of ["card", "main", "text", "ask", "why", "status"]) ui[k] = root.querySelector("." + k);
+    for (const k of ["card", "main", "text", "ask", "review", "why", "status"]) ui[k] = root.querySelector("." + k);
     ui.input = root.querySelector("input");
     // Never steal focus: clicks on the card's buttons leave focus where it was.
     ui.card.addEventListener("mousedown", (e) => { if (e.target !== ui.input) e.preventDefault(); });
@@ -163,6 +174,48 @@
     send({ kind: "hello" });
   }
 
+  // The "while you were away" review card: plan, field diff, checks, and Merge / Check out / Close.
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  function paintReview(c) {
+    const box = ui.review;
+    box.textContent = "";
+    if (!c) return;
+    box.append(el("h4", "", c.title));
+    if (c.steps.length) {
+      const ol = el("ol");
+      for (const s of c.steps) {
+        const li = el("li", "", s.label);
+        if (s.meta) li.append(el("span", "meta", " · " + s.meta));
+        ol.append(li);
+      }
+      box.append(ol);
+    }
+    for (const d of c.diff) {
+      const p = el("div", "", d.field + ": ");
+      p.append(el("span", "del", d.before), document.createTextNode(" → "), el("span", "add", d.after));
+      box.append(p);
+    }
+    const ul = el("ul");
+    for (const k of c.checks) ul.append(el("li", k.ok ? "" : "bad", `${k.ok ? "✓" : "✗"} ${k.name}: ${k.detail}`));
+    box.append(ul);
+    if (c.question) box.append(el("div", "", "Open question: " + c.question));
+    const row = el("div", "buttons");
+    const names = { merge: "Merge", checkout: "Check out", close: "Close" };
+    for (const b of c.buttons) {
+      const btn = el("button", "", names[b] || b);
+      btn.type = "button";
+      btn.dataset.choice = b;
+      btn.addEventListener("click", () => send({ kind: "review", choice: b }));
+      row.append(btn);
+    }
+    box.append(row);
+  }
+
   function paint() {
     if (!ui.card) return;
     const m = view.mode;
@@ -171,7 +224,9 @@
       m === "offer" ? `${view.label} · Tab to ${view.verb || "accept"} · Esc to dismiss · ? why` :
       m === "hint" ? view.label || view.reason :
       m === "ask" ? view.question : "";
-    ui.main.hidden = m === "silent";
+    ui.main.hidden = m === "silent" || m === "review";
+    ui.review.hidden = m !== "review" || !view.card;
+    if (m === "review") paintReview(view.card);
     ui.ask.hidden = m !== "ask";
     // The policy's reasons start with their own tag ("Quiet:", "Waiting:", ...); the card adds one, so drop theirs.
     const reason = clean(view.reason).replace(/^(?:quiet|waiting|asking|offering|hint|staying quiet|why):\s*/i, "");
@@ -205,7 +260,7 @@
     toggleWhy,
     state() {
       return {
-        mode: view.mode, visible: visible(), text: ui.text ? ui.text.textContent : "",
+        mode: view.mode, visible: visible(), review: ui.review && !ui.review.hidden ? ui.review.textContent : "", text: ui.text ? ui.text.textContent : "",
         why: ui.why && !ui.why.hidden ? ui.why.textContent : "", status: ui.status && !ui.status.hidden ? ui.status.textContent : "",
       };
     },
