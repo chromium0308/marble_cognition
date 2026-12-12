@@ -8,12 +8,12 @@ are drafts into `lychee`; nothing goes into `main` except one final draft PR for
 ## Lanes
 | Lane | Branch | Status | PR | Tests | Review |
 |---|---|---|---|---|---|
-| L1 desks | `lychee/desks` | RUNNING | | | |
-| L2 recorder | `lychee/recorder` | RUNNING | | | |
-| L3 matcher | `lychee/matcher` | RUNNING | | | |
-| L4 wiring | `lychee/wiring` | QUEUED (needs L1–L3) | | | |
-| L5 menu bar | `lychee/menubar` | RUNNING | | | |
-| L6 runbook | `lychee/runbook` | QUEUED (needs L4) | | | |
+| L1 desks | `lychee-desks` | RUNNING | | | |
+| L2 recorder | `lychee-recorder` | RUNNING | | | |
+| L3 matcher | `lychee-matcher` | RUNNING | | | |
+| L4 wiring | `lychee-wiring` | QUEUED (needs L1–L3) | | | |
+| L5 menu bar | `lychee-menubar` | RUNNING | | | |
+| L6 runbook | `lychee-runbook` | QUEUED (needs L4) | | | |
 
 ## Baseline
 - `lychee` = main @ c8359a1: `uv run pytest -q` → 175 passed.
