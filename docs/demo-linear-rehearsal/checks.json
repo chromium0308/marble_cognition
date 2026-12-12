@@ -2,7 +2,7 @@
  {
   "check": "seed wrote the episodes",
   "ok": true,
-  "detail": "50 events in /tmp/marble-rehearse-zcedvzek"
+  "detail": "50 events in /tmp/marble-rehearse-ok167bye"
  },
  {
   "check": "handoff learned from the seeded episodes",
@@ -27,7 +27,7 @@
  {
   "check": "offer: caption, quote, button",
   "ok": true,
-  "detail": "{\"t\": 1797108418.94, \"kind\": \"offer\", \"caption\": \"Next step\", \"title\": \"Shaurya has sent you an issue regarding Leash, do you want to create one in Linear?\", \"q"
+  "detail": "{\"t\": 1797108641.41, \"kind\": \"offer\", \"caption\": \"Next step\", \"title\": \"Shaurya has sent you an issue regarding Leash, do you want to create one in Linear?\", \"q"
  },
  {
   "check": "filled, paused before Create",

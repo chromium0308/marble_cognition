@@ -71,6 +71,11 @@ Have Shaurya send one test message (template below). Press `Tab`.
   the real targets from those 2 filings. That is the product working as intended. Optionally delete the seeded
   history first (`events.jsonl`) so only real filings count, then restart `marble`.
 
+**Timing.** The live trigger doesn't depend on episodes or pauses. Marble learns handoffs from the raw event stream
+and reacts to an arriving message within about a second, even while you type. New filings are only picked up when
+Marble relearns, though, so after filing the 2 real issues in step 5, **restart `marble`** (or wait about 3 minutes)
+before the demo message. Seeded history is learned at start-up.
+
 ## 6. The live demo
 
 1. Shaurya sends the DM.
