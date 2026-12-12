@@ -14,6 +14,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Awaitable, Callable
+from urllib.parse import urlsplit
 
 from ..trust import TrustLedger
 from . import act, view
@@ -193,7 +194,7 @@ class Marble:
             self.log(f"[suggest] {type(e).__name__}: {e}")
             return
         key = (s.routine.rule_id, s.episode_id)
-        if key in self._handled or s.routine.rule_id in self._forgotten or not self._on_origin(self._page, s):
+        if key in self._handled or s.routine.rule_id in self._forgotten or not self._on_origin(self._page.url, s):
             return
         standing = self.ledger.standing(USER, s.routine.rule_id)
         kind = view.decide(s.confidence, standing.rung, risky, ambiguous=branch is not None)
@@ -246,14 +247,15 @@ class Marble:
                 self._handled.add(key)
 
     @staticmethod
-    def _on_origin(page: Any, s: Suggestion) -> bool:
-        url = page.url
-        return url == s.routine.origin or url.startswith(s.routine.origin + "/")
+    def _on_origin(url: str, s: Suggestion) -> bool:
+        address = urlsplit(url)
+        origin = f"{address.scheme}://{address.netloc}"
+        return address.scheme in ("http", "https") and bool(address.netloc) and origin == s.routine.origin
 
     # --- acting --------------------------------------------------------------------------------------------------------
     async def _run(self, s: Suggestion, page: Any, *, earns: bool = True) -> None:
         self._handled.add((s.routine.rule_id, s.episode_id))
-        if page.is_closed() or not self._on_origin(page, s):
+        if page.is_closed() or not self._on_origin(page.url, s):
             return
         started, tab = self.clock(), self._tabs.get(page, (self._tab,))[0]
 
@@ -262,6 +264,8 @@ class Marble:
                 raise _TookOver
             if any(m["kind"] in ("pause", "quit") for m in self._inbox):
                 raise _TookOver
+            if page.is_closed() or not self._on_origin(page.url, s):
+                raise act.ActError("The page left the site where I learned this routine")
 
         undos, n, error = [], 0, ""
         self._muted[tab] = (started, float("inf"))
@@ -269,8 +273,12 @@ class Marble:
         try:
             for step in s.steps:
                 guard()
+                if step.kind == "navigate" and step.url and not self._on_origin(step.url, s):
+                    raise act.ActError("This step would open a different site")
                 undos.append(await self.perform(page, step, guard=guard))
                 n += 1
+                if not self._on_origin(page.url, s):
+                    raise act.ActError("The page left the site where I learned this routine")
         except _TookOver:
             error = "you took over"
         except Exception as e:
@@ -287,7 +295,7 @@ class Marble:
         if error and not n:
             return  # nothing was touched
         text = f"Stopped after {n} of {total}: {error}" if error else f"Done: {s.routine.title}"
-        can_undo = all(u is not None for u in undos) if not error else any(undos)
+        can_undo = self._on_origin(page.url, s) and (all(u is not None for u in undos) if not error else any(undos))
         self._done = _Done(s, page, [u for u in undos if u], self.clock() + view.UNDO_S, text, bool(can_undo),
                            earns=earns and not error)
         if can_undo:
@@ -316,6 +324,8 @@ class Marble:
         self._muted[tab] = (started, float("inf"))
         try:
             for undo in reversed(d.undos):
+                if d.page.is_closed() or not self._on_origin(d.page.url, d.suggestion):
+                    raise act.ActError("The page left the site where I learned this routine")
                 await undo()
         except Exception as e:
             self.log(f"[undo] {type(e).__name__}: {e}")

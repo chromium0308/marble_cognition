@@ -224,3 +224,68 @@ def test_the_target_is_marked_while_marble_acts(go):
         assert await page.locator("[data-marble-acting]").count() == 0
 
     go(body)
+
+@pytest.mark.parametrize("navigation", ["redirect", "explicit-cross-origin", "same-origin"])
+def test_routine_stops_at_origin_boundary(go, tmp_path, navigation):
+    from types import SimpleNamespace
+
+    from marble_cognition.personal.brain import Marble
+    from marble_cognition.personal.contracts import LearnedRoutine, Suggestion
+    from marble_cognition.trust import TrustLedger
+
+    destination = (BASE if navigation == "same-origin" else "http://other.test") + "/options"
+
+    async def body(page):
+        async def route_fixture(route):
+            await route.fulfill(
+                content_type="text/html",
+                body='<label>Priority <select><option>Low</option><option>High</option></select></label>',
+            )
+
+        await page.route(destination, route_fixture)
+        await page.set_content(f'<button onclick="location.href=\'{destination}\'">Show options</button>')
+        first = step("click", "button", "Show options")
+        if navigation == "explicit-cross-origin":
+            first = step("navigate", url=destination, key_target=False)
+        elif navigation == "same-origin":
+            await page.set_content(f'<a href="{destination}">Show options</a>')
+            first = step("click", "link", "Show options", href=destination)
+        steps = [first, step("select", "combobox", "Priority", value="High")]
+        routine = LearnedRoutine(rule_id="priority", origin=BASE, title="Set high priority", trigger=steps[:1],
+                                 steps=steps, support=3, evidence=["e1", "e2", "e3"])
+        suggestion = Suggestion(routine=routine, episode_id="new", confidence=1.0, question="Set priority?",
+                                steps=steps)
+        window = SimpleNamespace(on_action=None, render=lambda _state: None)
+        marble = Marble(store=None, learner=None, window=window, ledger=TrustLedger(tmp_path / "trust.json"),
+                        home=tmp_path)
+        await marble._run(suggestion, page)
+        if navigation == "explicit-cross-origin":
+            assert page.url == f"{BASE}/form"
+        else:
+            assert page.url == destination
+        priority = page.get_by_role("combobox", name="Priority")
+        if navigation != "same-origin":
+            if navigation == "redirect":
+                assert await priority.input_value() == "Low"
+            assert marble._shown.kind == "failed"
+            assert "site" in marble._shown.state["body"]
+        else:
+            assert await priority.input_value() == "High"
+            assert marble._done.can_undo and marble._done.earns
+            await marble._undo()
+            assert page.url == f"{BASE}/form"
+
+    go(body)
+
+
+def test_field_undo_never_writes_to_a_replacement_page(go):
+    async def body(page):
+        undo = await perform(page, step("input", "textbox", "Title", value="new title"))
+        destination = "http://other.test/form"
+        await page.route(destination, lambda route: route.fulfill(content_type="text/html", body=PAGES["/form"]))
+        await page.goto(destination)
+        with pytest.raises(ActError, match="The page moved"):
+            await undo()
+        assert await page.input_value("#t") == "old title"
+
+    go(body)

@@ -81,20 +81,24 @@ async def perform(page: Any, step: Step, *, guard: Callable[[], None] | None = N
             guard()
             return await _navigate(page, step)
         loc = await locate(page, step.target, timeout_ms)
-        await loc.evaluate(f"el => el.setAttribute('{MARK}', '')", timeout=timeout_ms)
+        # Pin the target to this document. A locator could resolve again after a navigation.
+        element = await loc.element_handle(timeout=timeout_ms)
+        guard()
+        await element.evaluate(f"el => el.setAttribute('{MARK}', '')")
         try:
             guard()
             if step.kind == "input":
-                return await _fill(loc, step, timeout_ms)
+                return await _fill(loc, element, step, timeout_ms, guard)
             if step.kind == "select":
-                return await _select(loc, step, timeout_ms)
-            return await _press(page, loc, step, timeout_ms)
+                return await _select(loc, element, step, timeout_ms, guard)
+            return await _press(page, loc, element, step, timeout_ms, guard)
         finally:
             try:
-                if await loc.count() == 1:
-                    await loc.evaluate(f"el => el.removeAttribute('{MARK}')", timeout=500)
+                await element.evaluate(f"el => el.removeAttribute('{MARK}')")
             except PlaywrightError:  # the page moved on
                 pass
+            finally:
+                await element.dispose()
     except PlaywrightError as e:
         raise ActError(f"I couldn't {describe(step)}: {str(e).splitlines()[0]}") from e
 
@@ -126,79 +130,100 @@ def _back_to(page: Any, url: str) -> Undo:
     return undo
 
 
-async def _refuse_secret(loc: Any, timeout_ms: int) -> None:
-    if await loc.evaluate(_SECRET_JS, timeout=timeout_ms):
+async def _refuse_secret(element: Any) -> None:
+    if await element.evaluate(_SECRET_JS):
         raise ActError("I never fill a password, code or card field")
 
 
-async def _fill(loc: Any, step: Step, timeout_ms: int) -> Undo:
+async def _undo_target(loc: Any, address: str, timeout_ms: int) -> Any:
+    if loc.page.url != address:
+        raise ActError("The page moved since I changed this field")
+    element = await loc.element_handle(timeout=timeout_ms)
+    if loc.page.url != address:
+        raise ActError("The page moved since I changed this field")
+    return element
+
+async def _fill(loc: Any, element: Any, step: Step, timeout_ms: int, guard: Callable[[], None]) -> Undo:
     value = _value_of(step)
-    await _refuse_secret(loc, timeout_ms)
-    kind = await loc.evaluate("el => el.type || ''", timeout=timeout_ms)
+    await _refuse_secret(element)
+    kind = await element.evaluate("el => el.type || ''")
     if kind in ("checkbox", "radio"):
-        return await _check(loc, value.casefold() in ("true", "on", "yes", "1"), timeout_ms)
-    editable = await loc.evaluate("el => el.isContentEditable", timeout=timeout_ms)
+        return await _check(loc, element, value.casefold() in ("true", "on", "yes", "1"), timeout_ms, guard)
+    editable = await element.evaluate("el => el.isContentEditable")
 
     async def read() -> str:
-        return (await loc.inner_text() if editable else await loc.input_value(timeout=timeout_ms)).rstrip("\n")
+        return (await element.inner_text() if editable else await element.input_value()).rstrip("\n")
 
     old = await read()
-    await loc.fill(value, timeout=timeout_ms)
+    address = loc.page.url
+    guard()
+    await element.fill(value, timeout=timeout_ms)
     if await read() != value.rstrip("\n"):
         raise ActError(f"I tried to {describe(step)}, but the field doesn't show what I wrote")
 
     async def undo() -> None:
-        await loc.fill(old, timeout=timeout_ms)
+        target = await _undo_target(loc, address, timeout_ms)
+        await target.fill(old, timeout=timeout_ms)
 
     return undo
 
 
-async def _check(loc: Any, on: bool, timeout_ms: int) -> Undo:
-    old = await loc.is_checked(timeout=timeout_ms)
-    await loc.set_checked(on, timeout=timeout_ms)
-    if await loc.is_checked(timeout=timeout_ms) != on:
+async def _check(loc: Any, element: Any, on: bool, timeout_ms: int, guard: Callable[[], None]) -> Undo:
+    old = await element.is_checked()
+    address = loc.page.url
+    guard()
+    await element.set_checked(on, timeout=timeout_ms)
+    if await element.is_checked() != on:
         raise ActError("I tried to tick a box, but it didn't change")
 
     async def undo() -> None:
-        await loc.set_checked(old, timeout=timeout_ms)
+        target = await _undo_target(loc, address, timeout_ms)
+        await target.set_checked(old, timeout=timeout_ms)
 
     return undo
 
 
-async def _select(loc: Any, step: Step, timeout_ms: int) -> Undo:
+async def _select(loc: Any, element: Any, step: Step, timeout_ms: int, guard: Callable[[], None]) -> Undo:
     value = _value_of(step)
-    if await loc.evaluate("el => el.tagName", timeout=timeout_ms) != "SELECT":
+    if await element.evaluate("el => el.tagName") != "SELECT":
         raise ActError(f"I couldn't {describe(step)}: it isn't a list I can set safely")
-    old = await loc.evaluate("el => [...el.selectedOptions].map(o => o.value)", timeout=timeout_ms)
-    await loc.select_option(value, timeout=timeout_ms)
-    now = await loc.evaluate("el => [...el.selectedOptions].flatMap(o => [o.value, o.label])", timeout=timeout_ms)
+    old = await element.evaluate("el => [...el.selectedOptions].map(o => o.value)")
+    address = loc.page.url
+    guard()
+    await element.select_option(value, timeout=timeout_ms)
+    now = await element.evaluate("el => [...el.selectedOptions].flatMap(o => [o.value, o.label])")
     if value not in now:
         raise ActError(f"I tried to {describe(step)}, but the choice didn't stick")
 
     async def undo() -> None:
-        await loc.select_option(old, timeout=timeout_ms)
+        target = await _undo_target(loc, address, timeout_ms)
+        await target.select_option(old, timeout=timeout_ms)
 
     return undo
 
 
-async def _press(page: Any, loc: Any, step: Step, timeout_ms: int) -> Undo | None:
+async def _press(page: Any, loc: Any, element: Any, step: Step, timeout_ms: int, guard: Callable[[], None]) -> Undo | None:
     """click, submit and key: act, then see that the page reacted."""
-    kind = await loc.evaluate("el => el.type || ''", timeout=timeout_ms)
+    kind = await element.evaluate("el => el.type || ''")
     if step.kind == "click" and kind == "checkbox":
-        return await _check(loc, not await loc.is_checked(timeout=timeout_ms), timeout_ms)
-    is_link = step.kind == "click" and await loc.evaluate("el => !!el.closest('a[href]')", timeout=timeout_ms)
+        return await _check(loc, element, not await element.is_checked(), timeout_ms, guard)
+    is_link = step.kind == "click" and await element.evaluate("el => !!el.closest('a[href]')")
     before, pages = page.url, len(page.context.pages)
-    await page.evaluate(_WATCH_JS)
+    guard()
+    await element.evaluate(_WATCH_JS)
     key = None
     if step.kind == "key":
         key = (step.value or "").replace("Ctrl+", "Control+")
         if not key:
             raise ActError("I don't know which key to press")
-        await loc.press(key, timeout=timeout_ms)
-    elif step.kind == "submit" and await loc.evaluate("el => el.tagName", timeout=timeout_ms) == "FORM":
-        await loc.evaluate("el => el.requestSubmit()", timeout=timeout_ms)
+        guard()
+        await element.press(key, timeout=timeout_ms)
+    elif step.kind == "submit" and await element.evaluate("el => el.tagName") == "FORM":
+        guard()
+        await element.evaluate("el => el.requestSubmit()")
     else:
-        await loc.click(timeout=timeout_ms)
+        guard()
+        await element.click(timeout=timeout_ms)
     if key not in (None, "Enter"):
         return None  # a shortcut such as Ctrl+S need not show anything
     href = step.target.href if step.target else ""
