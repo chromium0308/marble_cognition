@@ -43,3 +43,7 @@ updated: 2026-12-11 21:15 UTC   by: orchestrator (claude)
 ## Omen menu-bar follow-up
 - #34 b786659 passed the scoped static recheck for invocation matching and status ownership before escalation.
 - Next check-in: the 15-minute scheduled check.
+
+## Omen Windows acceptance
+- PR #35 af07c4a passed on Windows. The 15 POSIX lifecycle cases skipped, and all 289 remaining tests passed. Browser smoke passed 13/13.
+- Next check-in: the 15-minute scheduled check.
