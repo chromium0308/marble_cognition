@@ -5,7 +5,7 @@
 - ``EpisodeStore`` keeps an append-only ``events.jsonl`` under ``~/.marble/personal/`` and groups it into ``Episode``.
 
 Privacy: secret-looking fields are classed ``"secret"`` with ``value=None`` (checked in the page and again here),
-keystrokes are never captured, chrome:// and devtools pages are ignored, denied origins and a pause flag drop events
+keystrokes are never captured, chrome:// and devtools pages are ignored, denied origins (the owner's list plus ``privacy.PRIVATE_SITES``) and a pause flag drop events
 before they are stored. Nothing leaves this machine.
 """
 
@@ -26,6 +26,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, ValidationError
 
+from ..privacy import PRIVATE_SITES
 from .contracts import Episode, PageEvent, Target
 
 HOME = Path.home() / ".marble" / "personal"
@@ -59,6 +60,10 @@ async def open_chrome(pw: Any, profile_dir: Path | None = None, *, headless: boo
 class Settings(BaseModel):
     deny_origins: list[str] = Field(default_factory=list)  # "bank.example", "https://bank.example"; subdomains too
     paused: bool = False
+    private_defaults: bool = True  # also never watch privacy.PRIVATE_SITES (banking, health, personal mail, passwords)
+
+    def never_watch(self) -> list[str]:
+        return [*self.deny_origins, *(PRIVATE_SITES if self.private_defaults else ())]
 
 
 def load_settings(home: Path | None = None) -> Settings:
@@ -280,7 +285,7 @@ class Capture:
         self._emit(ev, page)
 
     def _emit(self, ev: PageEvent, page: Any) -> None:
-        if self._paused or denied(ev.origin, self.settings.deny_origins):
+        if self._paused or denied(ev.origin, self.settings.never_watch()):
             return
         self.store.append(ev)
         if self.on_event is not None:

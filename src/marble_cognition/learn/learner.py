@@ -36,6 +36,7 @@ from typing import Any, Callable, Mapping, Protocol, Sequence
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ..llm import model_override, openai_client
+from ..privacy import redact
 from . import features as F
 from .demos import Demonstration, action_json
 from .rules import Condition, Precedence, RuleSet, dumps
@@ -236,7 +237,7 @@ class OpenAILearner:
         try:
             resp = self._get_client().responses.parse(
                 model=self.model, temperature=0, text_format=WireCandidates,
-                input=[{"role": "system", "content": prompt.system}, {"role": "user", "content": prompt.user}])
+                input=[{"role": "system", "content": prompt.system}, {"role": "user", "content": redact(prompt.user)}])
         except ValidationError as e:
             raise LearnerError(f"the model's output isn't a valid rule set: {e.error_count()} problem(s)") from e
         parsed = getattr(resp, "output_parsed", None)

@@ -40,6 +40,7 @@ from typing import Any, Callable
 
 from .dates import DateMatch, find_dates, fmt_short, next_business_day
 from .llm import model_override, openai_client
+from .privacy import redact
 from .models import INVOICE, PURCHASE, Action, CaseFacts, Proposal, TrackerState
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -574,7 +575,7 @@ class LLMDecider:
         }, default=str)
         resp = self._get_client().chat.completions.create(
             model=self.model, temperature=0, response_format={"type": "json_object"},
-            messages=[{"role": "system", "content": LLM_SYSTEM}, {"role": "user", "content": user}])
+            messages=[{"role": "system", "content": LLM_SYSTEM}, {"role": "user", "content": redact(user)}])
         return json.loads(resp.choices[0].message.content)
 
     def propose(self, facts: CaseFacts, state: TrackerState | None = None) -> Proposal:

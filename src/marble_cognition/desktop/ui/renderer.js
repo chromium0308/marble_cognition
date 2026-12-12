@@ -291,7 +291,8 @@
     learned(s) {
       const done = simple("keep_all");
       const row = (r) => el("li", "", icon("rules", "mg-ico dim"), el("span", "grow", r.text),
-        el("span", "mg-meta", "×" + r.count), tag(r.badge, "plain"),
+        el("span", "mg-meta", "×" + r.count + (r.saved ? " · " + r.saved + " saved" : "")),
+        r.potential != null ? el("span", "mg-meta mono", r.potential + "%") : null, tag(r.badge, "plain"),
         button("Forget", { cls: "sm ghost", name: "Forget " + r.text, act: () => send({ kind: "forget", id: r.id }) }));
       const rows = list(s.rows, row);
       rows.classList.add("scroll");
@@ -303,7 +304,10 @@
           button(s.paused ? "Resume" : "Pause", { cls: "ghost", act: simple(s.paused ? "resume" : "pause") }), grow(),
           button("Forget everything", { cls: "ghost", act: simple("forget_all") }))];
       return { dismiss: done,
-        node: win("lg solid", head("", "What Marble learned", "", done), p("title", s.title), rows, ...foot) };
+        node: win("lg solid", head("", "What Marble learned", "", done), p("title", s.title),
+          s.impact ? p("body mg-small", s.impact) : null,
+          s.rows.some((r) => r.potential != null) ? p("mg-muted mg-small", "Where to start: highest automation potential first") : null,
+          rows, ...foot) };
     },
 
     why(w) {

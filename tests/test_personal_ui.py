@@ -56,3 +56,20 @@ def test_stop_names_its_button(ui):
     show(page, view.stopped("I couldn't find the button", 0, 2))
     page.get_by_role("button", name="Show me").click()
     assert actions(sent)[-1]["kind"] == "open_case"
+
+
+def test_learned_view_shows_impact_and_where_to_start(ui):
+    from marble_cognition.personal import impact
+    from marble_cognition.trust import TrustLedger
+
+    page, _sent = ui
+    low, high = routine("low"), routine("high", title="Triage the inbox")
+    low.support, high.support = 2, 20
+    ledger = TrustLedger()
+    ledger.record("me", "high", "accept", "x")
+    imp = impact.impact([low, high], lambda k: ledger.standing("me", k), 5.0)
+    show(page, view.learned([low, high], lambda _r: ASK, False, False, imp))
+    text = page.locator("#stage").inner_text()
+    assert "1 run done for you" in text and "Where to start" in text and "10 s saved" in text
+    first = page.locator(".mg-list li").first.inner_text()
+    assert "Triage the inbox" in first and f"{impact.potential(high)}%" in first

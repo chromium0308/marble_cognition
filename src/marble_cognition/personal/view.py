@@ -5,6 +5,7 @@ from typing import Any
 
 from ..trust import ASK, DO, RUNG_NAMES, Standing
 from .contracts import LearnedRoutine, Suggestion
+from .impact import summary as impact_summary
 
 HINT_BELOW = 0.5  # under this confidence Marble only mentions it
 UNDO_S = 5
@@ -94,10 +95,20 @@ def stopped(error: str, steps_done: int, total: int) -> dict[str, Any]:
             "body": f"{error}. {steps_done} of {total} steps done.", "tag": "Nothing else done", "open_label": "Show me"}
 
 
-def learned(routines: list[LearnedRoutine], rung_of, confirm: bool, paused: bool) -> dict[str, Any]:
-    """"What Marble learned": every routine with Forget, plus Pause and Forget everything."""
+def learned(routines: list[LearnedRoutine], rung_of, confirm: bool, paused: bool,
+            imp: dict[str, Any] | None = None) -> dict[str, Any]:
+    """"What Marble learned": every routine with Forget, plus Pause and Forget everything.
+
+    With ``imp`` (personal/impact.py), it is also "where to start": rows ranked by automation potential, each with what
+    Marble has given back on it, and a one-line measured-impact summary on top."""
     n = len(routines)
+    per = (imp or {}).get("per", {})
+    rows = [{"id": r.rule_id, "text": r.title, "count": r.support,
+             "badge": "Offer only" if r.risky else RUNG_NAMES[rung_of(r.rule_id)],
+             "potential": per.get(r.rule_id, {}).get("potential"), "saved": per.get(r.rule_id, {}).get("saved", "")}
+            for r in routines]
+    if imp is not None:
+        rows.sort(key=lambda row: -(row["potential"] or 0))
     return {"kind": "learned", "confirm": confirm, "paused": paused,
             "title": f"{n} routine{'' if n == 1 else 's'} learned" if n else "Nothing learned yet",
-            "rows": [{"id": r.rule_id, "text": r.title, "count": r.support,
-                      "badge": "Offer only" if r.risky else RUNG_NAMES[rung_of(r.rule_id)]} for r in routines]}
+            "impact": impact_summary(imp) if imp is not None else "", "rows": rows}

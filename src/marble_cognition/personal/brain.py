@@ -17,7 +17,7 @@ from typing import Any, Awaitable, Callable
 from urllib.parse import urlsplit
 
 from ..trust import TrustLedger
-from . import act, view
+from . import act, impact, view
 from .contracts import LearnedRoutine, PageEvent, Step, Suggestion
 
 USER = "me"
@@ -107,6 +107,7 @@ class Marble:
         self._relearn_due = False
         self._rendered = ""
         self._branches: list[Any] = []  # places where the person picks different things: ask which
+        self._step_s = impact.DEFAULT_STEP_S  # the person's own seconds per step, for minutes given back
 
     # --- from capture and the page -----------------------------------------------------------------------------------
     def muted(self, tab_id: str, ts: float | None = None) -> bool:
@@ -168,6 +169,7 @@ class Marble:
             self.log(f"[learn] {type(e).__name__}: {e}")
             return
         self._pause_s = pause_after(episodes)
+        self._step_s = impact.step_seconds(episodes)
         self.routines = [r for r in routines if r.rule_id not in self._forgotten]
         for r in self.routines:
             self.ledger.configure(USER, r.rule_id, never_auto=True if r.risky else None, demos=r.support, say=r.title)
@@ -435,8 +437,9 @@ class Marble:
     def _state(self) -> dict:
         routine = None
         if self._learned is not None:
-            state = view.learned(self.routines, lambda rule: self.ledger.standing(USER, rule).rung,
-                                 self._learned["confirm"], self.paused)
+            standing = lambda rule: self.ledger.standing(USER, rule)  # noqa: E731
+            state = view.learned(self.routines, lambda rule: standing(rule).rung, self._learned["confirm"],
+                                 self.paused, impact.impact(self.routines, standing, self._step_s))
         elif self._done is not None:
             d = self._done
             routine = d.suggestion.routine

@@ -58,6 +58,14 @@ Click the dot (or use the tray icon):
 - Those files are not encrypted: anyone who can read your user folder can read them.
 - To keep a site out entirely, create `~/.marble/personal/settings.json`:
   `{"deny_origins": ["bank.example"]}` (subdomains included), then restart.
+- **Private sites are never watched**, even without a settings file: banking and payments, health, personal chat and
+  password managers (`PRIVATE_SITES` in `src/marble_cognition/privacy.py`). Work mail (Gmail, Outlook) is not on the
+  list. To watch them anyway, set `"private_defaults": false`.
+- If text ever goes to an LLM (the decider's second opinion, the rule learner), email addresses, IBANs, card numbers
+  and phone numbers are masked first (`privacy.redact`). Case ids, amounts and dates are kept.
+- **"What Marble learned" shows what it gave back:** runs done for you, minutes saved (the steps Marble did × your own
+  seconds per step) and the share kept without an undo or a no. Routines are ranked by automation potential (how
+  often they come back and how long they are; halved for anything that sends, pays, deletes or publishes).
 
 ## What it can and can't do
 
