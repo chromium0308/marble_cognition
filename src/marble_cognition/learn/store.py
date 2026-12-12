@@ -31,10 +31,11 @@ DATA_LEARNED = REPO / "data" / "learned"
 
 def default_backend() -> Any:
     """The learner for teach mode: ``MARBLE_LEARNER`` if set, else the offline deterministic one (never the network by
-    default: the demo must run with the wifi off)."""
-    from .learner import make_learner
+    default: the demo must run with the wifi off). ``replay`` falls back to ``simple`` on a cache miss (G-learn-6)."""
+    from .learner import ReplayWithSimpleFallback, make_learner
 
-    return make_learner(os.environ.get("MARBLE_LEARNER") or "simple")
+    kind = (os.environ.get("MARBLE_LEARNER") or "simple").strip().lower()
+    return ReplayWithSimpleFallback() if kind == "replay" else make_learner(kind)
 
 
 class RuleStore:

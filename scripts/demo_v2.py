@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -116,6 +117,8 @@ def bank_details(browser, out: Path, pause: float) -> None:
 
 
 def main() -> None:
+    for stream in (sys.stdout, sys.stderr):  # a piped Windows console is cp1252: the receipts print arrows
+        stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=REPO / "out" / "demo_v2")
     parser.add_argument("--pause-seconds", type=float, default=3, help="hold each captured screen for recording")
