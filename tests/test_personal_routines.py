@@ -188,10 +188,28 @@ def test_ordinary_buttons_are_not_risky(name):
     assert not routines.is_risky([Step(kind="click", target=btn(name))])
 
 
-def test_risky_submit_on_payment_form_and_credential_fields():
-    pay = Target(role="form", name="Checkout", selector="form#checkout")
-    assert routines.is_risky([Step(kind="submit", target=pay)])
-    assert not routines.is_risky([Step(kind="submit", target=Target(role="form", name="Search", selector="form#q"))])
+@pytest.mark.parametrize("target", [
+    Target(role="form", selector="form#compose"),
+    Target(role="form", name="Checkout", selector="form#checkout"),
+    Target(role="form", name="Search", selector="form#q"),
+    None,
+])
+def test_submits_are_risky_even_if_intent_is_unknown(target):
+    assert routines.is_risky([Step(kind="submit", target=target)])
+
+
+@pytest.mark.parametrize("key", ["Ctrl+Enter", "Cmd+Enter"])
+def test_send_shortcuts_are_risky(key):
+    assert routines.is_risky([Step(kind="key", target=box("Message"), value=key)])
+
+
+def test_forward_menu_action_is_risky_but_browser_navigation_is_not():
+    assert routines.is_risky([Step(kind="click", target=btn("Forward", role="menuitem"))])
+    assert not routines.is_risky([Step(kind="click", target=btn("Back", role="link"))])
+    assert not routines.is_risky([Step(kind="navigate", url=GH + "/issues/412")])
+
+
+def test_risky_credential_fields_and_sensitive_navigation():
     assert routines.is_risky([Step(kind="input", target=box("IBAN"), value="x")])
     assert routines.is_risky([Step(kind="navigate", url=SHOP + "/checkout")])
     assert not routines.is_risky([])
@@ -228,6 +246,17 @@ def test_suggest_strong_exact_match_is_above_the_app_threshold():
     assert s.confidence >= 0.7
     assert names(s.steps) == [("click", "Labels"), ("click", "triage")]
     assert "like the last 5" in s.question and s.question.endswith("?")
+
+
+@pytest.mark.parametrize(("field", "value_class"), [("Password", None), ("Message", "secret")])
+def test_suggest_expires_the_trigger_at_the_live_secret_barrier(field, value_class):
+    rs = routines.learn(issues(4))
+    secret = ev(GH, 1, "input", box(field), vc=value_class, ts=LIVE)
+
+    assert routines.suggest(rs, live_open(), LIVE) is not None
+    assert routines.suggest(rs, live_open(extra=[secret]), LIVE) is None
+    restarted = live_open(extra=[secret, nav(GH, 2, "/issues/413", LIVE)])
+    assert routines.suggest(rs, restarted, LIVE) is not None
 
 
 def test_confidence_grows_with_support_and_stays_in_range():

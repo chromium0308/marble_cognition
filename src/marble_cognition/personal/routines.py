@@ -6,7 +6,7 @@ Offline and deterministic: no model, no network, same input -> same output. The 
   ``steps`` that follow.
 - ``suggest(routines, live, now)``: the best routine whose trigger the live episode just did, with what is left to do.
 - ``ambiguous(episodes)``: spots where one trigger is followed by different endings (the app asks which).
-- ``is_risky(steps)``: sends, pays, deletes, publishes, submits money or credentials.
+- ``is_risky(steps)``: sends, pays, deletes, publishes, submits, or handles credentials.
 
 How it works, in short:
 - An action is matched by ``kind + role + name`` (digits in names and paths are ignored, so "Issue 412" and
@@ -49,8 +49,7 @@ _RISKY_NAME = re.compile(
 _RISKY_FIELD = re.compile(
     r"pass ?(word|code)|\botp\b|\bcvv\b|\bcvc\b|card ?(number|no)?\b|\biban\b|\bswift\b|\bssn\b|\bpin\b|account ?number|"
     r"routing ?number|\bamount\b|credential", re.I)
-_PAYMENT_FORM = re.compile(r"pay|checkout|order|card|billing|transfer|bank|invoice|purchase|donat|wire", re.I)
-_LINKLIKE_OK = re.compile(r"^(payment|payments|orders?|posts?|sent|forward|shares?)$", re.I)  # nav labels, not actions
+_LINKLIKE_OK = re.compile(r"^(payment|payments|orders?|posts?|sent|shares?)$", re.I)  # nav labels, not actions
 
 
 def _words(s: str | None) -> str:
@@ -59,18 +58,21 @@ def _words(s: str | None) -> str:
 
 
 def _step_risky(step: Step) -> bool:
+    # Form metadata cannot determine whether a submit is just a search or makes a write.
+    if step.kind == "submit":
+        return True
+    if step.kind == "key" and (step.value or "").casefold() in {"ctrl+enter", "cmd+enter"}:
+        return True
     t = step.target or Target()
     name, field = _words(t.name), _words(t.name) + " " + _words(t.selector)
     if step.kind in ("input", "select") and _RISKY_FIELD.search(field):
         return True
-    if step.kind in ("click", "submit", "key"):
+    if step.kind in ("click", "key"):
         if t.role in ("link", "tab", "menuitem") and _LINKLIKE_OK.match(name.strip()):
             return False
         if _RISKY_NAME.search(name):
             return True
-        if step.kind != "click" and _RISKY_FIELD.search(field):
-            return True
-        if step.kind == "submit" and _PAYMENT_FORM.search(field):
+        if step.kind == "key" and _RISKY_FIELD.search(field):
             return True
     if step.kind == "navigate" and re.search(r"/(checkout|pay|payment|transfer|delete)\b", step.url or "", re.I):
         return True
@@ -78,7 +80,7 @@ def _step_risky(step: Step) -> bool:
 
 
 def is_risky(steps: list[Step]) -> bool:
-    """True if any step sends, pays, deletes, publishes or submits money or credentials."""
+    """True if any step could send, pay, delete, publish, submit, or handle credentials."""
     return any(_step_risky(s) for s in steps)
 
 
@@ -163,7 +165,7 @@ def _tok(ev: PageEvent, ep: str) -> Tok:
     return Tok(key, ident, ev.kind, ev, ep, value)
 
 
-def _segments(ep: Episode) -> list[list[Tok]]:
+def _segments(ep: Episode, *, keep_trailing_barrier: bool = False) -> list[list[Tok]]:
     """The episode as runs of actions, split at secret fields, with repeated edits of one field collapsed."""
     events = sorted(ep.events, key=lambda e: e.ts)  # stable for equal timestamps
     runs: list[list[Tok]] = [[]]
@@ -178,7 +180,7 @@ def _segments(ep: Episode) -> list[list[Tok]]:
             run[-1] = tok  # the person edited the same field again: the last value counts
             continue
         run.append(tok)
-    return [r for r in runs if r]
+    return runs if keep_trailing_barrier else [r for r in runs if r]
 
 
 def _corpus(episodes: list[Episode]) -> dict[str, list[tuple[Episode, list[list[Tok]]]]]:
@@ -552,8 +554,8 @@ def suggest(routines: list[LearnedRoutine], live: Episode, now: float) -> Sugges
     """The best routine the live episode just triggered, with only the steps still to do."""
     if live is None or not live.events:
         return None
-    segs = _segments(live)
-    toks = segs[-1] if segs else []  # a secret field ends the run: only what came after it counts
+    # The current run is empty if the latest event was a secret field.
+    toks = _segments(live, keep_trailing_barrier=True)[-1]
     if not toks or toks[-1].ev is None:
         return None
     best: tuple[tuple, LearnedRoutine, float, list[Step]] | None = None
