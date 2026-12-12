@@ -19,3 +19,4 @@
 2026-12-12 13:54 UTC | claude backend builder | SHA-4/SHA-15 backend end-to-end from main, replay teach, demo_v2 utf-8 | sha4-15-backend | CLAIMED
 2026-12-12 13:23 UTC | claude builder SHA-5 | SHA-5: route every OpenAI client through the Leash gateway (llm.py helper, OPENAI_BASE_URL, MARBLE_LLM_MODEL) | claude/sha-5-leash | CLAIMED
 2026-12-12 13:30 UTC | claude builder SHA-5 | SHA-5: Leash routing; 699 tests pass | claude/sha-5-leash | DONE (PR open, awaiting review)
+2026-12-12 14:30 UTC | claude backend builder | SHA-4/SHA-15 backend end-to-end; 699 tests pass | sha4-15-backend | DONE PR #77
