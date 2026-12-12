@@ -174,3 +174,45 @@ def test_capture_reports_only_arriving_messages(server, tmp_path):
                 await browser.close()
 
     asyncio.run(main())
+
+
+# --- level 6: the whole demo, headless, on the fixtures ------------------------------------------------------------
+@pytest.mark.parametrize("fallback", [False, True])
+def test_rehearsal_end_to_end(tmp_path, fallback):
+    spec = importlib.util.spec_from_file_location("linear_demo_rehearse", ROOT / "scripts" / "linear_demo_rehearse.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    try:
+        checks = asyncio.run(mod.rehearse(tmp_path, headed=False, fallback=fallback))
+    except Exception as e:  # pragma: no cover
+        if "Executable doesn't exist" in str(e) or "channel" in str(e):
+            pytest.skip(f"Chrome can't launch: {e}")
+        raise
+    bad = [(c, d) for c, ok, d in checks if not ok]
+    assert not bad, bad
+
+
+def test_rerendered_history_is_not_a_new_message(server, tmp_path):
+    async def main():
+        from playwright.async_api import async_playwright
+        async with async_playwright() as pw:
+            try:
+                browser = await pw.chromium.launch(channel="chrome", headless=True)
+            except Exception as e:  # pragma: no cover
+                pytest.skip(f"Chrome can't launch: {e}")
+            try:
+                context = await browser.new_context()
+                store = EpisodeStore(tmp_path)
+                await Capture(context, store).start()
+                page = await context.new_page()
+                await page.goto(server + "/dm.html")
+                await page.wait_for_timeout(3300)
+                # the list re-renders the history item (virtual scrolling), then a genuinely new message arrives
+                await page.evaluate("() => __arrive('Shaurya', 'Old message from history: should never be reported')")
+                await page.evaluate("() => __arrive('Shaurya', 'New one')")
+                await page.wait_for_timeout(800)
+                assert [e.value for e in store.events() if e.kind == "message"] == ["New one"]
+            finally:
+                await browser.close()
+
+    asyncio.run(main())

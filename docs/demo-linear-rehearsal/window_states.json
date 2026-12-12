@@ -1,0 +1,139 @@
+[
+ {
+  "t": 1797108077.46,
+  "kind": "presence",
+  "caption": null,
+  "title": null,
+  "quote": null,
+  "why": null,
+  "accept": null,
+  "tag": null,
+  "text": null,
+  "body": null,
+  "rows": null
+ },
+ {
+  "t": 1797108077.46,
+  "kind": "learned",
+  "caption": null,
+  "title": "1 routine learned",
+  "quote": null,
+  "why": null,
+  "accept": null,
+  "tag": null,
+  "text": null,
+  "body": null,
+  "rows": [
+   {
+    "id": "ho_3d6248b9d1cb",
+    "text": "Slack issue from Shaurya \u2192 Linear issue",
+    "count": 5,
+    "badge": "Offer only"
+   }
+  ]
+ },
+ {
+  "t": 1797108077.46,
+  "kind": "presence",
+  "caption": null,
+  "title": null,
+  "quote": null,
+  "why": null,
+  "accept": null,
+  "tag": null,
+  "text": null,
+  "body": null,
+  "rows": null
+ },
+ {
+  "t": 1797108081.31,
+  "kind": "offer",
+  "caption": "Next step",
+  "title": "Shaurya has sent you an issue regarding Leash, do you want to create one in Linear?",
+  "quote": "Budget alert fires twice when a call is retried",
+  "why": "You've turned Shaurya's Slack issues into Linear issues 5 times. Values come from Shaurya's message.",
+  "accept": "Create in Linear",
+  "tag": "Offer",
+  "text": null,
+  "body": null,
+  "rows": null
+ },
+ {
+  "t": 1797108081.35,
+  "kind": "undo",
+  "caption": null,
+  "title": null,
+  "quote": null,
+  "why": null,
+  "accept": null,
+  "tag": null,
+  "text": "Doing: Slack issue from Shaurya \u2192 Linear issue",
+  "body": null,
+  "rows": null
+ },
+ {
+  "t": 1797108081.73,
+  "kind": "stop",
+  "caption": null,
+  "title": "Filled 4 fields from Shaurya's message. Review and press Create.",
+  "quote": "",
+  "why": null,
+  "accept": null,
+  "tag": "Paused before write",
+  "text": null,
+  "body": "I stopped before 'Create issue'. I won't press it.",
+  "rows": null
+ },
+ {
+  "t": 1797108083.61,
+  "kind": "undo",
+  "caption": null,
+  "title": null,
+  "quote": null,
+  "why": null,
+  "accept": null,
+  "tag": null,
+  "text": "Created and checked: Budget alert fires twice when a call is retried",
+  "body": null,
+  "rows": null
+ },
+ {
+  "t": 1797108088.55,
+  "kind": "presence",
+  "caption": null,
+  "title": null,
+  "quote": null,
+  "why": null,
+  "accept": null,
+  "tag": null,
+  "text": null,
+  "body": null,
+  "rows": null
+ },
+ {
+  "t": 1797108088.88,
+  "kind": "offer",
+  "caption": "Next step",
+  "title": "Shaurya has sent you an issue regarding Leash, do you want to create one in Linear?",
+  "quote": "Stats page shows wrong model for auto",
+  "why": "You've turned Shaurya's Slack issues into Linear issues 5 times. Values come from Shaurya's message.",
+  "accept": "Create in Linear",
+  "tag": "Offer",
+  "text": null,
+  "body": null,
+  "rows": null
+ },
+ {
+  "t": 1797108088.88,
+  "kind": "presence",
+  "caption": null,
+  "title": null,
+  "quote": null,
+  "why": null,
+  "accept": null,
+  "tag": null,
+  "text": null,
+  "body": null,
+  "rows": null
+ }
+]

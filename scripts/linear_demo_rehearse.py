@@ -74,7 +74,7 @@ async def until(marble, cond, timeout=15.0):
     return False
 
 
-async def rehearse(out: Path, headed: bool) -> list[tuple[str, bool, str]]:
+async def rehearse(out: Path, headed: bool, fallback: bool = False) -> list[tuple[str, bool, str]]:
     from playwright.async_api import async_playwright
 
     out.mkdir(parents=True, exist_ok=True)
@@ -89,6 +89,10 @@ async def rehearse(out: Path, headed: bool) -> list[tuple[str, bool, str]]:
 
     n = seed_linear_demo.seed(home, "leash", "Shaurya", slack=slack, linear=linear, slack_path="/client/T0DEMO/D0DEMO")
     check("seed wrote the episodes", n == 50, f"{n} events in {home}")
+    if fallback:  # a learned title target the live page doesn't have: Marble must fall back to the prefill address
+        ev = home / "events.jsonl"
+        ev.write_text(ev.read_text(encoding="utf-8").replace('"Issue title"', '"Issue name (not on this page)"'),
+                      encoding="utf-8")
 
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(channel="chrome", headless=not headed)
@@ -135,6 +139,22 @@ async def rehearse(out: Path, headed: bool) -> list[tuple[str, bool, str]]:
         ok = await until(marble, lambda: (win.last().get("title") or "").startswith("Filled"), 25)
         st = win.last()
         check("filled, paused before Create", ok and st.get("tag") == "Paused before write", st.get("title", ""))
+        if fallback:
+            await lin.wait_for_load_state("load")
+            vals = await lin.evaluate("""() => ({title: document.getElementById('title').innerText.trim(),
+                desc: document.getElementById('desc').innerText.trim(), url: location.pathname,
+                created: document.querySelectorAll('#issues li').length})""")
+            check("fallback: opened the prefill address", vals["url"] == "/leash/new" and "address" in st.get("body", ""),
+                  vals["url"])
+            check("fallback: title and description prefilled", vals["title"] ==
+                  "Budget alert fires twice when a call is retried" and vals["desc"].startswith("When an agent"))
+            check("fallback: Marble did NOT press Create", vals["created"] == 0)
+            await lin.screenshot(path=str(out / "3b_fallback_prefilled.png"))
+            await browser.close()
+            s1.shutdown()
+            s2.shutdown()
+            (out / "window_states_fallback.json").write_text(json.dumps(win.states, indent=1), encoding="utf-8")
+            return checks
         vals = await lin.evaluate("""() => ({title: document.getElementById('title').innerText.trim(),
             desc: document.getElementById('desc').innerText.trim(),
             prio: document.getElementById('priority-btn').dataset.value || '',
@@ -183,8 +203,9 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--out", type=Path, default=Path("rehearsal-out"))
     p.add_argument("--headed", action="store_true")
+    p.add_argument("--fallback", action="store_true", help="rehearse the prefill-address fallback instead")
     a = p.parse_args(argv)
-    checks = asyncio.run(rehearse(a.out, a.headed))
+    checks = asyncio.run(rehearse(a.out, a.headed, a.fallback))
     bad = [c for c, ok, _ in checks if not ok]
     print(f"{len(checks) - len(bad)}/{len(checks)} checks passed; evidence in {a.out}")
     return 1 if bad else 0

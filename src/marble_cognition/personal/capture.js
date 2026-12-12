@@ -361,9 +361,13 @@
                        '[data-marble-sender]';
     const TEXT_SEL = '[data-qa="message-text"], .p-rich_text_section, .c-message_kit__blocks, [data-marble-text]';
     const seen = new WeakSet();
+    const seenText = new Set();  // a virtual list re-renders old messages on scroll: same sender + text = not new
     let lastSender = "";
     const markAll = (root) => {
-      for (const el of root.querySelectorAll ? root.querySelectorAll(MSG_SEL) : []) seen.add(el);
+      for (const el of root.querySelectorAll ? root.querySelectorAll(MSG_SEL) : []) {
+        seen.add(el);
+        setTimeout(() => seenText.add(textOf(el)), 0);
+      }
     };
     const textOf = (el) => {
       const parts = [...el.querySelectorAll(TEXT_SEL)].filter((t) => !t.parentElement.closest(TEXT_SEL));
@@ -388,7 +392,8 @@
       setTimeout(() => {  // let the message render its text
         const text = textOf(el);
         const sender = senderOf(el);
-        if (!text || !sender) return;
+        if (!text || !sender || seenText.has(text)) return;
+        seenText.add(text);
         lastSender = sender;
         send({ kind: "message", ts: Date.now() / 1000, title: document.title,
                target: { role: "message", name: sender, tag: el.tagName.toLowerCase(), selector: "", href: "" },
@@ -405,7 +410,11 @@
           if (n.nodeType !== 1) continue;
           const found = n.matches(MSG_SEL) ? [n] : [...n.querySelectorAll(MSG_SEL)];
           for (const el of found) {
-            if (Date.now() < settledAt || el.closest('[aria-busy="true"]')) { seen.add(el); continue; }
+            if (Date.now() < settledAt || el.closest('[aria-busy="true"]')) {
+              seen.add(el);
+              setTimeout(() => seenText.add(textOf(el)), 300);
+              continue;
+            }
             report(el);
           }
         }
