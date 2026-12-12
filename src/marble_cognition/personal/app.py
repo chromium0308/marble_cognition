@@ -3,6 +3,9 @@
     uv run --extra desktop marble              # opens Marble Chrome and the glass window, bottom-right
     uv run --extra desktop marble --no-tray
 
+Press Option+L (Alt+L on Windows) in the Marble Chrome window to make Marble do what it learned right now,
+without waiting for a pause. Steps that send, pay, delete or publish are still only offered.
+
 Sign into your sites once in the Marble Chrome window. Click the dot for what Marble learned, Pause, Forget
 everything and Quit. Everything stays in ~/.marble/personal/. See docs/PERSONAL.md.
 """

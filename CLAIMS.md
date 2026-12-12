@@ -46,5 +46,7 @@
 2026-12-12 19:42 UTC | Omen Slack builder | Personal app runtime reversible-only Do (#82); act.py, brain.py, test_personal_app.py, test_personal_auto_undo.py | t3/marble-personal-app-build | DONE pending independent review
 2026-12-12 19:39 UTC | Omen (gmail_chrome) | SHA-18 Gmail-style opaque fragment context and composer Enter risk | omen/gmail-route-context | CLAIMED
 2026-12-12 19:41 UTC | Omen (gmail_chrome) | SHA-18 Gmail-style opaque fragment context and composer Enter risk | omen/gmail-route-context | DONE pending independent review
+2026-12-12 20:11 UTC | claude builder (Option+L force) | Marble Personal: Option+L makes Marble act now; personal/brain.py, activity.js, routines.py (min_support), view.py, app.py, docs/PERSONAL.md, tests/test_personal_force.py | daksh/personal-force-key | CLAIMED
+2026-12-12 20:24 UTC | claude builder (Option+L force) | Marble Personal: Option+L makes Marble act now; 170 personal tests, full suite 977 passed 4 skipped | daksh/personal-force-key | DONE (PR open, awaiting backtest)
 2026-12-12 20:00 UTC | claude builder (Marble Personal Linear) | Marble Personal on Linear: contenteditable capture/fill in capture.js, act.py + fixture/tests | daksh/personal-linear | CLAIMED
 2026-12-12 20:25 UTC | claude builder (Marble Personal Linear) | Marble Personal on Linear: contenteditable capture/fill, option/combobox actions, fixture + 9 tests; personal suite 157 passed | daksh/personal-linear | DONE (PR open, awaiting backtest)
