@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
+from ..decider import parse_money
 from ..models import INVOICE, PURCHASE, CaseFacts
 from ..traces import REPO, UPSTREAM, purchase_cases
 
@@ -39,7 +40,9 @@ _READ_JS = """() => {
   return {title: document.title, header: (document.querySelector('header p') || {}).textContent || null,
           heading: text('heading'), status: text('status'), reply: text('msg'), notice: text('notice'),
           item: text('item'), request: text('request'), facts: text('facts'), receipt: text('receipt'),
-          queue: [...document.querySelectorAll('#queue button')].filter(seen).map(b => b.textContent)};
+          queue: [...document.querySelectorAll('#queue button')].filter(seen).map(b => b.textContent),
+          routes_enabled: [...document.querySelectorAll('#routes button')].some(b => !b.disabled),
+          fields: {body: ($('body') || {}).value ?? null, date: ($('date') || {}).value ?? null}};
 }"""
 
 _MONTHS = {m: i for i, m in enumerate(
@@ -50,8 +53,15 @@ def _clean(s: str | None) -> str:
     return " ".join((s or "").split())
 
 
-def _num(s: str) -> int | float:
-    f = float(s.replace(",", ""))
+def _num(s: str) -> int | float | str:
+    """A money amount as a number, or the raw text when it isn't a clear amount ("€1.200", "€-50", "€undefined").
+
+    Same rules as the decider's parser. The raw text is kept so the decider sees the fact *was* on screen and asks
+    about it, instead of waiting for a panel that is already open.
+    """
+    f = parse_money(s)
+    if f is None:
+        return s
     return int(f) if f.is_integer() else f
 
 
@@ -66,8 +76,14 @@ def read_page(page) -> dict[str, Any]:
     return page.evaluate(_READ_JS)
 
 
-def facts_from_dom(desk: Desk, raw: dict[str, Any]) -> CaseFacts | None:
-    """Parse what read_page saw into CaseFacts. None when no case is on screen. Keys are present only if visible."""
+def facts_from_dom(desk: Desk, raw: dict[str, Any], revealed: frozenset[str] | set[str] = frozenset()) -> CaseFacts | None:
+    """Parse what read_page saw into CaseFacts. None when no case is on screen. Keys are present only if visible.
+
+    Purchase: a panel that is open but unreadable still gives its key (raw text, or ``[]`` for a vendor list with no
+    readable entries), so the decider asks about it rather than waiting. A key is absent only while its panel is
+    unopened. An empty vendor list renders no text, so ``revealed`` ({"budget", "vendors"}: the panels the person
+    opened, from their clicks) and enabled route buttons (both panels open) tell "opened, empty" from "not opened".
+    """
     fields: dict[str, Any] = {}
     if desk == "invoice":
         heading = _clean(raw.get("heading"))
@@ -85,18 +101,23 @@ def facts_from_dom(desk: Desk, raw: dict[str, Any]) -> CaseFacts | None:
         if " · " not in item:
             return None
         case_id, fields["item"] = (p.strip() for p in item.split(" · ", 1))
-        m = re.match(r"€([\d.,]+) requested from (.+)\.$", _clean(raw.get("request")))
+        m = re.match(r"(\S+) requested from (.+)\.$", _clean(raw.get("request")))
         if m:
             fields["total"], fields["preferred"] = _num(m.group(1)), m.group(2)
         for part in (raw.get("facts") or "").split("  |  "):  # the desk joins its panels with "  |  "
             part = part.strip()
-            if b := re.fullmatch(r"Budget €([\d.,]+)", part):
+            if b := re.fullmatch(r"Budget\s*(.*)", part):
                 fields["budget"] = _num(b.group(1))
             elif part:
                 fields["vendors"] = [
                     {"name": n.strip(), "status": s.strip()}
                     for n, s in (v.rsplit(":", 1) for v in part.split(" / ") if ":" in v)
                 ]
+        both = bool(raw.get("routes_enabled"))
+        if "budget" not in fields and ("budget" in revealed or both):
+            fields["budget"] = ""  # opened, but showed nothing readable
+        if "vendors" not in fields and ("vendors" in revealed or both):
+            fields["vendors"] = []  # opened, empty list
         receipt = _clean(raw.get("receipt"))
         if receipt:
             fields["receipt"] = receipt
