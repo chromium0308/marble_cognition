@@ -147,7 +147,8 @@ def test_no_page_text_at_all_is_stored(tmp_path, role, name):
     """Regression (#96 round 3, A1): short page text in buttons, options, menus and links was stored verbatim."""
     h = Harness(tmp_path, routines=[])
     t = h.clock.t - 600
-    evs = [PageEvent(ts=t, tab_id="ts", url="https://app.slack.test/x", origin="https://app.slack.test", kind="navigate"),
+    slack = "https://app.slack.test"
+    evs = [PageEvent(ts=t, tab_id="ts", url=f"{slack}/x", origin=slack, kind="navigate"),
            PageEvent(ts=t + 1, tab_id="ts", url="https://app.slack.test/x", origin="https://app.slack.test",
                      kind="click", target=Target(role=role, name=name))]
     h.store.all = [Episode(id="ep-s", tab_id="ts", origin="https://app.slack.test", started=t, ended=t + 1, events=evs)]
@@ -160,7 +161,8 @@ def test_no_typed_values_or_secrets_are_stored(tmp_path):
     """Includes one word of a multi-word typed value (#96 round 3, C1) and short values with punctuation."""
     h = Harness(tmp_path, routines=[])
     ep = episode("ep-a", h.clock.t - 600)
-    extra = [("input", "Password", "secret", None), ("input", SECRET, "text", SECRET), ("click", "Quarterly", None, None),
+    extra = [("input", "Password", "secret", None), ("input", SECRET, "text", SECRET),
+             ("click", "Quarterly", None, None),
              ("input", "Amount", "text", "$5"), ("click", "Pay $5", None, None), ("select", "Seat", "text", "B")]
     for i, (kind, name, vclass, value) in enumerate(extra):
         ep.events.append(PageEvent(ts=ep.ended + 1 + i, tab_id="t9", url=f"{ORIGIN}/x", origin=ORIGIN, kind=kind,
@@ -245,8 +247,8 @@ def test_a_created_handoff_issue_is_in_main_without_any_page_text(tmp_path):
 
     h = Harness(tmp_path, routines=[])
     ho = Handoff(rule_id="ho_x", sender="Shaurya", source_origin="https://app.slack.test", origin="https://linear.test",
-                 start_url="https://linear.test/leash/team/LEA/active", steps=[], support=2, site_name="Linear Nightjar",
-                 source_name="Slack")
+                 start_url="https://linear.test/leash/team/LEA/active", steps=[], support=2,
+                 site_name="Linear Nightjar", source_name="Slack")
     h.marble.handoffs = [ho]
     s = Suggestion(routine=ho.routine(), episode_id="ep-h", confidence=1.0, question="?", steps=[])
     h.run(h.marble._verify({"page": Page(), "s": s, "title": title, "site": ho.site, "at": h.clock.t}))
