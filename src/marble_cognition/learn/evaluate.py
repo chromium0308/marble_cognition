@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 from ..models import Action, Proposal
-from .features import Scored, Unknown
+from .features import Scored, Unknown, required_facts
 from .rules import Condition, Rule, RuleSet
 
 CONF_BY_SUPPORT = {0: 0.70, 1: 0.70, 2: 0.82}  # 3+ -> 0.90
@@ -168,6 +168,8 @@ def evaluate(ruleset: RuleSet, feats: Mapping[str, Any], *, case_id: str | None 
     fb = feedback or {}
     m = match(ruleset, feats)
 
+    if not any(r.pinned for r in m.matched) and (gap := _missing_required(ruleset.workflow_id, feats, case, m.matched)):
+        return gap  # fail closed: no learned rule is consulted while a required fact is missing
     if m.undetermined:
         return _abstain_unknown(m, case)
     if not m.matched:
@@ -210,6 +212,35 @@ def evaluate(ruleset: RuleSet, feats: Mapping[str, Any], *, case_id: str | None 
 
     return Proposal(action=_action(best, case), confidence=round(conf, 2), rationale=rationale, evidence=evidence,
                     question=question, rule_id=best.id)
+
+
+def _missing_required(workflow_id: str, feats: Mapping[str, Any], case: str, matched: tuple[Rule, ...]) -> Proposal | None:
+    """An abstain naming the required facts that are absent, Unknown or unusable; ``None`` when all are established.
+
+    Unknowns that only wait on a click keep the silent "Waiting:" abstain; everything else gets a question. A known but
+    ``unusable`` value (an unlisted vendor) is only established when a matching rule has a condition on that very
+    feature, i.e. someone taught what to do about it; a rule about something else (over budget) never covers it."""
+    unknown: list[tuple[str, Unknown]] = []
+    unusable: list[str] = []
+    for req in required_facts(workflow_id):
+        raw = feats.get(req.feature, _MISSING)
+        v = _unwrap(raw)
+        if raw is _MISSING or v is None:
+            unknown.append((req.feature, Unknown(req.what)))
+        elif isinstance(v, Unknown):
+            unknown.append((req.feature, v))
+        elif any(_same_kind(v, x) and v == x for x in req.unusable) and \
+                not any(c.feature == req.feature for r in matched for c in r.when):
+            unusable.append(f"{req.what} ({req.why_unusable or 'not established'})")
+    if unusable or any(not u.waiting for _, u in unknown):
+        what = _join(unusable + _dedupe(u.why for _, u in unknown if not u.waiting))
+        question = next((u.question for _, u in unknown if not u.waiting and u.question), None) or \
+            f"I can't establish {what} for {case}. Which queue or action should it be?"
+        return _abstain(CONF_UNREADABLE, f"Required fact missing ({what}), so no rule is applied.", question,
+                        (f"missing: {what}",))
+    if unknown:
+        return _abstain_unknown(Match((), (), tuple(unknown)), case)
+    return None
 
 
 def _abstain_unknown(m: Match, case: str) -> Proposal:
