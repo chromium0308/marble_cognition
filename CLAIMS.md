@@ -14,3 +14,4 @@
 2026-12-12 11:30 UTC | claude builder E3 | E3 (#57): walk-off detection, plan card, Merge / Check out / Close, timing_for seam (E2 if present) | claude/e3-gaps-lite | DONE PR (awaiting backtest)
 2026-12-12 09:40 UTC | builder (claude) for chromium | #42 L7 trust ladder: trust.py ledger, policy rungs + Mode.ACT, overlay trust panel | claude/l7-trust | CLAIMED
 2026-12-12 10:14 UTC | builder (claude) for chromium | #42 L7 trust ladder: trust.py ledger, policy rungs + Mode.ACT, runtime ACT/undo feedback, overlay trust panel | claude/l7-trust | DONE PR (see #42)
+2026-12-12 12:00 UTC | claude integrator | int-browser: E2 + E3 + L7 shared browser integration (runtime/overlay/app); not a PR, head posted for backtest | claude/int-browser | DONE (awaiting backtest)
