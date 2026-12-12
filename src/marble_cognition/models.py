@@ -62,8 +62,8 @@ class CaseFacts:
 
 @dataclass(frozen=True)
 class Action:
-    kind: Literal["draft_reminder", "schedule_follow_up", "route", "open_case"]
-    params: dict[str, str]  # draft_reminder: body; schedule_follow_up: date (YYYY-MM-DD); route: queue; open_case: case_id
+    kind: Literal["draft_reminder", "schedule_follow_up", "route", "open_case", "file_ticket"]
+    params: dict[str, str]  # draft_reminder: body; schedule_follow_up: date (YYYY-MM-DD); route: queue; open_case: case_id; file_ticket: ticket fields (Lychee)
     label: str  # human-readable, e.g. "Schedule follow-up for Mon 14 Dec"
 
 
