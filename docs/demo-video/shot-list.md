@@ -31,6 +31,7 @@ Narration lines (SUGGESTION):
 - [ ] Screen recorder captures the full display at 1080p+. Cursor is visible.
 - [ ] Shaurya has the exact message ready to paste. **Confirm the final message text.**
 - [ ] No API keys, tokens or real customer data anywhere on screen.
+- [ ] If any shot teaches a routine live (e.g. scenario 2 seeding on camera), do each repetition in a **new tab (Ctrl+T)**. Repeats in the same tab within 90 s count as one episode and are never learned. Use a build that includes PR #89, otherwise Marble may stay silent on the third run. Scenario 1 uses seeded episodes, so it isn't affected.
 
 ## Fallback plan
 
