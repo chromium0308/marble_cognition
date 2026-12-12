@@ -1,0 +1,24 @@
+{
+ "model": "gpt-4o-mini",
+ "script": "scripts/make_reply_data.py",
+ "created_utc": "2026-12-12T14:42:58.253795+00:00",
+ "synthetic": true,
+ "n_requested": 420,
+ "batch": 12,
+ "calls": 70,
+ "max_calls": 72,
+ "input_tokens": 59356,
+ "output_tokens": 34683,
+ "est_cost_usd": 0.029713,
+ "price_per_m_usd": [
+  0.15,
+  0.6
+ ],
+ "budget_usd": 0.95,
+ "generated": 420,
+ "kept": 280,
+ "rejected": 140,
+ "aborted": "",
+ "output": "replies_llm_guardrail.jsonl",
+ "disagreements": "replies_llm_guardrail_disagreements.jsonl"
+}

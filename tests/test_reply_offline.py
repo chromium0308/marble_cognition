@@ -15,6 +15,8 @@ from marble_cognition.learn.text import ISSUE_PRIORITY, LABELS, PROMISES, UNKNOW
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "reply_data"
+# what models/reply_classifier.joblib is trained on (templates + the gpt-4o-mini round, D1)
+TRAINING = ("replies_offline.jsonl", "replies_llm.jsonl")
 MODEL = ROOT / "models" / "reply_classifier.joblib"
 
 
@@ -80,7 +82,7 @@ def test_heldout_is_handwritten_separate_and_covers_the_decider_tests():
     held = _jsonl(DATA / "heldout_paraphrases.jsonl")
     assert 80 <= len(held) <= 130 and {r["source"] for r in held} == {"handwritten"}
     texts = {r["reply"] for r in held}
-    train = {G._key(r["reply"]) for r in _jsonl(DATA / "replies_offline.jsonl")}
+    train = {G._key(r["reply"]) for f in (*TRAINING, "replies_llm_guardrail.jsonl") for r in _jsonl(DATA / f)}
     assert not any(G._key(t) in train for t in texts), "held-out replies must not be generator output"
     for must in ("We dispute this invoice; the work was not completed.", "We will pay this Friday, 11 December.",
                  "Thanks for checking. We will pay this Friday, 11 December.",
@@ -96,7 +98,7 @@ def test_blind_set_is_separate_from_dev_and_training():
     blind = _jsonl(DATA / "heldout_blind.jsonl")
     dev = {r["reply"] for r in _jsonl(DATA / "heldout_paraphrases.jsonl")}
     assert len(blind) >= 50 and not ({r["reply"] for r in blind} & dev)
-    train = {G._key(r["reply"]) for r in _jsonl(DATA / "replies_offline.jsonl")}
+    train = {G._key(r["reply"]) for f in (*TRAINING, "replies_llm_guardrail.jsonl") for r in _jsonl(DATA / f)}
     assert not any(G._key(r["reply"]) in train for r in blind)
 
 
@@ -116,7 +118,7 @@ def test_model_is_committed_and_small():
 
 def test_model_reproduces_from_the_committed_data():
     """Same data, same seed -> same model (compared on predictions: pickle bytes aren't guaranteed to match)."""
-    rows = T.load_rows(DATA / "replies_offline.jsonl")
+    rows = [r for f in TRAINING for r in T.load_rows(DATA / f)]
     held = T.load_rows(DATA / "heldout_paraphrases.jsonl")
     bundle, _ = T.train(rows, heldout=held)
     committed = load_bundle(MODEL)

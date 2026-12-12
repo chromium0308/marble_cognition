@@ -97,6 +97,17 @@ SPECS: tuple[str, ...] = (
     "hard: two issues at once mixed with a promise (e.g. partial payment Friday, rest after the credit note).",
 )
 
+def focus_specs(focus: str) -> tuple[str, ...]:
+    """The specs that name one of the comma-separated issues; all specs when ``focus`` is empty."""
+    names = [f.strip() for f in focus.split(",") if f.strip()]
+    if not names:
+        return SPECS
+    chosen = tuple(s for s in SPECS if any(f"'{n}'" in s or f"{n}," in s or f"({n}" in s for n in names))
+    if not chosen:
+        raise SystemExit(f"--focus {focus!r} matches no spec")
+    return chosen
+
+
 GEN_SYSTEM = ("You write short fictional customer replies to an overdue-invoice reminder from a small supplier, "
               "for training a classifier. Today is Monday 7 December 2026. Use made-up company and person names "
               "only: no real people, companies, email addresses, URLs or phone numbers. Each reply is 1 to 3 sentences, plain email text, varied tone and wording. Label every reply "
@@ -224,7 +235,8 @@ def _strings(g: GeneratedReply) -> dict[str, str]:
 
 def run(client: Any, model: str, n: int = 400, budget: float = 5.0, out_path: Path = DEFAULT_OUT,
         ledger_path: Path | None = DEFAULT_LEDGER, batch: int = BATCH, price_in: float | None = None,
-        price_out: float | None = None, max_calls: int = DEFAULT_MAX_CALLS) -> dict:
+        price_out: float | None = None, max_calls: int = DEFAULT_MAX_CALLS,
+        specs: tuple[str, ...] = SPECS) -> dict:
     """Generate, label, keep agreements, write files + manifest, log spend. Returns a summary dict.
 
     Refuses to overwrite ``out_path`` (or the template data): paid output always goes to a new file."""
@@ -241,7 +253,7 @@ def run(client: Any, model: str, n: int = 400, budget: float = 5.0, out_path: Pa
     calls = math.ceil(n / batch)
     try:
         for c in range(calls):
-            spec = SPECS[c % len(SPECS)]
+            spec = specs[c % len(specs)]
             k = min(batch, n - c * batch)
             gen = [g for g in generate_batch(client, spend, spec, k) if g.reply.strip()]
             fresh = []
@@ -377,10 +389,14 @@ def main(argv: list[str] | None = None, client: Any = None) -> int:
     ap.add_argument("--ledger", type=Path, default=DEFAULT_LEDGER)
     ap.add_argument("--price-in", type=float, default=None, help="USD per 1M input tokens (estimate)")
     ap.add_argument("--price-out", type=float, default=None, help="USD per 1M output tokens (estimate)")
+    ap.add_argument("--focus", default="",
+                    help="comma-separated reply_issue names: only use the specs that target them "
+                         "(e.g. bank_details,already_paid,dispute)")
     ap.add_argument("--list-models", action="store_true", help="print the model ids this key can call, then exit")
     args = ap.parse_args(argv)
 
     load_dotenv()
+    specs = focus_specs(args.focus)
     model = model_override() or args.model or os.environ.get("OPENAI_DATA_MODEL")
     if args.dry_run:
         p = plan(model or DEFAULT_MODEL, args.n, args.batch, args.budget, args.max_calls, args.price_in, args.price_out)
@@ -402,7 +418,8 @@ def main(argv: list[str] | None = None, client: Any = None) -> int:
         return 2
     try:
         s = run(client, model, n=args.n, budget=args.budget, out_path=args.out, ledger_path=args.ledger,
-                batch=args.batch, price_in=args.price_in, price_out=args.price_out, max_calls=args.max_calls)
+                batch=args.batch, price_in=args.price_in, price_out=args.price_out, max_calls=args.max_calls,
+                specs=specs)
     except FileExistsError as e:
         print(e, file=sys.stderr)
         return 2

@@ -293,7 +293,8 @@ def format_report(report: dict) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--data", type=Path, default=DEFAULT_DATA)
+    ap.add_argument("--data", type=Path, nargs="+", default=[DEFAULT_DATA],
+                    help="one or more JSONL files, concatenated in order")
     ap.add_argument("--out", type=Path, default=DEFAULT_MODEL)
     ap.add_argument("--heldout", type=Path, default=None,
                     help="separate hand-written eval set: train on all of --data, measure and set thresholds on this")
@@ -305,10 +306,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seed", type=int, default=SEED)
     args = ap.parse_args(argv)
 
-    if not args.data.exists():
-        print(f"no training data at {args.data}; run scripts/make_reply_data.py first", file=sys.stderr)
+    missing = [d for d in args.data if not d.exists()]
+    if missing:
+        print(f"no training data at {missing[0]}; run scripts/make_reply_data.py first", file=sys.stderr)
         return 2
-    rows = load_rows(args.data)
+    rows = [r for d in args.data for r in load_rows(d)]
     feedback = load_feedback(args.profiles) if args.with_feedback else []
     heldout = load_rows(args.heldout) if args.heldout else None
     blind = load_rows(args.blind) if args.blind else None
