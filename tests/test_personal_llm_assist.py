@@ -372,6 +372,7 @@ HEADERS = {"x-leash-model": "gpt-5.4", "x-leash-reason": "long message", "x-leas
     lambda: __import__("openai").ContentFilterFinishReasonError(completion=_completion("content_filter")),
 ])
 def test_cut_off_or_refused_answer_books_its_real_usage_once(tmp_path, make_error):
+    pytest.importorskip("openai")  # optional `llm` extra; CI runs `uv sync --locked` without it
     c = FailingParseClient(make_error(), headers=HEADERS)
     a = assist(c, tmp_path)
     result, usage = a.run_metered(A.plan_name_routine(routine()))
