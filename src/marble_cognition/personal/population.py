@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 from urllib.parse import urlsplit
 
+from .capture import origin_of
 from .contracts import Episode, LearnedRoutine, Step, Suggestion, Target
 from .routines import _norm_text, is_risky
 
@@ -322,8 +323,7 @@ def suggestion(prior: dict | None, live: Episode | None, url: str, seen: dict) -
     if hit is None:
         return None
     step, entry, total = hit
-    address = urlsplit(url)
-    origin = f"{address.scheme}://{address.netloc}"
+    origin = origin_of(url)
     key = action_key("click", entry["role"], entry["name"])
     rid = PREFIX + hashlib.sha1(json.dumps([pt, key]).encode()).hexdigest()[:12]
     count = entry.get("count") if isinstance(entry.get("count"), int) else 0

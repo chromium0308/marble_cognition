@@ -27,7 +27,7 @@ checks. Nothing that writes, sends, pays, deletes or publishes happens before **
 | a pull request | the card: "Lychee opened a pull request: <title>", with a **diff** (`Title: (empty) → value`, `click: Labels`) and **Merge** (Tab) / **Close** (Esc) |
 | merge | Lychee does it. The Done toast says "Merged: <title>" |
 | revert | **Revert** (Ctrl+Z) inside the 5-second window. A reverted change never joins main |
-| `main` | "What Lychee learned" lists **main**: the pull requests you merged and kept (`~/.marble/personal/main.json`) |
+| `main` | "What Lychee learned" lists **main**: everything you did plus the pull requests you merged and kept, as site + step counts (`~/.marble/personal/main.json`; never screen text or typed values) |
 
 The Slack → Linear card reads "Lychee opened a pull request to create it in Linear: Merge?". Under it: "From Shaurya's
 Slack message about Leash" (built from the sender, the source site and the workspace), four diff rows
@@ -90,7 +90,8 @@ Every card and the Merged toast get a cost line at the bottom:
 2. A messy DM arrives ("hey can you file this… pretty urgent, it's a bug"). The same card appears, but the values came
    from a light model, and the footer reads **"Leash · model: <model> · N tokens"**.
    *"This one was new, so Leash picked a small model for it. N tokens, once."*
-3. Open "What Lychee learned" and show **main**: *"Everything I merged. Next time it's learned, and it's back to zero."*
+3. Open "What Lychee learned" and show **main**: *"Everything I did plus what I merged, as site + step counts. Next
+   time it's learned, and it's back to zero."*
 
 ## What Lychee sends to Leash (for the Leash side to confirm)
 

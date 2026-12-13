@@ -305,10 +305,12 @@
         button("Forget", { cls: "sm ghost", name: "Forget " + r.text, act: () => send({ kind: "forget", id: r.id }) }));
       const rows = list(s.rows, row);
       rows.classList.add("scroll");
-      // git's main: what the person merged (Lychee's pull requests they accepted and kept).
-      const main = s.main && s.main.length ? [p("mg-muted mg-small", "main: what you merged"),
-        list(s.main, (m) => el("li", "", icon("tick", "mg-ico ok"), el("span", "grow", m.text),
-          m.tokens ? el("span", "mg-tokens mono", m.tokens) : null))] : [];
+      // git's main: everything the person did ("you") and Lychee's pull requests they merged and kept.
+      const mainRows = s.main && s.main.length ? list(s.main, (m) => el("li", "", icon("tick", "mg-ico ok"),
+        el("span", "grow", m.text), m.who ? tag(m.who, "plain") : null,
+        m.tokens ? el("span", "mg-tokens mono", m.tokens) : null)) : null;
+      if (mainRows) mainRows.classList.add("scroll");
+      const main = mainRows ? [p("mg-muted mg-small", "main: everything you did or merged"), mainRows] : [];
       const foot = s.confirm
         ? [p("body", "Forget every routine, everything watched and all trust? Your Chrome sign-ins stay."),
           actions(button("Yes, forget everything", { act: simple("forget_all_confirm") }),

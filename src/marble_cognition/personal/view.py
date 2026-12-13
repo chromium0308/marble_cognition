@@ -15,6 +15,8 @@ MERGE, CLOSE, REVERT = "Merge", "Close", "Revert"
 EMPTY = "(empty)"
 DIFF_MAX = 8
 _VALUE_MAX = 60
+MAIN_WHO = {"you": "you", "pr": "Lychee PR, merged"}  # git's language: main is what you did or merged
+MAIN_SHOWN = 12
 
 
 def _short(v: str, n: int = _VALUE_MAX) -> str:
@@ -130,14 +132,15 @@ def stopped(error: str, steps_done: int, total: int) -> dict[str, Any]:
 
 def learned(routines: list[LearnedRoutine], rung_of, confirm: bool, paused: bool,
             main: list[dict] | None = None) -> dict[str, Any]:
-    """"What Marble learned": every routine with Forget, plus Pause and Forget everything, and ``main``: the pull
-    requests the person merged (newest first)."""
+    """"What Marble learned": every routine with Forget, plus Pause and Forget everything, and ``main``: everything the
+    person did ("you") and the pull requests they merged and kept ("Lychee PR, merged"), newest first."""
     n = len(routines)
     return {"kind": "learned", "confirm": confirm, "paused": paused,
             "title": f"{n} routine{'' if n == 1 else 's'} learned" if n else "Nothing learned yet",
             "rows": [{"id": r.rule_id, "text": r.title, "count": r.support,
                       "badge": "Offer only" if r.risky else RUNG_NAMES[rung_of(r.rule_id)]} for r in routines],
-            "main": [{"text": m.get("text", ""), "tokens": m.get("tokens", "")} for m in reversed(main or [])][:8]}
+            "main": [{"who": MAIN_WHO.get(m.get("who", "pr"), MAIN_WHO["pr"]), "text": m.get("text", ""),
+                      "tokens": m.get("tokens", "")} for m in reversed(main or [])][:MAIN_SHOWN]}
 
 
 

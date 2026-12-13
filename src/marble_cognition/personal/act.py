@@ -13,7 +13,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from playwright.async_api import Error as PlaywrightError
 
-from .capture import looks_secret
+from .capture import host_port, looks_secret, unsafe_url
 from .contracts import Step, Target
 
 Undo = Callable[[], Awaitable[None]]
@@ -88,8 +88,9 @@ class ActError(Exception):
 
 
 def plain_url(url: str) -> str:
+    """For comparing addresses: host as capture writes it (no user:password@), no query or fragment."""
     parts = urlsplit(url)
-    return urlunsplit((parts.scheme, parts.netloc, parts.path.rstrip("/"), "", ""))
+    return urlunsplit((parts.scheme, host_port(parts), parts.path.rstrip("/"), "", ""))
 
 
 def describe(step: Step) -> str:
@@ -140,11 +141,13 @@ async def locate(page: Any, target: Target | None, timeout_ms: int = 3000) -> An
 
 
 def _same_origin_address(current: str, destination: str) -> bool:
+    if unsafe_url(current) or unsafe_url(destination):
+        return False  # a backslash or control character: never "same origin"
     before, after = urlsplit(current), urlsplit(destination)
     return (
         after.scheme in ("http", "https")
-        and bool(after.netloc)
-        and (before.scheme, before.netloc) == (after.scheme, after.netloc)
+        and bool(after.hostname)
+        and (before.scheme, host_port(before)) == (after.scheme, host_port(after))
         and plain_url(current) != plain_url(destination)
     )
 

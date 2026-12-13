@@ -373,4 +373,8 @@ def test_settings_and_helpers(tmp_path):
     assert denied("http://127.0.0.1:8000", ["http://127.0.0.1:8000"])
     assert strip_url("https://a.example/p?q=1#f") == ("https://a.example/p", "https://a.example")
     assert strip_url("chrome://settings") == ("", "")
+    # Regression (#96 round 4, G): user:password@ in a URL never reaches events.jsonl (or main.json).
+    assert strip_url("http://alice:hunter2@127.0.0.1:8000/p?q=1") == ("http://127.0.0.1:8000/p", "http://127.0.0.1:8000")
+    assert strip_url("https://alice@Intranet.example/x") == ("https://intranet.example/x", "https://intranet.example")
+    assert strip_url("http://bob:pw@[::1]:4141/v1") == ("http://[::1]:4141/v1", "http://[::1]:4141")
     assert strip_url("devtools://devtools/bundled/x.html") == ("", "")

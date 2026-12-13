@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -19,7 +20,8 @@ from urllib.parse import urlsplit
 from ..trust import TrustLedger
 from . import act, handoff, population, view
 from . import ladder as llm_ladder
-from .contracts import LearnedRoutine, PageEvent, Step, Suggestion, Target
+from .capture import host_port, origin_of
+from .contracts import Episode, LearnedRoutine, PageEvent, Step, Suggestion, Target
 
 USER = "me"
 DEFAULT_PAUSE_S = 4.0
@@ -31,6 +33,8 @@ LLM_PREFIX = "llm_"  # Option+L's LLM tier (d): a one-click pull request propose
 EPISODE_GAP_S = 90.0
 MUTE_GRACE_S = 1.5  # late reports of Marble's own clicks and navigations
 NAME_PER_RELEARN = 8  # LLM ladder: at most this many new routines or branches named per relearn (one call each)
+MAIN_VERSION = 2  # main.json's format: {"version": 2, "main": [{who, id, text, tokens, at}]}; text is value-free
+MAIN_MAX = 50  # "main" keeps the last 50 entries: what the person did and the pull requests they merged
 _ARM = "window.__marbleUndoArmed = {}"
 
 
@@ -143,7 +147,7 @@ class Marble:
         self._next_usage: Any = None  # tokens Option+L's LLM tier spent on this press
         self._extract_queue: deque = deque()  # (event, page): messages from a known sender that didn't parse cleanly
         self._extracting: asyncio.Future | None = None
-        self._main: list[dict] = self._read_main()  # git's main: the pull requests the person merged
+        self._main: list[dict] = self._read_main()  # git's main: what the person did + the pull requests they merged
         if self.prior is None:
             self.prior = population.load()
 
@@ -231,6 +235,7 @@ class Marble:
                          and not any(handoff.covers(h, r) for h in self.handoffs)]
         if {r.rule_id for r in self.routines} != before:
             self._fresh = True  # the pause may have come before this routine was learned: look again
+        self._yours_to_main(episodes)
         for r in self.routines:
             self.ledger.configure(USER, r.rule_id, never_auto=True if r.risky else None, demos=r.support, say=r.title)
         if self.ladder.active:
@@ -488,8 +493,7 @@ class Marble:
         step = Step(kind="click", target=t)
         if self.learner.is_risky([step]) or handoff.is_commit(step) or await act.exactly_one(page, t) is None:
             return None
-        address = urlsplit(page.url)
-        origin = f"{address.scheme}://{address.netloc}"
+        origin = origin_of(page.url)
         rid = LLM_PREFIX + hashlib.sha1(json.dumps([origin, t.role, t.name]).encode()).hexdigest()[:12]
         if rid in self._forgotten:
             return None
@@ -532,9 +536,9 @@ class Marble:
 
     @staticmethod
     def _on_origin(url: str, s: Suggestion) -> bool:
-        address = urlsplit(url)
-        origin = f"{address.scheme}://{address.netloc}"
-        return address.scheme in ("http", "https") and bool(address.netloc) and origin == s.routine.origin
+        origin = origin_of(url)
+        return origin.startswith(("http://", "https://")) and origin not in ("http://", "https://") \
+            and origin == s.routine.origin
 
     # --- handoffs: a message arrives here, the work happens on another site -------------------------------------------
     def _on_message(self, event: PageEvent, page: Any) -> None:
@@ -681,7 +685,11 @@ class Marble:
         text = f"Created and checked: {title}" if ok else f"I couldn't see '{title}' on the page. Please check it."
         self._shown = None
         if ok:
-            self._to_main(f"Created in {a.get('site') or 'the tracker'}: {title}", None)
+            # Hosts only: never the title (Slack text) or the site names read from page titles.
+            h = next((x for x in self.handoffs if x.rule_id == s.routine.rule_id), None)
+            where = _host(h.origin) if h else "the tracker"
+            source = f" from a message in {_host(h.source_origin)}" if h else ""
+            self._to_main(f"Created an issue in {where}{source}", None)
         self._done = _Done(s, page, [], self.clock() + view.UNDO_S, text, False, earns=False)
 
     # --- acting --------------------------------------------------------------------------------------------------------
@@ -762,7 +770,7 @@ class Marble:
         d, self._done = self._done, None
         await self._arm(d.page, False)
         if d.merged:
-            self._to_main(d.text.removeprefix("Merged: "), d.tokens)
+            self._to_main(self._pr_summary(d.suggestion), d.tokens)
         if d.earns:
             self.ledger.record(USER, d.suggestion.routine.rule_id, "accept", d.suggestion.episode_id)
 
@@ -871,10 +879,51 @@ class Marble:
         self._learned = {"confirm": False}
 
     def _to_main(self, text: str, tokens: str | None) -> None:
-        self._main = (self._main + [{"text": text, "tokens": tokens or "", "at": round(self.clock(), 1)}])[-30:]
+        """A pull request the person merged and kept (never one they reverted or closed)."""
+        at = round(self.clock(), 1)
+        ident = f"pr-{at}-{hashlib.sha1(text.encode()).hexdigest()[:8]}"
+        tokens = tokens if tokens and _MAIN_TOKENS.fullmatch(tokens) else ""
+        self._main_add([{"who": "pr", "id": ident, "text": text, "tokens": tokens, "at": at}])
+
+    def _yours_to_main(self, episodes: list[Episode]) -> None:
+        """The person's own completed episodes join main as site + step counts and when: no page text, no values."""
+        gap, now = float(getattr(self.store, "idle_gap_s", EPISODE_GAP_S)), self.clock()
+        latest: dict[str, Episode] = {}
+        for ep in episodes:
+            if ep.tab_id not in latest or ep.started >= latest[ep.tab_id].started:
+                latest[ep.tab_id] = ep
+        seen = {m.get("id") for m in self._main}
+        oldest = _main_key(self._main[0]) if len(self._main) >= MAIN_MAX else (float("-inf"), "")
+        new = []
+        for ep in episodes:
+            if ep.id in seen or (round(ep.ended, 1), ep.id) < oldest or \
+                    (latest.get(ep.tab_id) is ep and now - ep.ended <= gap):
+                continue  # already in main, already capped out, or still going on
+            text = _your_summary(ep)
+            if text:
+                new.append({"who": "you", "id": ep.id, "text": text, "tokens": "", "at": round(ep.ended, 1)})
+        if new:
+            self._main_add(new)
+
+    @staticmethod
+    def _pr_summary(s: Suggestion) -> str:
+        """A merged pull request in main: site and counts of its step kinds, like a "you" entry. Safe by
+        construction: never the routine's title, a step's value or any name from the page."""
+        site = _host(s.routine.origin)
+        return _shape(s.routine.origin, [st.kind for st in s.steps]) or f"{site}: {len(s.steps)} steps"
+
+    def _main_add(self, entries: list[dict]) -> None:
+        merged = sorted(self._main + [m for m in entries if _main_entry_ok(m)], key=_main_key)[-MAIN_MAX:]
+        if merged == self._main:
+            return  # nothing new survived the cap: main.json stays as it is
+        self._main = merged
+        self._write_main()
+
+    def _write_main(self) -> None:
         try:
             Path(self.home).mkdir(parents=True, exist_ok=True)
-            (Path(self.home) / "main.json").write_text(json.dumps(self._main), encoding="utf-8")
+            (Path(self.home) / "main.json").write_text(json.dumps({"version": MAIN_VERSION, "main": self._main}),
+                                                       encoding="utf-8")
         except OSError:
             pass
 
@@ -885,11 +934,22 @@ class Marble:
             pass
 
     def _read_main(self) -> list[dict]:
-        try:
-            data = json.loads((Path(self.home) / "main.json").read_text(encoding="utf-8"))
-            return [m for m in data if isinstance(m, dict)][-30:] if isinstance(data, list) else []
-        except (OSError, ValueError, TypeError):
+        """main.json in the current format only. Anything else (an older main.json that stored titles and Slack text,
+        a torn or edited file) is dropped and the file is rewritten once; "you" entries come back from the captured
+        episodes at the next relearn, in the current, value-free format."""
+        path = Path(self.home) / "main.json"
+        if not path.exists():
             return []
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = None
+        current = isinstance(data, dict) and data.get("version") == MAIN_VERSION and isinstance(data.get("main"), list)
+        rows = [m for m in data["main"] if _main_entry_ok(m)] if current else []
+        self._main = sorted(rows, key=_main_key)[-MAIN_MAX:]
+        if not current or len(self._main) != len(data["main"]):
+            self._write_main()
+        return self._main
 
     def _read_forgotten(self) -> list[str]:
         try:
@@ -944,3 +1004,68 @@ class Marble:
         if key != self._rendered:
             self._rendered = key
             self.window.render(state)
+
+
+def _your_summary(ep: Episode) -> str:
+    """"linear.test: 5 steps (3 clicks, 2 fields)": the site and counts of step kinds. Safe by construction: no
+    page-derived text at all (no button, option, menu, aria-label or field names, no titles, no values)."""
+    return _shape(ep.origin, [e.kind for e in ep.events])
+
+
+_KIND_WORDS = {"click": ("click", "clicks"), "input": ("field", "fields"), "select": ("choice", "choices"),
+               "key": ("key press", "key presses"), "submit": ("submit", "submits")}
+
+
+def _shape(origin: str, kinds: list[str]) -> str:
+    """Site + counts of the person's step kinds. Navigation and arrived messages are not steps; "" if none."""
+    counts = {k: kinds.count(k) for k in _KIND_WORDS if k in kinds}
+    n = sum(counts.values())
+    if not n:
+        return ""
+    parts = ", ".join(f"{c} {_KIND_WORDS[k][c != 1]}" for k, c in counts.items())
+    return f"{_host(origin)}: {n} step{'' if n == 1 else 's'} ({parts})"
+
+
+def _host(origin: str) -> str:
+    """The site in a main entry: hostname[:port] only. Never user:password@ (capture strips it too; this is the
+    second guard), never a scheme, path or query."""
+    try:
+        return host_port(urlsplit(origin)) or "this site"
+    except ValueError:
+        return "this site"
+
+
+_COUNT = r"\d+ (?:clicks?|fields?|choices?|key press(?:es)?|submits?)"
+_MAIN_TEXT = re.compile(rf"(?P<site>this site|\S+): \d+ steps?(?: \({_COUNT}(?:, {_COUNT})*\))?"
+                        r"|Created an issue in (?P<where>the tracker|this site|\S+)(?: from a message in (?P<source>this site|\S+))?")
+_MAIN_TOKENS = re.compile(r"|0 tokens|Leash · model: [A-Za-z0-9._:/-]{1,80} · [\d,]+ tokens(?: · cached)?"
+                          + "|" + re.escape(llm_ladder.NOT_CONNECTED))
+
+
+def _main_entry_ok(m: Any) -> bool:
+    """One entry in the current format: exactly these fields and types, and text and tokens in their fixed shapes
+    (host + step counts, or the created-issue line; a token label). Anything else is dropped, never shown."""
+    return isinstance(m, dict) and set(m) == {"who", "id", "text", "tokens", "at"} and m["who"] in ("you", "pr") \
+        and all(isinstance(m[k], str) for k in ("id", "text", "tokens")) and isinstance(m["at"], (int, float)) \
+        and not isinstance(m["at"], bool) and len(m["id"]) <= 64 \
+        and _main_text_ok(m["text"]) and bool(_MAIN_TOKENS.fullmatch(m["tokens"]))
+
+
+def _main_text_ok(text: str) -> bool:
+    """One of the fixed shapes, and every site in it is a host exactly as _host() (capture's host_port) writes one."""
+    found = _MAIN_TEXT.fullmatch(text)
+    if not found:
+        return False
+    hosts = [h for h in found.groupdict().values() if h and h not in ("this site", "the tracker")]
+    return all(_HOST_CHARS.fullmatch(h) and _host(f"http://{h}") == h for h in hosts)
+
+
+# A host in main: letters (IDN too), digits, "_", "." and "-", or a bracketed IPv6 address (zone id allowed); then an
+# optional port. Anything else (%-escapes, quotes, commas, "=") is not a host, whatever urlsplit makes of it.
+_HOST_CHARS = re.compile(r"(?:[^\W]|[.-])+(?::\d{1,5})?|\[[0-9A-Fa-f:.]+(?:%[\w.%-]+)?\](?::\d{1,5})?")
+
+
+def _main_key(m: dict) -> tuple[float, str]:
+    """main's order: end time, then a stable id, so entries ending in the same 0.1 s never swap at the cap."""
+    at = m.get("at")
+    return (float(at) if isinstance(at, (int, float)) else 0.0, str(m.get("id") or ""))
