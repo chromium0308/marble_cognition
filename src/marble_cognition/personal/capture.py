@@ -81,6 +81,12 @@ def strip_url(url: str) -> tuple[str, str]:
     return origin + p.path, origin
 
 
+def origin_of(url: str) -> str:
+    """The one origin function: scheme://hostname[:port], as capture stores it ("" for pages Marble doesn't watch).
+    Live pages and learned routines are compared with it, so user:password@ in a URL never breaks a match."""
+    return strip_url(url)[1]
+
+
 def host_port(p: SplitResult) -> str:
     """hostname[:port] of a urlsplit() result: the netloc without any user:password@ in front of it."""
     host = p.hostname or ""

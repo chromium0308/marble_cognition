@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 from ..trust import TrustLedger
 from . import act, handoff, population, view
 from . import ladder as llm_ladder
-from .capture import host_port
+from .capture import host_port, origin_of
 from .contracts import Episode, LearnedRoutine, PageEvent, Step, Suggestion, Target
 
 USER = "me"
@@ -493,8 +493,7 @@ class Marble:
         step = Step(kind="click", target=t)
         if self.learner.is_risky([step]) or handoff.is_commit(step) or await act.exactly_one(page, t) is None:
             return None
-        address = urlsplit(page.url)
-        origin = f"{address.scheme}://{address.netloc}"
+        origin = origin_of(page.url)
         rid = LLM_PREFIX + hashlib.sha1(json.dumps([origin, t.role, t.name]).encode()).hexdigest()[:12]
         if rid in self._forgotten:
             return None
@@ -537,9 +536,9 @@ class Marble:
 
     @staticmethod
     def _on_origin(url: str, s: Suggestion) -> bool:
-        address = urlsplit(url)
-        origin = f"{address.scheme}://{address.netloc}"
-        return address.scheme in ("http", "https") and bool(address.netloc) and origin == s.routine.origin
+        origin = origin_of(url)
+        return origin.startswith(("http://", "https://")) and origin not in ("http://", "https://") \
+            and origin == s.routine.origin
 
     # --- handoffs: a message arrives here, the work happens on another site -------------------------------------------
     def _on_message(self, event: PageEvent, page: Any) -> None:

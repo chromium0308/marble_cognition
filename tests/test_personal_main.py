@@ -346,3 +346,23 @@ def test_every_host_capture_writes_is_a_valid_entry(tmp_path, origin, host):
                                   "h.test/budget: 1 step (1 click)", "Created an issue in Linear from a message in Slack"])
 def test_a_site_that_is_not_a_host_as_capture_writes_it_is_dropped(text):
     assert not brain._main_entry_ok({"who": "pr", "id": "pr-1", "text": text, "tokens": "", "at": 1.0})
+
+
+@pytest.mark.parametrize("page_url", ["https://alice:pw@github.test/issues/412", "https://alice@github.test/issues/412"])
+def test_a_routine_learned_on_a_user_password_url_is_offered_there_and_revertable(tmp_path, page_url):
+    """Regression (#96 round 5, 2): routines are learned with capture's origin (no user:password@), but the live page
+    was matched on its full netloc, so nothing was offered and Revert was off."""
+    from marble_cognition.personal import act, population
+    from marble_cognition.personal.capture import origin_of, strip_url
+
+    assert strip_url(page_url)[1] == origin_of(page_url) == ORIGIN
+    h = Harness(tmp_path)  # routine() was learned on ORIGIN = https://github.test, as capture stores it
+    h.page.url = page_url
+    h.pause_after_event()
+    assert h.kind in ("ask", "offer")
+    h.say("accept")
+    assert h.window.state["undo_label"] == "Revert" and h.window.state.get("can_undo", True)
+    assert h.marble._done is not None and h.marble._done.can_undo
+    assert act.plain_url(page_url) == act.plain_url("https://github.test/issues/412/")
+    assert act._same_origin_address(page_url, "https://github.test/issues/413")
+    assert population.origin_of is origin_of
