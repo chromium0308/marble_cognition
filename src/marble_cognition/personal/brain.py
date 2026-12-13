@@ -1057,7 +1057,12 @@ def _main_text_ok(text: str) -> bool:
     if not found:
         return False
     hosts = [h for h in found.groupdict().values() if h and h not in ("this site", "the tracker")]
-    return all(_host(f"http://{h}") == h for h in hosts)
+    return all(_HOST_CHARS.fullmatch(h) and _host(f"http://{h}") == h for h in hosts)
+
+
+# A host in main: letters (IDN too), digits, "_", "." and "-", or a bracketed IPv6 address (zone id allowed); then an
+# optional port. Anything else (%-escapes, quotes, commas, "=") is not a host, whatever urlsplit makes of it.
+_HOST_CHARS = re.compile(r"(?:[^\W]|[.-])+(?::\d{1,5})?|\[[0-9A-Fa-f:.]+(?:%[\w.%-]+)?\](?::\d{1,5})?")
 
 
 def _main_key(m: dict) -> tuple[float, str]:

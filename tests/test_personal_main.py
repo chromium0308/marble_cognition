@@ -366,3 +366,15 @@ def test_a_routine_learned_on_a_user_password_url_is_offered_there_and_revertabl
     assert act.plain_url(page_url) == act.plain_url("https://github.test/issues/412/")
     assert act._same_origin_address(page_url, "https://github.test/issues/413")
     assert population.origin_of is origin_of
+
+
+@pytest.mark.parametrize("site, ok", [
+    ("my_app.localhost:3000", True), ("bücher.test", True), ("xn--bcher-kva.test", True), ("[::1]:8080", True),
+    ("[fe80::1%25eth0]:9", True), ("[fe80::1%eth0]", True), ("this site", True), ("127.0.0.1:4141", True),
+    ("budget%20alert%20fires%20twice", False), ("shaurya's_dm,priority=high", False), ("a=b.test", False),
+    ("h.test:99999x", False), ("[fe80::1]x", False),
+])
+def test_a_site_must_be_made_of_host_characters(site, ok):
+    """Hardening (#96 round 6, 1): urlsplit round-trips %-escapes, quotes and commas, so they passed as hosts."""
+    for text in (f"{site}: 1 step (1 click)", f"Created an issue in {site} from a message in {site}"):
+        assert brain._main_entry_ok({"who": "pr", "id": "pr-1", "text": text, "tokens": "", "at": 1.0}) is ok, text
