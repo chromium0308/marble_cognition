@@ -22,21 +22,26 @@ def clean_env(monkeypatch, tmp_path):
 
 
 class FakeClient:
-    """Same ``responses.parse`` shape as the SDK. ``outputs`` are popped per call; an Exception instance is raised."""
+    """Same ``chat.completions.with_raw_response.parse`` shape as the SDK. ``outputs`` are popped per call; an Exception
+    instance is raised. ``headers`` are the raw HTTP headers (Leash's ``x-leash-*``); ``model`` is ``response.model``."""
 
-    def __init__(self, outputs, usage=(1000, 100)):
+    def __init__(self, outputs, usage=(1000, 100), headers=None, model=None):
         self.outputs = list(outputs)
         self.calls: list[dict] = []
         self.usage = usage
-        self.responses = SimpleNamespace(parse=self._parse)
+        self.headers = dict(headers or {})
+        self.model = model
+        self.chat = SimpleNamespace(completions=SimpleNamespace(with_raw_response=SimpleNamespace(parse=self._parse)))
 
     def _parse(self, **kw):
         self.calls.append(kw)
         out = self.outputs.pop(0) if len(self.outputs) > 1 else self.outputs[0]
         if isinstance(out, Exception):
             raise out
-        usage = SimpleNamespace(input_tokens=self.usage[0], output_tokens=self.usage[1]) if self.usage else None
-        return SimpleNamespace(output_parsed=out, usage=usage)
+        usage = SimpleNamespace(prompt_tokens=self.usage[0], completion_tokens=self.usage[1]) if self.usage else None
+        completion = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(parsed=out, refusal=None))],
+                                     model=self.model, usage=usage)
+        return SimpleNamespace(headers=self.headers, parse=lambda: completion)
 
 
 def name_out(title="Label new GitHub issues 'triage' after you open them", question="Want me to label it 'triage'?"):
@@ -76,7 +81,7 @@ def test_name_routine_returns_title_and_question(tmp_path):
     c = FakeClient([name_out()])
     assert assist(c, tmp_path).name_routine(routine()) == ("Label new GitHub issues 'triage' after you open them", "Want me to label it 'triage'?")
     assert c.calls[0]["model"] == "gpt-4.1-mini"
-    assert c.calls[0]["text_format"] is A.NameOut
+    assert c.calls[0]["response_format"] is A.NameOut
 
 
 def test_explain_ambiguity_and_classify(tmp_path):
@@ -247,7 +252,7 @@ def test_max_calls_per_process(tmp_path):
 # ------------------------------------------------------------------------------------------------ privacy
 
 def _all_payload(c: FakeClient) -> str:
-    return json.dumps([kw["input"] for kw in c.calls], ensure_ascii=False)
+    return json.dumps([kw["messages"] for kw in c.calls], ensure_ascii=False)
 
 
 def test_planted_values_never_leave_the_machine(tmp_path):
@@ -296,7 +301,7 @@ def test_only_permitted_fields_reach_leash(tmp_path):
     a.classify_risky(r.steps[0], r)
     assert len(c.calls) == 3
     for kw in c.calls:
-        user = json.loads(kw["input"][1]["content"])
+        user = json.loads(kw["messages"][1]["content"])
         assert _keys(user) <= A.ALLOWED_KEYS, _keys(user) - A.ALLOWED_KEYS
     blob = _all_payload(c)
     for leak in ("payroll", "private-co", "github.com", "/acme/", "/runs/", "/approve/", "New issue", "http", ".pdf"):
@@ -326,6 +331,71 @@ def test_no_temperature_is_sent(tmp_path):
 def test_voice_rules_are_in_the_prompt(tmp_path):
     c = FakeClient([name_out()])
     assist(c, tmp_path).name_routine(routine())
-    system = c.calls[0]["input"][0]["content"]
+    system = c.calls[0]["messages"][0]["content"]
     assert "first person" in system and "question mark" in system
     assert "Marble Glass README" in open(A.__file__, encoding="utf-8").read()
+
+
+# ------------------------------------------------------------------------------------------------ billed but unparsed
+# PR #97 backtest finding A: a cut-off (finish_reason "length") or refused ("content_filter") answer was billed, but
+# raw.parse() raised and only an input estimate was booked, then the call was retried. Book the real usage, once.
+
+def _completion(finish: str, usage=(1000, 300), model="gpt-5.4-2026-03-05"):
+    from openai.types.chat import ChatCompletion
+
+    return ChatCompletion.model_validate({
+        "id": "c", "object": "chat.completion", "created": 1, "model": model,
+        "choices": [{"index": 0, "finish_reason": finish, "message": {"role": "assistant", "content": '{"ti'}}],
+        "usage": {"prompt_tokens": usage[0], "completion_tokens": usage[1], "total_tokens": sum(usage)}})
+
+
+class FailingParseClient:
+    """``with_raw_response.parse`` returns a raw response whose ``parse()`` raises ``error``; ``text`` is the body."""
+
+    def __init__(self, error, headers=None, text=""):
+        self.error, self.headers, self.text, self.calls = error, dict(headers or {}), text, []
+        self.chat = SimpleNamespace(completions=SimpleNamespace(with_raw_response=SimpleNamespace(parse=self._parse)))
+
+    def _parse(self, **kw):
+        self.calls.append(kw)
+
+        def boom():
+            raise self.error
+        return SimpleNamespace(headers=self.headers, text=self.text, parse=boom)
+
+
+HEADERS = {"x-leash-model": "gpt-5.4", "x-leash-reason": "long message", "x-leash-saved-usd": "0.000000"}
+
+
+@pytest.mark.parametrize("make_error", [
+    lambda: __import__("openai").LengthFinishReasonError(completion=_completion("length")),
+    lambda: __import__("openai").ContentFilterFinishReasonError(completion=_completion("content_filter")),
+])
+def test_cut_off_or_refused_answer_books_its_real_usage_once(tmp_path, make_error):
+    pytest.importorskip("openai")  # optional `llm` extra; CI runs `uv sync --locked` without it
+    c = FailingParseClient(make_error(), headers=HEADERS)
+    a = assist(c, tmp_path)
+    result, usage = a.run_metered(A.plan_name_routine(routine()))
+    assert result is None and len(c.calls) == 1  # not retried: the same prompt would be cut off again
+    assert (usage.tokens, usage.model, usage.reason, usage.saved_usd) == (1300, "gpt-5.4", "long message", 0.0)
+    assert a.spent_usd() == pytest.approx(A.cost_usd("gpt-5.4", 1000, 300), abs=1e-6)
+    assert a.spent_tokens() == 1300
+
+
+def test_unparseable_answer_books_usage_from_the_raw_body(tmp_path):
+    body = json.dumps({"model": "gpt-5.4-mini-2026-03-05",
+                       "usage": {"prompt_tokens": 800, "completion_tokens": 120, "total_tokens": 920}})
+    c = FailingParseClient(ValueError("not the schema"), text=body)  # no x-leash-* headers: model from the body
+    a = assist(c, tmp_path)
+    result, usage = a.run_metered(A.plan_name_routine(routine()))
+    assert result is None and len(c.calls) == 1
+    assert (usage.tokens, usage.model) == (920, "gpt-5.4-mini-2026-03-05")
+    assert a.spent_usd() == pytest.approx(A.cost_usd("gpt-5.4-mini-2026-03-05", 800, 120), abs=1e-6)
+
+
+def test_unparseable_answer_without_usage_is_charged_the_worst_case(tmp_path):
+    c = FailingParseClient(ValueError("garbage"), text="not json")
+    a = assist(c, tmp_path, model="auto")
+    plan = A.plan_name_routine(routine())
+    _, usage = a.run_metered(plan)
+    assert usage.tokens == 0 and a.spent_usd() == pytest.approx(A.estimate_usd("auto", plan, attempts=1), abs=1e-6)

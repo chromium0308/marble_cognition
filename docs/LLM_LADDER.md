@@ -76,8 +76,10 @@ is a dry run: it prints the Leash check and exactly what would be sent.
 
 Every card and the Merged toast get a cost line at the bottom:
 - `0 tokens`: learned work, with no model asked.
-- `Leash · model: gpt-4.1-nano-2025-04-14 · 1,100 tokens`: this step needed the model. N is `response.usage` (input +
-  output) and the model is `response.model` (what Leash `auto` picked). Neither is hard-coded. The same tokens are added
+- `Leash · model: gpt-5.4-mini (simple request) · 1,100 tokens · saved $0.0004`: this step needed the model. N is
+  `response.usage` (`prompt_tokens` + `completion_tokens`). The model is Leash's `x-leash-model` response header (what
+  Leash `auto` picked), else `response.model`. The reason in brackets is `x-leash-reason`, and "saved" is
+  `x-leash-saved-usd`; each appears only when Leash sent that header. Nothing is hard-coded. The same tokens are added
   to `spend.json`. A routine's naming cost is shown once, on its first card. After that it is learned work: `0 tokens`.
 - `Leash · model: … · 0 tokens · cached`: the model's earlier answer, from the local cache.
 - `Not connected to Leash`: local values only.
@@ -94,12 +96,22 @@ Every card and the Merged toast get a cost line at the bottom:
 
 ## What Lychee sends to Leash (for the Leash side to confirm)
 
-- `POST {OPENAI_BASE_URL}/responses` through the OpenAI SDK's `responses.parse`, for example
-  `http://127.0.0.1:4141/app/marble/v1/responses`, with `Authorization: Bearer $OPENAI_API_KEY`.
-- Body: `model` = `MARBLE_LLM_MODEL` (`auto`) · `input` = `[system, user]`, where user is compact JSON ·
-  `text.format` = a strict JSON schema (structured output) · `max_output_tokens` = 300 · `store` = false · no temperature.
-  SDK retries are off. Lychee retries once at most, and each try is metered.
-- Lychee reads back `output_parsed`, `usage.input_tokens` / `output_tokens` / `total_tokens`, and `model`.
+- `POST {OPENAI_BASE_URL}/chat/completions` through the OpenAI SDK's `chat.completions.parse` (via
+  `with_raw_response`, to read Leash's headers), for example `http://127.0.0.1:4141/app/marble/v1/chat/completions`,
+  with `Authorization: Bearer $OPENAI_API_KEY`. Chat Completions with model `auto` is what Leash routes; the Responses
+  API would pass through to OpenAI unrouted ([Leash](https://github.com/Daksh24v/Leash), `local/README.md`, "What Leash changes").
+- Body: `model` = `MARBLE_LLM_MODEL` (`auto`) · `messages` = `[system, user]`, where user is compact JSON ·
+  `response_format` = a strict JSON schema from the pydantic model (structured output) · `max_tokens` = 1,000 ·
+  `store` = false · no temperature. What OpenAI then sees from Leash: `max_tokens` rewritten to
+  `max_completion_tokens` (which counts reasoning tokens), `reasoning_effort: "low"` added, and `stream: false`.
+  SDK retries are off. Lychee retries once at most, and only when no answer came
+  back (timeout, network, rate limit). Each try is metered. Worst case per helper call: about $0.06 (largest prompt,
+  2 attempts, priced at `FALLBACK_PRICE`), asserted in `tests/test_personal_llm_ladder.py`.
+- Lychee reads back `choices[0].message.parsed`, `usage.prompt_tokens` / `completion_tokens` / `total_tokens`, the
+  `x-leash-model` header (else `model`), and `x-leash-reason` / `x-leash-saved-usd` when present.
+- An answer that was billed but can't be used (cut off at the token limit, refused by the content filter, or not the
+  schema) is booked at its real `usage` (from the SDK error's `completion`, else the raw body), and the window shows
+  its real token count. It is not retried: the same prompt would fail again at the same price.
 - The user JSON holds only allow-listed keys (`llm_assist.ALLOWED_KEYS`): element role, name and tag, step kind,
   value class, named keys, support and the risky flag. It never holds an origin, URL, page title, selector, typed value
   or routine title. Names are redacted: emails, IBANs, Luhn cards and phones become placeholders (`privacy.redact`, from
@@ -110,14 +122,36 @@ Every card and the Merged toast get a cost line at the bottom:
 - Typical prompt size per call (asserted upper bounds in `tests/test_personal_llm_ladder.py`): name 1.5k chars, branch
   1.2–1.5k, message 0.7–2k, locate 2.2k, Option+L 3.7k. Roughly 300–1,200 tokens.
 
-## What Leash adds (Daksh to confirm; Lychee makes no claims here)
+## What Leash adds (from Leash's own README; Daksh to confirm)
 
-- Caching: TODO (does Leash cache identical requests? Lychee already caches locally by sha256 of helper, model and
-  sanitised input.)
-- Budgets: TODO (per-app budget for `/app/marble`? Lychee's own hard cap is `MARBLE_ASSIST_BUDGET_USD`.)
-- Logs: TODO (where to see the requests and tokens on Leash's side for the demo.)
-- `auto` routing: TODO (which models `auto` picks between, and on what signal.)
-- Anything else for the pitch: TODO
+Source: [Leash](https://github.com/Daksh24v/Leash), `local/README.md` ("What Leash changes", "How savings are counted", "Point an app at Leash")
+and `lib/leash.js`. Lychee adds nothing to these claims.
+
+- **Routing, small vs large.** Chat Completions with model `auto` (or `gpt-5.4`) are routed: simple requests go to
+  gpt-5.4-mini, hard ones stay on gpt-5.4. Every other model and endpoint (Responses API, embeddings, files) passes
+  through to OpenAI unchanged.
+- **What decides small vs large, for Lychee's calls.** Leash's `classify()` (`lib/leash.js`) reads only the last user
+  message. A message over 220 characters, more than one `?`, or a "needs reasoning" keyword goes to gpt-5.4. Lychee's
+  user message is compact JSON, so **messages over 220 chars go to gpt-5.4** ("long message"). In the backtest of #97,
+  describe_routine (258 chars) and extract_message (286) went to gpt-5.4, pick_candidate with 3 candidates (163) and
+  next_step (129) to gpt-5.4-mini. The typical sizes above (0.7–3.7k) are mostly over 220, so expect most cost lines
+  to read `gpt-5.4 (long message) · … · saved $0.0000`. Lychee doesn't reshape its prompts to steer this: that is a
+  Leash-side decision (Daksh).
+- **Quality fallback: not for Lychee.** For plain chat, when a mini answer looks weak Leash asks gpt-5.4 again and
+  returns that answer. `route()` skips that check for structured output (`response_format` other than `text`), and
+  every Lychee call is structured. So Lychee's calls are never re-asked by Leash; Lychee validates each answer itself
+  (`Plan.validate`, the grounding checks) and falls back to what the learner knows.
+- **Cache-aware choice.** A conversation already cached on gpt-5.4 stays there when switching would lose OpenAI's prompt
+  cache and cost more. (Separately, Lychee caches answers locally by sha256 of helper, model and sanitised input.)
+- **Savings, an estimate.** For each routed request Leash compares what it paid with what the same tokens would have
+  cost on gpt-5.4 at OpenAI's list prices; retries on gpt-5.4 count against the savings. It doesn't know discounts or
+  credits. Each routed response carries `x-leash-model`, `x-leash-reason` and `x-leash-saved-usd`, which is what
+  Lychee's cost line shows.
+- **Per-app dashboard.** The dashboard groups usage by app, named by the base URL (`/app/<name>/v1`, so Lychee shows up
+  as `marble`) or the `x-leash-app` header.
+- **The key.** Your own OpenAI key is passed on to OpenAI and not stored. Or use the Leash key, with your OpenAI key
+  saved once in the app.
+- Budgets: Leash's README describes none; Lychee's own hard cap is `MARBLE_ASSIST_BUDGET_USD`.
 
 ## Status
 

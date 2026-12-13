@@ -21,10 +21,14 @@ Guarantees
 - CACHE: sha256(helper, model, sanitised input) under ``~/.marble/personal/llm_cache/`` (``MARBLE_ASSIST_CACHE``).
   A hit makes no call.
 - SPEND: hard cap ``MARBLE_ASSIST_BUDGET_USD`` (default $1.00), cumulative in ``spend.json`` inside the cache directory,
-  from ``response.usage`` at conservative prices. At the cap every helper returns ``None`` (cache hits included), as do
+  from ``response.usage`` (``prompt_tokens`` / ``completion_tokens``) at conservative prices. At the cap every helper returns ``None`` (cache hits included), as do
   the off switch and the per-process call limit ``MARBLE_ASSIST_MAX_CALLS`` (default 50). At most one retry per call.
 - Model: ``MARBLE_ASSIST_MODEL``, else ``MARBLE_LLM_MODEL``, else gpt-4.1-mini. Client from ``llm.openai_client()`` (Leash
-  via ``OPENAI_BASE_URL``). No temperature is sent. Structured outputs via ``responses.parse`` with pydantic models.
+  via ``OPENAI_BASE_URL``). No temperature is sent. Structured outputs via Chat Completions
+  (``chat.completions.parse`` with the pydantic models as ``response_format``): Leash routes only Chat Completions with
+  model ``auto`` and passes the Responses API through unchanged (https://github.com/Daksh24v/Leash, local/README.md, "What Leash changes").
+  The model that answered comes from Leash's ``x-leash-model`` header, else ``response.model``; ``x-leash-reason`` and
+  ``x-leash-saved-usd`` are kept for the window when Leash sends them, never made up.
 """
 from __future__ import annotations
 
@@ -36,6 +40,7 @@ import re
 import threading
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Callable
 from urllib.parse import urlsplit
 
@@ -51,7 +56,10 @@ DEFAULT_BUDGET_USD = 1.00
 DEFAULT_MAX_CALLS = 50
 DEFAULT_TIMEOUT_S = 20.0
 ATTEMPTS = 2  # the first try plus at most one retry
-MAX_OUTPUT_TOKENS = 300
+# Leash adds reasoning_effort "low" and sends this as max_completion_tokens, which counts reasoning tokens too: 300 could
+# cut a JSON answer off. Worst case per helper call (largest prompt, 2 attempts, FALLBACK_PRICE): about $0.06
+# (asserted in tests/test_personal_llm_ladder.py), so the default $1 cap still holds 16+ worst-case calls.
+MAX_OUTPUT_TOKENS = 1000
 
 # USD per 1M tokens (input, output). Rounded UP from gpt-4.1-mini's list price (0.40 / 1.60) on purpose.
 PRICES: dict[str, tuple[float, float]] = {"gpt-4.1-mini": (0.50, 2.00), "gpt-4.1-nano": (0.15, 0.60)}
@@ -417,17 +425,41 @@ def plan_next_step(outline: list[Target], recent: list[PageEvent]) -> Plan | Non
 
 @dataclass(frozen=True)
 class Usage:
-    """What one helper call cost, for the window: tokens from ``response.usage``, the model from ``response.model``
-    (Leash ``auto`` decides it). A cache hit is ``cached`` with 0 tokens."""
+    """What one helper call cost, for the window: tokens from ``response.usage``, the model from Leash's
+    ``x-leash-model`` header, else ``response.model`` (Leash ``auto`` decides it). ``reason`` and ``saved_usd`` are
+    Leash's ``x-leash-reason`` / ``x-leash-saved-usd`` headers, or empty / None when Leash didn't send them.
+    A cache hit is ``cached`` with 0 tokens."""
     tokens: int
     model: str
     cached: bool = False
+    reason: str = ""
+    saved_usd: float | None = None
 
     def __add__(self, other: "Usage | None") -> "Usage":
         if other is None:
             return self
-        return Usage(self.tokens + other.tokens, other.model if other.tokens else self.model,
-                     self.cached and other.cached)
+        latest = other if other.tokens else self
+        saved = None if self.saved_usd is None and other.saved_usd is None else \
+            (self.saved_usd or 0.0) + (other.saved_usd or 0.0)
+        return Usage(self.tokens + other.tokens, latest.model, self.cached and other.cached, latest.reason, saved)
+
+
+def leash_headers(headers: Any) -> tuple[str, str, float | None]:
+    """(model, reason, saved USD) from a routed response's ``x-leash-*`` headers; '' / None for any that are missing."""
+    def get(name: str) -> str:
+        try:
+            v = headers.get(name) if headers is not None else None
+        except Exception:  # noqa: BLE001 - odd header objects mean "no header"
+            v = None
+        return v.strip() if isinstance(v, str) else ""
+
+    try:
+        saved: float | None = float(get("x-leash-saved-usd"))
+    except ValueError:
+        saved = None
+    if saved is not None and saved != saved:  # NaN
+        saved = None
+    return get("x-leash-model"), get("x-leash-reason"), saved
 
 
 def price_for(model: str) -> tuple[float, float]:
@@ -464,9 +496,35 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _parsed(resp: Any) -> Any:
+    """The structured answer of a parsed chat completion (``choices[0].message.parsed``), or None (refusal, empty)."""
+    try:
+        return resp.choices[0].message.parsed
+    except (AttributeError, IndexError, TypeError):
+        return None
+
+
+def _billed_completion(error: BaseException, raw: Any) -> Any:
+    """The completion behind a failed ``raw.parse()``, for its ``usage`` and ``model``: the one the SDK error carries
+    (``LengthFinishReasonError`` / ``ContentFilterFinishReasonError``), else the raw JSON body, else None (then
+    ``_usage_cost`` charges the worst case)."""
+    completion = getattr(error, "completion", None)
+    if getattr(completion, "usage", None) is not None:
+        return completion
+    try:
+        doc = json.loads(raw.text)
+        usage = doc.get("usage") or {}
+        return SimpleNamespace(model=doc.get("model"), usage=SimpleNamespace(
+            prompt_tokens=usage.get("prompt_tokens"), completion_tokens=usage.get("completion_tokens"),
+            total_tokens=usage.get("total_tokens")))
+    except Exception:  # noqa: BLE001 - no readable body
+        return completion
+
+
 class LLMAssist:
     """Holds the per-process call counter. Settings left as ``None`` are read from the environment at each call.
-    ``client`` is injectable (tests use a fake with the ``responses.parse`` shape); otherwise ``llm.openai_client``."""
+    ``client`` is injectable (tests use a fake with the ``chat.completions.with_raw_response.parse`` shape); otherwise
+    ``llm.openai_client``."""
 
     def __init__(self, client: Any = None, cache_dir: str | Path | None = None, budget_usd: float | None = None,
                  max_calls: int | None = None, model: str | None = None, timeout: float | None = None):
@@ -603,25 +661,37 @@ class LLMAssist:
                     return None, None
                 self.calls += 1
             try:
-                resp = self._get_client().responses.parse(
-                    model=model, input=[{"role": "system", "content": plan.system}, {"role": "user", "content": plan.user}],
-                    text_format=plan.schema, max_output_tokens=MAX_OUTPUT_TOKENS, store=False)  # no temperature
-            except Exception:  # noqa: BLE001 - timeout, rate limit, network, bad schema
+                # Chat Completions: the only endpoint Leash routes for model ``auto``. No temperature.
+                raw = self._get_client().chat.completions.with_raw_response.parse(
+                    model=model, messages=[{"role": "system", "content": plan.system},
+                                           {"role": "user", "content": plan.user}],
+                    response_format=plan.schema, max_tokens=MAX_OUTPUT_TOKENS, store=False)
+            except Exception:  # noqa: BLE001 - timeout, rate limit, network, bad schema: no answer came back
                 self._add_spend(cost_usd(model, (len(plan.system) + len(plan.user)) / CHARS_PER_TOKEN, 0))
                 continue
-            answered = getattr(resp, "model", None)
-            answered = answered if isinstance(answered, str) and answered.strip() else model
+            # An answer came back and was billed. Leash's headers are on the raw response either way.
+            routed, reason, saved = leash_headers(getattr(raw, "headers", None))
+            try:
+                resp = raw.parse()
+                parsed = _parsed(resp)
+            except Exception as e:  # noqa: BLE001 - cut off (length), content filter, or not the schema
+                # The SDK raises LengthFinishReasonError / ContentFilterFinishReasonError with ``.completion``; other
+                # parse errors leave only the raw body. Book what was really billed, and don't retry: the same prompt
+                # would be cut off or refused again, at the same price.
+                resp, parsed = _billed_completion(e, raw), None
+            answered = routed or getattr(resp, "model", None)
+            answered = answered.strip() if isinstance(answered, str) and answered.strip() else model
             usd, tokens = self._usage_cost(answered, resp, plan)
             self._add_spend(usd, tokens)
-            return getattr(resp, "output_parsed", None), Usage(tokens, answered)
+            return parsed, Usage(tokens, answered, reason=reason, saved_usd=saved)
         return None, None
 
     @staticmethod
     def _usage_cost(model: str, resp: Any, plan: Plan) -> tuple[float, int]:
-        """(USD, tokens) from ``response.usage``. ``model`` is the one that answered: under Leash ``auto`` an unknown
-        name is priced at FALLBACK_PRICE, so the cap stays conservative."""
+        """(USD, tokens) from ``response.usage`` (``prompt_tokens`` / ``completion_tokens``). ``model`` is the one that
+        answered: under Leash ``auto`` an unknown name is priced at FALLBACK_PRICE, so the cap stays conservative."""
         usage = getattr(resp, "usage", None)
-        tin, tout = getattr(usage, "input_tokens", None), getattr(usage, "output_tokens", None)
+        tin, tout = getattr(usage, "prompt_tokens", None), getattr(usage, "completion_tokens", None)
         if isinstance(tin, (int, float)) and isinstance(tout, (int, float)):
             total = getattr(usage, "total_tokens", None)
             tokens = int(total) if isinstance(total, (int, float)) and total >= tin + tout else int(tin + tout)
