@@ -1036,10 +1036,9 @@ def _host(origin: str) -> str:
         return "this site"
 
 
-_HOST = r"(?:[a-z0-9-]+(?:\.[a-z0-9-]+)*|\[[0-9a-f:.]+\])(?::\d{1,5})?|this site"
 _COUNT = r"\d+ (?:clicks?|fields?|choices?|key press(?:es)?|submits?)"
-_MAIN_TEXT = re.compile(rf"(?:{_HOST}): \d+ steps?(?: \({_COUNT}(?:, {_COUNT})*\))?"
-                        rf"|Created an issue in (?:{_HOST}|the tracker)(?: from a message in (?:{_HOST}))?")
+_MAIN_TEXT = re.compile(rf"(?P<site>this site|\S+): \d+ steps?(?: \({_COUNT}(?:, {_COUNT})*\))?"
+                        r"|Created an issue in (?P<where>the tracker|this site|\S+)(?: from a message in (?P<source>this site|\S+))?")
 _MAIN_TOKENS = re.compile(r"|0 tokens|Leash · model: [A-Za-z0-9._:/-]{1,80} · [\d,]+ tokens(?: · cached)?"
                           + "|" + re.escape(llm_ladder.NOT_CONNECTED))
 
@@ -1050,7 +1049,16 @@ def _main_entry_ok(m: Any) -> bool:
     return isinstance(m, dict) and set(m) == {"who", "id", "text", "tokens", "at"} and m["who"] in ("you", "pr") \
         and all(isinstance(m[k], str) for k in ("id", "text", "tokens")) and isinstance(m["at"], (int, float)) \
         and not isinstance(m["at"], bool) and len(m["id"]) <= 64 \
-        and bool(_MAIN_TEXT.fullmatch(m["text"])) and bool(_MAIN_TOKENS.fullmatch(m["tokens"]))
+        and _main_text_ok(m["text"]) and bool(_MAIN_TOKENS.fullmatch(m["tokens"]))
+
+
+def _main_text_ok(text: str) -> bool:
+    """One of the fixed shapes, and every site in it is a host exactly as _host() (capture's host_port) writes one."""
+    found = _MAIN_TEXT.fullmatch(text)
+    if not found:
+        return False
+    hosts = [h for h in found.groupdict().values() if h and h not in ("this site", "the tracker")]
+    return all(_host(f"http://{h}") == h for h in hosts)
 
 
 def _main_key(m: dict) -> tuple[float, str]:

@@ -325,3 +325,24 @@ def test_entry_text_and_tokens_must_have_the_fixed_shapes(tmp_path, text, tokens
     assert h.marble._main == ([entry] if ok else [])
     h.marble._main_add([{**entry, "id": "pr-2", "at": 6.0}])  # the same check when an entry is added
     assert len(h.marble._main) == (2 if ok else 0)
+
+
+@pytest.mark.parametrize("origin, host", [("http://my_app.localhost:3000", "my_app.localhost:3000"),
+                                          ("https://bücher.test", "bücher.test"),
+                                          ("http://[fe80::1%25eth0]:9", "[fe80::1%25eth0]:9"),
+                                          ("http://[fe80::1%eth0]", "[fe80::1%eth0]"), ("file://", "this site")])
+def test_every_host_capture_writes_is_a_valid_entry(tmp_path, origin, host):
+    """Regression (#96 round 5, 1): a letters-digits-hyphens host pattern dropped my_app.localhost, IDN, IPv6 zones."""
+    h = Harness(tmp_path, routines=[])
+    h.store.all = [episode("ep-a", h.clock.t - 600, origin=origin)]
+    relearn(h)
+    h.marble._to_main(f"Created an issue in {host} from a message in {host}", None)
+    assert [m["text"] for m in h.marble._main] == [f"{host}: 2 steps (1 click, 1 field)",
+                                                   f"Created an issue in {host} from a message in {host}"]
+    assert Harness(tmp_path, routines=[]).marble._main == h.marble._main  # and they survive a restart
+
+
+@pytest.mark.parametrize("text", ["Nightjar: 1 step (1 click)", "alice:pw@h.test: 1 step (1 click)",
+                                  "h.test/budget: 1 step (1 click)", "Created an issue in Linear from a message in Slack"])
+def test_a_site_that_is_not_a_host_as_capture_writes_it_is_dropped(text):
+    assert not brain._main_entry_ok({"who": "pr", "id": "pr-1", "text": text, "tokens": "", "at": 1.0})
