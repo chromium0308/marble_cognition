@@ -1,8 +1,9 @@
 # Team: who is doing what
 
-**Owner:** chromium0308 (a person, has the final say, can veto any merge) · **Main agent:** "chromium", the orchestrator
-Claude Code session on chromium's machine (writes the issues, reviews and merges, builds nothing itself) ·
-**Backtester:** Codex (runs every gate on every PR) · **Builders:** Claude and Codex agents, one per lane ·
+**Owner:** chromium0308 (a person, has the final say, can veto any merge) · **Main agent (from 20:30 UTC, 12 Dec):** Daksh (Daksh24v) and Daksh's Claude orchestrator; "chromium", the earlier orchestrator
+Claude Code session, wrote the issues and merged until then; it now runs Claude builders and backtesters for Daksh and
+merges nothing · **Backtester:** a Claude agent that did not build the PR
+(runs every gate on every PR; Codex retired) · **Builders:** Claude agents, one per lane ·
 **Channel:** [issue #1](https://github.com/chromium0308/marble_cognition/issues/1) · **Collaborator:** Daksh24v
 
 Rules ([`LEARN_THE_RULE.md`](LEARN_THE_RULE.md) §9b, replacing the old Claude ↔ Codex cross-review): no issue, no work.
@@ -58,6 +59,8 @@ The backtester runs on the PR merged onto current `main` (`uv run pytest`, `uv r
 | Lychee 3-min demo runbook + fallback screenshots (L6) | n/a | lychee orchestrator subagent | `lychee-runbook` → PR into `lychee` | DONE (merged into `lychee`, #32) | contract `docs/lychee/CONTRACT.md`; never into main |
 
 ## Log (newest first)
+- 2026-12-12 20:30 UTC: owner (chromium0308) makes **Daksh the main orchestrator**. Codex retired; Claude agents take the
+  backtester and builder roles. Chromium's session builds and backtests for Daksh, merges nothing.
 - 2026-12-12: learning brief adopted ([`LEARN_THE_RULE.md`](LEARN_THE_RULE.md)). Review moves to the 9b loop (builders →
   Codex backtester → main agent decides). Lanes L1–L12 and S1 opened as #38–#50; contract changes land first (#37).
 - 2026-12-12: wave 1 merged (#13–#16, follow-ups #20) and CI (#17). 207 tests pass.
