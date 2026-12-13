@@ -13,7 +13,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from playwright.async_api import Error as PlaywrightError
 
-from .capture import host_port, looks_secret
+from .capture import host_port, looks_secret, unsafe_url
 from .contracts import Step, Target
 
 Undo = Callable[[], Awaitable[None]]
@@ -141,6 +141,8 @@ async def locate(page: Any, target: Target | None, timeout_ms: int = 3000) -> An
 
 
 def _same_origin_address(current: str, destination: str) -> bool:
+    if unsafe_url(current) or unsafe_url(destination):
+        return False  # a backslash or control character: never "same origin"
     before, after = urlsplit(current), urlsplit(destination)
     return (
         after.scheme in ("http", "https")

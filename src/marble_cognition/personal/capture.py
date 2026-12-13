@@ -84,7 +84,13 @@ def strip_url(url: str) -> tuple[str, str]:
 def origin_of(url: str) -> str:
     """The one origin function: scheme://hostname[:port], as capture stores it ("" for pages Marble doesn't watch).
     Live pages and learned routines are compared with it, so user:password@ in a URL never breaks a match."""
-    return strip_url(url)[1]
+    return "" if unsafe_url(url) else strip_url(url)[1]
+
+
+def unsafe_url(url: str) -> bool:
+    """A backslash or a control character: browsers and urlsplit can disagree on the host ("https://evil.test\\@
+    github.test/x" opens evil.test, urlsplit says github.test), so such a URL never has a known origin."""
+    return any(c == "\\" or ord(c) < 0x20 or 0x7f <= ord(c) <= 0x9f for c in url)
 
 
 def host_port(p: SplitResult) -> str:

@@ -15,7 +15,7 @@ import os
 import pytest
 
 from marble_cognition.personal import brain
-from marble_cognition.personal.contracts import Episode, PageEvent, Target
+from marble_cognition.personal.contracts import Episode, PageEvent, Suggestion, Target
 from test_personal_app import ORIGIN, Harness, routine
 
 TYPED = "Quarterly numbers for ACME, do not share"
@@ -378,3 +378,21 @@ def test_a_site_must_be_made_of_host_characters(site, ok):
     """Hardening (#96 round 6, 1): urlsplit round-trips %-escapes, quotes and commas, so they passed as hosts."""
     for text in (f"{site}: 1 step (1 click)", f"Created an issue in {site} from a message in {site}"):
         assert brain._main_entry_ok({"who": "pr", "id": "pr-1", "text": text, "tokens": "", "at": 1.0}) is ok, text
+
+
+@pytest.mark.parametrize("url", ["https://evil.test\\@github.test/x", "https://github.test\\x", "https://github.test/\tx",
+                                 "https://github.te\nst/x", "https://github.test/\x00", "https://github.test/\x7f",
+                                 "https://github.test/\x85"])
+def test_a_url_with_a_backslash_or_control_character_has_no_origin(url):
+    """Hardening (#96 round 6, 2): urlsplit reads "https://evil.test\\@github.test/x" as github.test; browsers open
+    evil.test. Such a URL has no known origin and is never same-origin."""
+    from marble_cognition.personal import act
+    from marble_cognition.personal.capture import origin_of
+
+    assert origin_of(url) == ""
+    assert not act._same_origin_address("https://github.test/a", url)
+    assert not act._same_origin_address(url, "https://github.test/a")
+    assert not brain.Marble._on_origin(url, Suggestion(routine=routine(), episode_id="e", confidence=1.0,
+                                                       question="?", steps=routine().steps))
+    assert origin_of("https://github.test/x") == ORIGIN
+    assert act._same_origin_address("https://github.test/a", "https://github.test/b")
